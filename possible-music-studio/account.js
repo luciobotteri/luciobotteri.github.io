@@ -1,0 +1,118 @@
+'use strict';
+(()=>{
+ const config=studioCloud;
+ const secure=location.protocol==='https:'||['localhost','127.0.0.1'].includes(location.hostname);
+ const configured=secure&&/^https:\/\/[a-z0-9-]+\.supabase\.co$/.test(config.url)&&/^sb_publishable_[\w-]+$/.test(config.publishableKey);
+ const home=new URL('./',location.href).href;
+ let client,loading,resetting=false;
+ const account=$('#account');
+ function showMessage(label){
+  const area=$('#authStatus');if(area)area.textContent=tr(label);
+ }
+ function unavailable(){
+  dialog(tr('myAccount'),'<div id="accountPanel"><p>'+tr('notConnected')+'</p>'+
+    '<button class="primary wideAction" data-session="list">'+icon('FolderOpen')+tr('sessions')+'</button></div>');
+ }
+ function errorKey(error){
+  if(error?.code==='email_address_not_authorized'||/^Email address not authorized\b/i.test(error?.message))return 'mailRestricted';
+  if(error?.code==='weak_password')return 'strongPw';
+  if(error?.code==='email_not_confirmed')return 'verifyMail';
+  if(error?.status===429)return 'tooMany';
+  return 'authError';
+ }
+ async function request(fn,complete){
+  const form=$('#accountPanel');if(!form||form.dataset.busy)return;
+  form.dataset.busy='1';form.querySelectorAll('button').forEach(b=>b.disabled=true);
+  showMessage('waiting');
+  try{
+   const result=await fn();if(result.error)throw result.error;
+   if(form.isConnected&&modal.open)complete?.(result.data);
+  }catch(e){if(form.isConnected)showMessage(errorKey(e))}
+  finally{
+   delete form.dataset.busy;form.querySelectorAll('button').forEach(b=>b.disabled=false);
+  }
+ }
+ function profile(){
+  const user=sessionStore.user();
+  dialog(tr('myAccount'),'<section id="accountPanel"><p>'+escapeName(user.email||'')+'</p><p id="syncState"></p>'+
+   '<button class="option" data-session="list">'+icon('FolderOpen')+tr('sessions')+'</button>'+
+   '<button class="option" data-session="import">'+icon('ArchiveRestore')+tr('importLocal')+'</button>'+
+   '<hr><button class="option" id="logOut">'+icon('LogOut')+tr('signOut')+'</button><p id="authStatus" role="status"></p></section>');
+  sessionStore.paintHeader();
+  $('#logOut').onclick=async()=>{
+   if(sessionStore.unsaved())await sessionStore.sync();
+   if(sessionStore.unsaved()&&!window.confirm(tr('logoutPending')))return;
+   request(()=>client.auth.signOut({scope:'local'}),()=>{modal.close();sessionStore.switchUser(null,null)});
+  };
+ }
+ function form(mode='signIn'){
+  if(!configured||!client)return unavailable();
+  const login=mode==='signIn',register=mode==='signUp',recover=mode==='recoverPw',reset=mode==='newPw';
+  let social='';
+  if(login||register)for(const provider of ['google','apple']){
+   if(config[provider])social+='<button type="button" class="provider" data-provider="'+provider+'">'+tr('withProvider',provider==='google'?'Google':'Apple')+'</button>';
+  }
+  dialog(tr(mode),'<section id="accountPanel">'+social+(social?'<hr>':'')+'<form id="credentials">'+
+   (!reset?'<label>'+tr('emailField')+'<input autocomplete="email" type="email" name="email" required maxlength="254"></label>':'')+
+   (!recover?'<label>'+tr('passwordField')+'<input type="password" name="password" autocomplete="'+(login?'current-password':'new-password')+'" required '+(login?'':'minlength="8"')+'></label>':'')+
+   (register||reset?'<small>'+tr('strongPw')+'</small>':'')+
+   '<button class="primary wideAction" type="submit">'+tr(recover?'sendEmail':reset?'apply':mode)+'</button></form>'+
+   '<p id="authStatus" role="status"></p><div class="authLinks">'+
+   (login?'<button data-auth="recoverPw">'+tr('recoverPw')+'</button><button data-auth="signUp">'+tr('signUp')+'</button>':
+    reset?'':'<button data-auth="signIn">'+tr('signIn')+'</button>')+'</div></section>');
+  $('#credentials').onsubmit=e=>{
+   e.preventDefault();
+   const values=new FormData(e.target);
+   const email=values.get('email')?.trim(),password=values.get('password');
+   if(register)request(()=>client.auth.signUp({email,password,options:{emailRedirectTo:home}}),data=>{
+     if(!data.session){e.target.reset();showMessage('verifyMail')}
+   });
+   if(login)request(()=>client.auth.signInWithPassword({email,password}));
+   if(recover)request(()=>client.auth.resetPasswordForEmail(email,{redirectTo:home}),()=>showMessage('verifyMail'));
+   if(reset)request(()=>client.auth.updateUser({password}),()=>{resetting=false;modal.close();notice(tr('updatedPw'))});
+  };
+  $('#accountPanel').onclick=e=>{
+   const cmd=e.target.closest('button')?.dataset;
+   if(cmd?.auth)form(cmd.auth);
+   if(cmd?.provider)request(()=>client.auth.signInWithOAuth({provider:cmd.provider,options:{redirectTo:home}}));
+  };
+ }
+ async function init(){
+  if(!configured)return;
+  await new Promise((resolve,reject)=>{
+    const sdk=document.createElement('script');
+    sdk.src='supabase-client.js';sdk.onload=resolve;sdk.onerror=reject;document.head.append(sdk);
+  });
+  client=window.supabase.createClient(config.url,config.publishableKey,{
+    auth:{flowType:'pkce',persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}
+  });
+  const returned=new URL(location.href).searchParams;
+  client.auth.onAuthStateChange((event,session)=>{
+   // Leave the SDK auth lock before issuing database requests.
+   setTimeout(()=>{
+    if(event==='SIGNED_OUT'){
+     resetting=false;sessionStore.switchUser(null,null);return;
+    }
+    if(!session?.user)return;
+    const different=sessionStore.user()?.id!==session.user.id;
+    if(different)sessionStore.switchUser(session.user,client);
+    if(event==='PASSWORD_RECOVERY'){resetting=true;form('newPw');return}
+    if(event==='SIGNED_IN'&&different&&!resetting)sessionStore.library();
+   },0);
+  });
+  const response=await client.auth.initialize();
+  if(returned.has('error')||returned.has('code')&&(response.error||new URL(location.href).searchParams.has('code'))){
+   history.replaceState(null,'',location.pathname);notice(tr('authError'),6000);
+  }
+ }
+ account.onclick=async()=>{
+  if(!configured)return unavailable();
+  try{await loading}catch{notice(tr('authError'));return}
+  if(resetting)form('newPw');
+  else if(sessionStore.user())profile();
+  else form();
+ };
+ if(configured){
+  loading=init();loading.catch(()=>notice(tr('authError')));
+ }
+})();

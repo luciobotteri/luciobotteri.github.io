@@ -1,0 +1,292 @@
+'use strict';
+const languages={it:'Italiano',en:'English',fr:'Français',es:'Español',zh:'简体中文',ja:'日本語',ko:'한국어',de:'Deutsch'};
+let lang='it';
+try{if(Object.hasOwn(languages,localStorage.getItem('possibleMusicStudio.lang')))lang=localStorage.getItem('possibleMusicStudio.lang')}catch{}
+const words={};
+function dictionary(rows){
+ for(const line of rows.trim().split('\n')){
+  const [key,...cells]=line.split('|');
+  if(cells.length!==8||cells.includes('')||words[key])throw Error(key);
+  words[key]=cells;
+ }
+}
+function tr(key,...args){
+ const cell=words[key]?.[Object.keys(languages).indexOf(lang)];
+ if(!cell)throw Error('Missing translation '+key);
+ return cell.replace(/@(\d)/g,(_,n)=>args[n]);
+}
+dictionary(`
+siteDescription|Crea suoni nel browser con Possible Music Studio. Collega oscillatori, filtri ed effetti, osserva la forma d’onda in tempo reale e salva le tue sessioni.|Make sounds in your browser with Possible Music Studio. Connect oscillators, filters and effects, watch the waveform in real time and save your sessions.|Créez des sons dans votre navigateur avec Possible Music Studio. Reliez oscillateurs, filtres et effets, observez la forme d’onde en temps réel et enregistrez vos sessions.|Crea sonidos en el navegador con Possible Music Studio. Conecta osciladores, filtros y efectos, observa la forma de onda en tiempo real y guarda tus sesiones.|在浏览器中使用 Possible Music Studio 创作声音。连接振荡器、滤波器和效果器，实时查看波形并保存会话。|Possible Music Studio でブラウザ上の音作りを楽しめます。オシレーターやフィルター、エフェクトをつなぎ、波形をリアルタイムで確認してセッションを保存できます。|브라우저에서 Possible Music Studio로 소리를 만들어 보세요. 오실레이터와 필터, 이펙트를 연결하고 파형을 실시간으로 확인한 뒤 세션을 저장하세요.|Erzeuge Klänge im Browser mit Possible Music Studio. Verbinde Oszillatoren, Filter und Effekte, betrachte die Wellenform in Echtzeit und speichere deine Sessions.
+app|Sintetizzatore modulare|Modular synthesizer|Synthétiseur modulaire|Sintetizador modular|模块化合成器|モジュラーシンセサイザー|모듈러 신시사이저|Modularer Synthesizer
+desk|Banco|Studio|Atelier|Estudio|工作台|スタジオ|작업대|Studio
+store|Shop|Shop|Boutique|Tienda|商店|ショップ|상점|Shop
+shelf|Armadio|Cabinet|Armoire|Armario|乐器柜|楽器棚|보관함|Schrank
+language|Lingua|Language|Langue|Idioma|语言|言語|언어|Sprache
+cash|Saldo virtuale|Virtual balance|Solde virtuel|Saldo virtual|虚拟余额|仮想残高|가상 잔액|Virtuelles Guthaben
+light|Tema chiaro|Light mode|Mode clair|Modo claro|浅色模式|ライトモード|라이트 모드|Heller Modus
+dark|Tema scuro|Dark mode|Mode sombre|Modo oscuro|深色模式|ダークモード|다크 모드|Dunkler Modus
+start|Attiva audio|Start audio|Activer le son|Activar audio|开启声音|音を出す|소리 켜기|Ton an
+stop|Ferma audio|Stop audio|Couper le son|Detener audio|停止声音|音を止める|소리 끄기|Ton aus
+more|Ingrandisci|Zoom in|Zoom avant|Acercar|放大|拡大|확대|Vergrößern
+less|Riduci|Zoom out|Zoom arrière|Alejar|缩小|縮小|축소|Verkleinern
+fit|Inquadra tutti i moduli|Fit all modules|Afficher tous les modules|Ver todos los módulos|显示所有模块|すべてのモジュールを表示|모든 모듈 보기|Alle Module einpassen
+help|Come si usa Possible Music Studio|Using Possible Music Studio|Utiliser Possible Music Studio|Cómo usar Possible Music Studio|如何使用 Possible Music Studio|Possible Music Studio の使い方|Possible Music Studio 사용법|Possible Music Studio verwenden
+empty|Il banco è libero|Your studio is empty|L’atelier est vide|El estudio está vacío|工作台为空|スタジオは空です|작업대가 비어 있습니다|Das Studio ist leer
+choose|Scegli uno strumento dall’armadio o dallo shop.|Pick a module from the cabinet or shop.|Choisissez un module dans l’armoire ou la boutique.|Elige un módulo del armario o de la tienda.|从乐器柜或商店选择模块。|楽器棚かショップからモジュールを選んでください。|보관함이나 상점에서 모듈을 선택하세요.|Wähle ein Modul aus dem Schrank oder Shop.
+open|Apri armadio|Open cabinet|Ouvrir l’armoire|Abrir armario|打开乐器柜|楽器棚を開く|보관함 열기|Schrank öffnen
+nostore|Salvataggio locale non disponibile.|Local storage unavailable.|Enregistrement local indisponible.|Guardado local no disponible.|无法在本地保存。|ローカル保存ができません。|로컬 저장을 사용할 수 없습니다.|Lokales Speichern nicht verfügbar.
+noout|Collega un segnale all’uscita audio.|Connect a signal to the audio output.|Reliez un signal à la sortie audio.|Conecta una señal a la salida de audio.|请将信号连接到音频输出。|音声出力に信号を接続してください。|오디오 출력에 신호를 연결하세요.|Verbinde ein Signal mit dem Audioausgang.
+noaudio|Impossibile avviare l’audio.|Could not start audio.|Impossible de démarrer le son.|No se pudo iniciar el audio.|无法启动音频。|音声を開始できません。|오디오를 시작할 수 없습니다.|Der Ton konnte nicht gestartet werden.
+nopreview|Attiva l’audio per vedere la traccia.|Start audio to see the signal.|Activez le son pour voir le signal.|Activa el audio para ver la señal.|开启声音以查看信号。|音声をオンにすると信号が表示されます。|소리를 켜서 신호를 확인하세요.|Schalte den Ton ein, um das Signal zu sehen.
+all|Tutti|All|Tous|Todos|全部|すべて|전체|Alle
+source|Generatori|Sources|Sources|Generadores|声源|音源|음원|Klangerzeuger
+beat|Ritmo|Rhythm|Rythme|Ritmo|节奏|リズム|리듬|Rhythmus
+filters|Filtri|Filters|Filtres|Filtros|滤波器|フィルター|필터|Filter
+fx|Effetti|Effects|Effets|Efectos|效果器|エフェクト|이펙트|Effekte
+utility|Mix e analisi|Mix & analysis|Mixage et analyse|Mezcla y análisis|混音与分析|ミックス・解析|믹싱 및 분석|Mix und Analyse
+search|Cerca strumenti|Search modules|Rechercher un module|Buscar módulos|搜索模块|モジュールを検索|모듈 검색|Module suchen
+none|Nessun risultato|No results|Aucun résultat|Sin resultados|无结果|該当なし|검색 결과 없음|Keine Treffer
+purchases|Gli acquisti vanno nell’armadio.|Purchases go to your cabinet.|Vos achats vont dans l’armoire.|Las compras van al armario.|购买的模块会放入乐器柜。|購入したモジュールは楽器棚に入ります。|구매한 모듈은 보관함에 저장됩니다.|Käufe landen im Schrank.
+half|Rivendita al 50% del prezzo d’acquisto.|Resell for half the purchase price.|Revente à 50 % du prix d’achat.|Reventa al 50 % del precio de compra.|可按购买价的 50% 出售。|購入価格の半額で売却できます。|구매가의 50%로 되팔 수 있습니다.|Verkauf zum halben Kaufpreis.
+buy|Acquista|Buy|Acheter|Comprar|购买|購入|구매|Kaufen
+sell|Rivendi|Sell|Revendre|Vender|出售|売却|판매|Verkaufen
+put|Riponi|Store|Ranger|Guardar|收起|収納|보관|Einlagern
+add|Sul banco|Add to studio|Installer|Al estudio|放到工作台|配置|배치|Ins Studio
+on|Sul banco|In studio|Dans l’atelier|En el estudio|使用中|使用中|사용 중|Im Studio
+off|Riposto|Stored|Rangé|Guardado|已收起|収納中|보관 중|Eingelagert
+nothing|L’armadio è vuoto.|The cabinet is empty.|L’armoire est vide.|El armario está vacío.|乐器柜为空。|楽器棚は空です。|보관함이 비어 있습니다.|Der Schrank ist leer.
+bought|Acquisto di @0 completato. Lo strumento è nell’armadio.|Purchased for @0. Your module is in the cabinet.|Achat de @0 effectué. Le module est dans l’armoire.|Compra de @0 realizada. El módulo está en el armario.|已花费 @0 购买，模块已放入乐器柜。|@0 で購入し、楽器棚に収納しました。|@0에 구매해 보관함에 넣었습니다.|Für @0 gekauft. Das Modul ist im Schrank.
+stay|Resta nello shop|Keep shopping|Continuer mes achats|Seguir comprando|继续购物|買い物を続ける|계속 쇼핑|Weiter einkaufen
+placed|@0 riposto nell’armadio.|@0 stored in the cabinet.|@0 rangé dans l’armoire.|Se guardó @0 en el armario.|已将@0放入乐器柜。|@0 を楽器棚に収納しました。|@0 보관 완료.|@0 ist im Schrank.
+sale|Rivendere @0?|Sell @0?|Revendre @0 ?|¿Vender @0?|出售@0？|@0 を売却しますか？|@0 판매하시겠습니까?|@0 verkaufen?
+refund|Riceverai @0. Nuovo saldo di @1.|You’ll receive @0. New balance of @1.|Vous recevrez @0. Nouveau solde de @1.|Recibirás @0. Nuevo saldo de @1.|你将获得 @0，余额将为 @1。|@0 を受け取り、残高は @1 になります。|@0을 받으면 잔액은 @1입니다.|Du erhältst @0. Neues Guthaben von @1.
+disconnect|I cavi collegati verranno rimossi.|Connected cables will be removed.|Les câbles reliés seront retirés.|Se quitarán los cables conectados.|将移除已连接的线缆。|接続したケーブルは外れます。|연결된 케이블이 제거됩니다.|Angeschlossene Kabel werden entfernt.
+sold|Vendita completata. Saldo di @0.|Sold. Balance of @0.|Vente effectuée. Solde de @0.|Vendido. Saldo de @0.|出售成功。余额为 @0。|売却しました。残高は @0 です。|판매 완료. 잔액 @0.|Verkauft. Guthaben von @0.
+cancel|Annulla|Cancel|Annuler|Cancelar|取消|キャンセル|취소|Abbrechen
+close|Chiudi|Close|Fermer|Cerrar|关闭|閉じる|닫기|Schließen
+apply|Applica|Apply|Appliquer|Aplicar|应用|適用|적용|Anwenden
+done|Fine|Done|Terminer|Listo|完成|完了|완료|Fertig
+edit|Modifica|Edit|Modifier|Editar|编辑|編集|편집|Bearbeiten
+manage|Gestisci|Manage|Gérer|Gestionar|管理|管理|관리|Verwalten
+inputs|Ingressi|Inputs|Entrées|Entradas|输入数|入力数|입력 수|Eingänge
+channel|Canale|Channel|Canal|Canal|通道|チャンネル|채널|Kanal
+send|Uscita|Output|Sortie|Salida|输出|出力|출력|Ausgang
+in|Ingresso|Input|Entrée|Entrada|输入|入力|입력|Eingang
+time|Tempo per divisione|Time per division|Temps par division|Tiempo por división|每格时间|時間軸|눈금당 시간|Zeit pro Teilung
+scale|Ampiezza|Amplitude|Amplitude|Amplitud|振幅|振幅|진폭|Amplitude
+free|Libero|Free|Libre|Libre|空闲|未接続|미연결|Frei
+sum|Somma|Sum|Somme|Suma|总和|合計|합계|Summe
+wave|Forma d’onda|Waveform|Forme d’onde|Forma de onda|波形|波形|파형|Wellenform
+curve|Risposta del filtro|Filter response|Réponse du filtre|Respuesta del filtro|滤波器响应|フィルター特性|필터 응답|Filterkurve
+mod|Modulazione|Modulation|Modulation|Modulación|调制|変調|변조|Modulation
+link|Collegamento|Connection|Connexion|Conexión|连接|接続|연결|Verbindung
+depth|Intensità|Depth|Intensité|Intensidad|深度|深さ|깊이|Tiefe
+cut|Scollega|Disconnect|Débrancher|Desconectar|断开|切断|연결 해제|Trennen
+ports|Collega una porta|Connect a port|Relier un port|Conectar un puerto|连接端口|端子を接続|포트 연결|Anschluss verbinden
+links|Cavi collegati|Connected cables|Câbles branchés|Cables conectados|已连接的线缆|接続済みのケーブル|연결된 케이블|Verbundene Kabel
+inputHint|Scegli un ingresso o una porta tratteggiata per modulare.|Choose an input or a dashed modulation port.|Choisissez une entrée ou un port de modulation en pointillé.|Elige una entrada o un puerto de modulación punteado.|选择输入端或虚线调制端口。|入力端子か点線の変調端子を選んでください。|입력 또는 점선 변조 포트를 선택하세요.|Wähle einen Eingang oder einen gestrichelten Modulationsanschluss.
+outputHint|Scegli l’uscita di un altro strumento.|Choose another module’s output.|Choisissez la sortie d’un autre module.|Elige la salida de otro módulo.|选择另一个模块的输出端。|別のモジュールの出力を選んでください。|다른 모듈의 출력을 선택하세요.|Wähle den Ausgang eines anderen Moduls.
+wrong|Collega un’uscita a un ingresso.|Connect an output to an input.|Reliez une sortie à une entrée.|Conecta una salida a una entrada.|请将输出端连接到输入端。|出力と入力を接続してください。|출력을 입력에 연결하세요.|Verbinde einen Ausgang mit einem Eingang.
+cycle|Questo cavo creerebbe un ciclo di retroazione.|This cable would create feedback.|Ce câble créerait une boucle de rétroaction.|El cable crearía un bucle de realimentación.|此连接会形成反馈回路。|フィードバックループが発生します。|피드백 루프가 생깁니다.|Dieses Kabel würde eine Rückkopplung erzeugen.
+connected|Collegamento creato.|Connected.|Connexion établie.|Conectado.|已连接。|接続しました。|연결되었습니다.|Verbunden.
+range|Inserisci un valore tra @0 e @1.|Enter a value between @0 and @1.|Saisissez une valeur entre @0 et @1.|Introduce un valor entre @0 y @1.|输入 @0 到 @1 之间的值。|@0 ～ @1 の値を入力してください。|@0~@1 사이의 값을 입력하세요.|Gib einen Wert zwischen @0 und @1 ein.
+sine|Sinusoidale|Sine|Sinusoïdale|Sinusoidal|正弦波|正弦波|사인파|Sinus
+triangle|Triangolare|Triangle|Triangulaire|Triangular|三角波|三角波|삼각파|Dreieck
+square|Quadra|Square|Carrée|Cuadrada|方波|矩形波|사각파|Rechteck
+sawtooth|Dente di sega|Sawtooth|Dent de scie|Diente de sierra|锯齿波|のこぎり波|톱니파|Sägezahn
+`);
+dictionary(`
+freq|Frequenza|Frequency|Fréquence|Frecuencia|频率|周波数|주파수|Frequenz
+short|Freq.|Freq.|Fréq.|Frec.|频率|周波数|주파수|Freq.
+level|Livello|Level|Niveau|Nivel|电平|レベル|레벨|Pegel
+volume|Volume|Volume|Volume|Volumen|音量|音量|음량|Lautstärke
+cutoff|Taglio|Cutoff|Coupure|Corte|截止频率|カットオフ|컷오프|Grenzfreq.
+res|Risonanza|Resonance|Résonance|Resonancia|共振|共鳴|공진|Resonanz
+rate|Velocità|Rate|Vitesse|Velocidad|速率|速度|속도|Tempo
+spread|Scarto|Detune|Désaccord|Desafinación|失谐|デチューン|디튠|Verstimmung
+index|Indice FM|FM index|Indice FM|Índice FM|调频指数|FM 指数|FM 지수|FM-Index
+tempo|Tempo|Tempo|Tempo|Tempo|速度|テンポ|템포|Tempo
+step|Passo|Step|Pas|Paso|步|ステップ|스텝|Schritt
+center|Centro|Center|Centre|Centro|中心|中心|중심|Mitte
+boost|Guadagno|Gain|Gain|Ganancia|增益|ゲイン|게인|Gain
+wet|Effetto|Wet|Effet|Efecto|湿声|効果音|효과음|Effekt
+delay|Ritardo|Time|Durée|Tiempo|延迟|遅延|지연|Dauer
+size|Durata|Length|Durée|Duración|时长|長さ|길이|Dauer
+drive|Spinta|Drive|Saturation|Impulso|驱动|ドライブ|드라이브|Antrieb
+bits|Bit|Bits|Bits|Bits|位深|ビット|비트|Bits
+threshold|Soglia|Threshold|Seuil|Umbral|阈值|しきい値|임계값|Schwelle
+ratio|Rapporto|Ratio|Rapport|Relación|比率|比率|비율|Verhältnis
+pan|Posizione|Pan|Panoramique|Panorama|声像|パン|팬|Panorama
+release|Rilascio|Release|Relâchement|Liberación|释放|リリース|릴리즈|Freigabe
+osc|Oscillatore|Oscillator|Oscillateur|Oscilador|振荡器|オシレーター|오실레이터|Oszillator
+mix|Mixer|Mixer|Mixeur|Mezclador|混音器|ミキサー|믹서|Mischpult
+filter|Passabasso|Low-pass|Passe-bas|Paso bajo|低通滤波器|ローパス|저역 통과|Tiefpass
+scope|Oscilloscopio|Oscilloscope|Oscilloscope|Osciloscopio|示波器|オシロスコープ|오실로스코프|Oszilloskop
+out|Uscita audio|Audio output|Sortie audio|Salida de audio|音频输出|音声出力|오디오 출력|Audioausgang
+lfo|Oscillatore LFO|Low-frequency oscillator|Oscillateur basse fréquence|Oscilador de baja frecuencia|低频振荡器|低周波発振器|저주파 발진기|Niederfrequenzoszillator
+white|Rumore bianco|White noise|Bruit blanc|Ruido blanco|白噪声|ホワイトノイズ|백색 잡음|Weißes Rauschen
+pink|Rumore rosa|Pink noise|Bruit rose|Ruido rosa|粉红噪声|ピンクノイズ|핑크 노이즈|Rosa Rauschen
+brown|Rumore marrone|Brown noise|Bruit brun|Ruido marrón|棕色噪声|ブラウンノイズ|브라운 노이즈|Braunes Rauschen
+unison|Unisono|Unison|Unisson|Unísono|齐奏|ユニゾン|유니즌|Unisono
+fm|Sintetizzatore FM|FM synth|Synthétiseur FM|Sintetizador FM|调频合成器|FM シンセ|FM 신시사이저|FM-Synthesizer
+organ|Organo|Organ|Orgue|Órgano|风琴|オルガン|오르간|Orgel
+bass|Basso analogico|Analog bass|Basse analogique|Bajo analógico|模拟贝斯|アナログベース|아날로그 베이스|Analogbass
+pad|Accordo sospeso|Suspended chord|Accord suspendu|Acorde suspendido|挂留和弦|サスコード|서스펜디드 코드|Sus-Akkord
+arp|Arpeggiatore|Arpeggiator|Arpégiateur|Arpegiador|琶音器|アルペジエーター|아르페지에이터|Arpeggiator
+kick|Grancassa|Kick drum|Grosse caisse|Bombo|底鼓|キック|킥 드럼|Bassdrum
+snare|Rullante|Snare|Caisse claire|Caja|军鼓|スネア|스네어|Snare
+hat|Charleston|Hi-hat|Charleston|Charles|踩镲|ハイハット|하이햇|Hi-Hat
+clap|Battito di mani|Handclap|Claquement de mains|Palmas|拍手|ハンドクラップ|손뼉|Händeklatschen
+tom|Tom|Tom|Tom|Tom|通鼓|タム|탐 드럼|Tom
+bell|Campanaccio|Cowbell|Cloche|Cencerro|牛铃|カウベル|카우벨|Kuhglocke
+high|Passaalto|High-pass|Passe-haut|Paso alto|高通滤波器|ハイパス|고역 통과|Hochpass
+band|Passabanda|Band-pass|Passe-bande|Paso banda|带通滤波器|バンドパス|대역 통과|Bandpass
+notch|Elimina banda|Notch filter|Coupe-bande|Rechazo de banda|陷波滤波器|ノッチフィルター|노치 필터|Bandsperre
+allpass|Passatutto|All-pass|Passe-tout|Paso todo|全通滤波器|オールパス|전역 통과|Allpass
+peak|EQ parametrico|Parametric EQ|Égaliseur paramétrique|EQ paramétrico|参数均衡器|パラメトリック EQ|파라메트릭 EQ|Parametrischer EQ
+loweq|EQ bassi|Low shelf|Égaliseur de graves|EQ de graves|低架均衡器|ローシェルフ|저역 셸프|Tiefenregler
+higheq|EQ alti|High shelf|Égaliseur d’aigus|EQ de agudos|高架均衡器|ハイシェルフ|고역 셸프|Höhenregler
+echo|Eco|Echo|Écho|Eco|回声|エコー|에코|Echo
+slap|Ritardo singolo|Single delay|Retard simple|Retardo simple|单次延迟|シングルディレイ|단일 딜레이|Einfaches Delay
+verb|Riverbero|Reverb|Réverbération|Reverberación|混响|リバーブ|리버브|Hall
+chorus|Chorus|Chorus|Chorus|Coro|合唱|コーラス|코러스|Chorus
+flanger|Flanger|Flanger|Flanger|Flanger|镶边|フランジャー|플랜저|Flanger
+phaser|Phaser|Phaser|Phaser|Desfasador|移相|フェイザー|페이저|Phaser
+tremolo|Tremolo|Tremolo|Trémolo|Trémolo|颤音|トレモロ|트레몰로|Tremolo
+vibrato|Vibrato|Vibrato|Vibrato|Vibrato|颤频|ビブラート|비브라토|Vibrato
+autopan|Pan automatico|Auto-pan|Panoramique auto|Paneo automático|自动声像|オートパン|오토 팬|Auto-Pan
+ring|Modulatore ad anello|Ring modulator|Modulateur en anneau|Modulador en anillo|环形调制器|リングモジュレーター|링 변조기|Ringmodulator
+saturate|Saturazione|Saturation|Saturation|Saturación|饱和|サチュレーション|새추레이션|Sättigung
+fuzz|Fuzz|Fuzz|Fuzz|Fuzz|法兹失真|ファズ|퍼즈|Fuzz
+crush|Riduttore di bit|Bitcrusher|Réducteur de bits|Reductor de bits|位深压缩器|ビットクラッシャー|비트크러셔|Bitcrusher
+compress|Compressore|Compressor|Compresseur|Compresor|压缩器|コンプレッサー|컴프레서|Kompressor
+limit|Limitatore|Limiter|Limiteur|Limitador|限制器|リミッター|리미터|Limiter
+gain|Amplificatore|Amplifier|Amplificateur|Amplificador|放大器|アンプ|증폭기|Verstärker
+stereo|Pan stereo|Stereo pan|Panoramique stéréo|Panorámica estéreo|立体声声像|ステレオパン|스테레오 팬|Stereopanorama
+invert|Invertitore di polarità|Polarity inverter|Inverseur de polarité|Inversor de polaridad|极性反转器|極性反転|극성 반전|Polaritätsumkehr
+spectrum|Analizzatore di spettro|Spectrum analyzer|Analyseur de spectre|Analizador de espectro|频谱分析仪|スペクトラム解析|스펙트럼 분석기|Spektrumanalysator
+`);
+
+dictionary(`
+desc_mix|Scegli da 2 a 12 ingressi con livelli indipendenti.|Choose 2 to 12 inputs with individual levels.|De 2 à 12 entrées à niveaux indépendants.|Elige de 2 a 12 entradas con niveles independientes.|选择 2 至 12 路输入，独立调节各路电平。|2～12 入力の音量を個別に調整。|2~12개 입력의 레벨을 개별 조절합니다.|2 bis 12 Eingänge mit eigenen Pegelreglern.
+desc_osc|Quattro forme d’onda con frequenza regolabile.|Four waveforms with adjustable frequency.|Quatre formes d’onde à fréquence réglable.|Cuatro formas de onda con frecuencia ajustable.|四种波形，频率可调。|周波数を調整できる 4 種類の波形。|주파수를 조절하는 4가지 파형.|Vier Wellenformen mit einstellbarer Frequenz.
+desc_filter|Attenua le frequenze sopra il taglio.|Attenuates frequencies above the cutoff.|Atténue les fréquences au-dessus de la coupure.|Atenúa las frecuencias por encima del corte.|衰减截止频率以上的信号。|カットオフより高い音を減衰。|차단 주파수 위의 소리를 줄입니다.|Dämpft Frequenzen oberhalb der Grenzfrequenz.
+desc_scope|Osserva la forma d’onda in tempo reale.|See the waveform in real time.|Visualisez la forme d’onde en temps réel.|Visualiza la forma de onda en tiempo real.|实时查看波形。|波形をリアルタイムで表示。|실시간으로 파형을 확인합니다.|Zeigt die Wellenform in Echtzeit.
+desc_out|Invia il segnale alle cuffie o agli altoparlanti.|Send sound to headphones or speakers.|Envoyez le son au casque ou aux enceintes.|Envía la señal a auriculares o altavoces.|将声音送到耳机或扬声器。|ヘッドホンやスピーカーへ出力。|헤드폰이나 스피커로 소리를 보냅니다.|Gibt Ton über Kopfhörer oder Lautsprecher aus.
+desc_lfo|Modula un parametro con un’onda lenta.|Modulate a control with a slow wave.|Modulez un paramètre avec une onde lente.|Modula un control con una onda lenta.|用低频波调制参数。|低周波でパラメーターを変調。|느린 파형으로 값을 변조합니다.|Moduliert einen Parameter mit einer langsamen Welle.
+desc_unison|Tre onde a dente di sega leggermente scordate.|Three slightly detuned sawtooth waves.|Trois dents de scie légèrement désaccordées.|Tres ondas de sierra algo desafinadas.|三个轻微失谐的锯齿波。|少しずつ音程をずらした 3 つののこぎり波。|미세하게 어긋난 톱니파 세 개.|Drei leicht verstimmte Sägezahnwellen.
+desc_fm|Da un tono puro a timbri metallici.|From pure tones to metallic timbres.|Du son pur au timbre métallique.|De tonos puros a timbres metálicos.|从纯音到金属音色。|純音から金属的な音色まで。|순음에서 금속성 음색까지.|Von reinen bis zu metallischen Klängen.
+desc_organ|Somma sei armoniche per un suono pieno.|Blend six harmonics for a full tone.|Six harmoniques pour un son ample.|Seis armónicos para un sonido pleno.|叠加六个谐波，音色饱满。|6 つの倍音を重ねた厚みのある音。|배음 여섯 개를 섞은 풍성한 소리.|Sechs Obertöne für einen vollen Klang.
+desc_bass|Un’onda a dente di sega con un’ottava grave.|Sawtooth with a lower octave.|Dent de scie avec une octave grave.|Possible Music Studio de sierra con una octava inferior.|锯齿波叠加低八度。|のこぎり波に低いオクターブを追加。|톱니파에 한 옥타브 낮은 소리를 더합니다.|Sägezahn mit tieferer Oktave.
+desc_pad|Quattro voci su un accordo di quarta sospesa.|Four voices playing a sus4 chord.|Quatre voix sur un accord de quarte suspendue.|Cuatro voces en un acorde de cuarta suspendida.|四声部挂四和弦。|4 声のサスフォーコード。|4성부 서스포 코드.|Vier Stimmen auf einem Sus4-Akkord.
+desc_white|Energia uniforme per frequenza.|Equal power per hertz.|Énergie uniforme par hertz.|Energía uniforme por hercio.|每赫兹功率相同。|周波数あたりのパワーが均一。|주파수당 에너지가 균일합니다.|Gleiche Leistung pro Hertz.
+desc_pink|Rumore bilanciato per ottava.|Balanced noise across octaves.|Bruit équilibré par octave.|Ruido equilibrado por octava.|每个八度的能量均衡。|オクターブごとに均等なノイズ。|옥타브마다 균형 잡힌 잡음.|Ausgewogenes Rauschen pro Oktave.
+desc_brown|Rumore profondo, ricco di bassi.|Deep noise with strong bass.|Bruit profond, riche en graves.|Ruido profundo con graves intensos.|低频丰富的深沉噪声。|低音の強い深いノイズ。|저음이 풍부한 깊은 잡음.|Tiefes, bassbetontes Rauschen.
+desc_arp|Sequenza di otto note in La minore.|Eight-note sequence in A minor.|Huit notes en la mineur.|Ocho notas en la menor.|A 小调八音序列。|イ短調の 8 音シーケンス。|가단조 8음 시퀀스.|Acht Noten in a-Moll.
+desc_high|Attenua le frequenze basse.|Reduce low frequencies.|Atténue les graves.|Atenúa las frecuencias bajas.|衰减低频。|低域を減衰。|저음을 줄입니다.|Schwächt tiefe Frequenzen ab.
+desc_band|Isola una banda di frequenze.|Isolate a band of frequencies.|Isole une bande de fréquences.|Aísla una banda de frecuencias.|提取一个频段。|特定の周波数帯を抽出。|특정 주파수 대역만 통과시킵니다.|Isoliert einen Frequenzbereich.
+desc_notch|Rimuovi una frequenza indesiderata.|Cut an unwanted frequency.|Retirez une fréquence gênante.|Elimina una frecuencia no deseada.|去除不需要的频率。|不要な周波数を除去。|원치 않는 주파수를 제거합니다.|Entfernt eine störende Frequenz.
+desc_allpass|Sposta la fase mantenendo i livelli.|Shift phase without changing levels.|Décale la phase à niveau constant.|Cambia la fase sin alterar los niveles.|改变相位，保持电平。|音量を保ったまま位相を変更。|레벨을 유지하며 위상을 바꿉니다.|Ändert die Phase bei gleichem Pegel.
+desc_spectrum|Visualizza le frequenze da 20 Hz a 20 kHz.|View frequencies from 20 Hz to 20 kHz.|Visualisez les fréquences de 20 Hz à 20 kHz.|Muestra frecuencias de 20 Hz a 20 kHz.|显示 20 Hz 到 20 kHz 的频谱。|20 Hz ～ 20 kHz の周波数を表示。|20 Hz~20 kHz 주파수를 표시합니다.|Zeigt Frequenzen von 20 Hz bis 20 kHz.
+rhythm|Sequenza programmabile a 8 passi.|Programmable 8-step rhythm.|Rythme programmable à 8 pas.|Ritmo programable de 8 pasos.|可编程八步节奏。|8 ステップのリズムを編集。|8단계 리듬을 편집할 수 있습니다.|Programmierbarer Rhythmus mit 8 Schritten.
+h1|Premi Attiva audio per ascoltare. Escape ferma il suono. A riposo il grafico mostra un’anteprima.|Press Start audio to listen. Escape stops sound. When stopped, the graph shows a preview.|Activez le son pour écouter. Échap coupe le son. À l’arrêt, le graphique affiche un aperçu.|Pulsa Activar audio para escuchar. Escape detiene el sonido. En pausa se muestra una vista previa.|点击开启声音收听，按 Esc 停止。静音时显示预览。|「音を出す」で再生し、Esc で停止します。停止中はプレビューが表示されます。|소리 켜기를 누르고 Esc로 멈춥니다. 정지 시 미리보기가 표시됩니다.|Mit „Ton an“ starten, mit Esc stoppen. Im Ruhezustand erscheint eine Vorschau.
+h2|Trascina le manopole in verticale o premi il valore per modificarlo. Nei moduli ritmici attiva i passi da 1 a 8.|Drag knobs vertically or click a value to edit it. Toggle steps 1–8 on rhythm modules.|Glissez les boutons verticalement ou cliquez sur une valeur. Activez les pas 1 à 8 des modules rythmiques.|Arrastra los mandos en vertical o pulsa un valor para editarlo. Activa los pasos del 1 al 8 en los ritmos.|上下拖动旋钮或点击数值进行编辑。在节奏模块中切换第 1 至 8 步。|ノブを上下にドラッグするか、値を押して編集します。リズムは 1～8 の各ステップを切り替えます。|노브를 위아래로 끌거나 값을 눌러 수정하세요. 리듬은 1~8단계를 켜고 끌 수 있습니다.|Ziehe Regler vertikal oder klicke zum Bearbeiten auf einen Wert. Schalte bei Rhythmen die Schritte 1–8 ein oder aus.
+h3|Trascina un cavo tra due porte o toccale in sequenza. Premi il cavo per scollegarlo. Gli ingressi tratteggiati modulano i parametri.|Drag between ports or tap them in turn. Click a cable to disconnect it. Dashed inputs modulate parameters.|Reliez deux ports par glissement ou touchez-les à tour de rôle. Cliquez sur un câble pour le retirer. Les entrées en pointillé modulent les paramètres.|Arrastra entre puertos o tócalos en orden. Pulsa un cable para desconectarlo. Las entradas punteadas modulan parámetros.|在端口之间拖动或依次点按。点击线缆可断开连接。虚线端口用于调制参数。|端子をドラッグでつなぐか順にタップします。ケーブルを押すと外せます。点線の入力は変調用です。|포트 사이를 끌거나 차례로 누르세요. 케이블을 누르면 분리됩니다. 점선 입력은 변조용입니다.|Ziehe zwischen Anschlüssen oder tippe sie nacheinander an. Klicke zum Trennen auf ein Kabel. Gestrichelte Eingänge dienen der Modulation.
+h4|Sposta i moduli dal titolo. Il menu con i tre punti gestisce porte e cavi e permette di cambiare il numero di ingressi del mixer.|Drag a title to move a module. Use the three-dot menu to manage ports, cables and mixer input count.|Déplacez un module par son titre. Le menu à trois points gère les ports, les câbles et le nombre d’entrées du mixeur.|Mueve módulos desde su título. El menú de tres puntos permite gestionar puertos, cables y número de entradas del mezclador.|拖动标题可移动模块。使用三点菜单管理端口、线缆和混音器输入数。|タイトルをドラッグして移動します。三点メニューで端子、ケーブル、ミキサーの入力数を管理します。|제목을 끌어 모듈을 이동하세요. 점 세 개 메뉴에서 포트, 케이블, 믹서 입력 수를 관리합니다.|Verschiebe Module am Titel. Das Dreipunktmenü verwaltet Anschlüsse, Kabel und die Anzahl der Mischpulteingänge.
+h5|Il saldo è virtuale. Banco e acquisti restano nel browser. Riporre un modulo rimuove i cavi e conserva le impostazioni.|The balance is virtual. Your studio and purchases stay in this browser. Storing removes cables but keeps settings.|Le solde est virtuel. Atelier et achats restent dans ce navigateur. Ranger un module retire les câbles et conserve les réglages.|El saldo es virtual. El estudio y las compras se guardan en este navegador. Al guardar un módulo se quitan los cables y se conservan los ajustes.|余额为虚拟货币。工作台和购买记录保存在本浏览器。收起模块会移除线缆并保留设置。|残高は仮想通貨です。スタジオと購入履歴はこのブラウザに保存されます。収納するとケーブルは外れ、設定は残ります。|잔액은 가상 화폐입니다. 작업대와 구매 내역은 이 브라우저에 저장됩니다. 보관 시 케이블은 분리되고 설정은 유지됩니다.|Das Guthaben ist virtuell. Studio und Käufe bleiben in diesem Browser. Beim Einlagern werden Kabel entfernt und Einstellungen behalten.
+`);
+
+dictionary(`
+desc_peak|Esalta o attenua una zona dello spettro.|Boost or cut a frequency range.|Renforcez ou atténuez une bande de fréquences.|Realza o atenúa una banda de frecuencias.|提升或衰减选定频段。|指定の帯域を強調または減衰。|특정 대역을 강조하거나 줄입니다.|Hebt einen Frequenzbereich an oder senkt ihn ab.
+desc_loweq|Regola il peso delle frequenze basse.|Adjust the low end of the sound.|Réglez la présence des graves.|Ajusta el peso de los graves.|调节低频的厚度。|低域の厚みを調整。|저음의 무게감을 조절합니다.|Regelt die Stärke der Bässe.
+desc_higheq|Schiarisci o ammorbidisci le frequenze alte.|Brighten or soften the high end.|Éclaircissez ou adoucissez les aigus.|Da brillo o suaviza los agudos.|增强或柔化高频。|高域の明るさを調整。|고음을 밝게 하거나 부드럽게 합니다.|Betont oder mildert die Höhen.
+desc_echo|Sei ripetizioni sempre più deboli.|Six progressively quieter repeats.|Six répétitions de plus en plus douces.|Seis repeticiones cada vez más suaves.|六次逐渐减弱的回声。|6 回の反復で次第に減衰。|여섯 번 반복하며 점점 작아집니다.|Sechs zunehmend leisere Wiederholungen.
+desc_slap|Aggiungi una singola copia ritardata.|Add a single delayed copy.|Ajoutez une copie retardée du signal.|Añade una copia retardada de la señal.|加入一次延迟的信号。|遅れた音を一度だけ追加。|지연된 소리를 한 번 더합니다.|Fügt eine verzögerte Kopie hinzu.
+desc_verb|Simula le riflessioni di uno spazio stereo.|Simulate reflections in a stereo space.|Simule les réflexions d’un espace stéréo.|Simula las reflexiones de un espacio estéreo.|模拟立体空间中的声波反射。|ステレオ空間の反響を再現。|스테레오 공간의 잔향을 재현합니다.|Simuliert die Reflexionen eines Stereoraums.
+desc_chorus|Sovrapponi una seconda voce con lievi oscillazioni.|Layer a gently shifting second voice.|Ajoutez une seconde voix légèrement modulée.|Superpone una segunda voz ligeramente modulada.|叠加轻微起伏的第二声部。|わずかに揺れる音を重ねます。|살짝 흔들리는 소리를 겹칩니다.|Mischt eine leicht schwebende zweite Stimme bei.
+desc_flanger|Un ritardo brevissimo crea un timbro metallico.|Very short delays create a metallic sweep.|Un très court retard crée un balayage métallique.|Un retardo muy breve crea un barrido metálico.|极短延迟产生金属扫频声。|短い遅延で金属的なうねりを作ります。|짧은 지연으로 금속성 울림을 만듭니다.|Kurze Verzögerungen erzeugen einen metallischen Klang.
+desc_phaser|Quattro stadi di fase per un suono in movimento.|Four shifting phase stages add motion.|Quatre étages de phase animent le timbre.|Cuatro etapas de fase dan movimiento al sonido.|四级移相让声音流动起来。|4 段の位相変化で動きを追加。|네 단계로 위상을 바꿔 움직임을 줍니다.|Vier Phasenstufen bringen Bewegung in den Klang.
+desc_tremolo|Fai pulsare il volume a ritmo regolare.|Pulse the volume at a steady rate.|Faites pulser le volume à intervalles réguliers.|Haz que el volumen pulse a ritmo constante.|让音量有规律地起伏。|音量を周期的に変化させます。|음량을 규칙적으로 변화시킵니다.|Lässt die Lautstärke gleichmäßig pulsieren.
+desc_vibrato|Fai oscillare l’altezza del suono.|Make the pitch gently fluctuate.|Faites osciller la hauteur du son.|Haz oscilar la altura del sonido.|让音高周期性波动。|音程を周期的に揺らします。|음높이를 주기적으로 흔듭니다.|Lässt die Tonhöhe schwanken.
+desc_autopan|Sposta il suono tra sinistra e destra.|Sweep the sound from left to right.|Déplacez le son de gauche à droite.|Mueve el sonido entre izquierda y derecha.|让声音在左右声道间移动。|音を左右に移動させます。|소리를 좌우로 이동시킵니다.|Bewegt den Klang zwischen links und rechts.
+desc_ring|Moltiplica il segnale per una sinusoide.|Multiply the signal by a sine wave.|Multiplie le signal par une sinusoïde.|Multiplica la señal por una onda sinusoidal.|将信号与正弦波相乘。|信号に正弦波を掛け合わせます。|신호에 사인파를 곱합니다.|Multipliziert das Signal mit einer Sinuswelle.
+desc_saturate|Arrotonda i picchi e aggiungi armoniche.|Round off peaks and add harmonics.|Arrondissez les crêtes et ajoutez des harmoniques.|Suaviza los picos y añade armónicos.|柔化峰值并增加谐波。|ピークを丸めて倍音を追加。|피크를 부드럽게 하고 배음을 더합니다.|Rundet Spitzen ab und fügt Obertöne hinzu.
+desc_fuzz|Taglia i picchi per una distorsione ruvida.|Clip peaks for a gritty distortion.|Écrêtez le signal pour une distorsion rugueuse.|Recorta los picos para una distorsión áspera.|削去峰值，产生粗粝失真。|ピークを切り取り荒い歪みを作ります。|피크를 잘라 거친 왜곡을 만듭니다.|Kappt Spitzen für eine raue Verzerrung.
+desc_crush|Riduci la risoluzione da 12 a 2 bit.|Reduce resolution from 12 to 2 bits.|Réduisez la résolution de 12 à 2 bits.|Reduce la resolución de 12 a 2 bits.|将分辨率从 12 位降至 2 位。|12～2 ビットで解像度を調整。|해상도를 12비트에서 2비트까지 줄입니다.|Reduziert die Auflösung von 12 auf 2 Bit.
+desc_compress|Riduci le differenze di volume.|Reduce differences in loudness.|Réduisez les écarts de volume.|Reduce las diferencias de volumen.|缩小音量差异。|音量の差を抑えます。|음량 차이를 줄입니다.|Verringert Lautstärkeunterschiede.
+desc_limit|Contieni i picchi oltre la soglia.|Tame peaks above a threshold.|Atténuez les crêtes au-dessus du seuil.|Controla los picos que superan el umbral.|抑制超过阈值的峰值。|しきい値を超えたピークを抑えます。|임계값을 넘는 피크를 억제합니다.|Dämpft Spitzen oberhalb der Schwelle.
+desc_gain|Regola il segnale tra −24 e +24 dB.|Adjust the signal from −24 to +24 dB.|Réglez le signal de −24 à +24 dB.|Ajusta la señal entre −24 y +24 dB.|在 −24 至 +24 dB 间调节信号。|−24～+24 dB でゲインを調整。|−24~+24 dB 범위에서 조절합니다.|Regelt das Signal von −24 bis +24 dB.
+desc_stereo|Posiziona il suono nel campo stereo.|Place the sound in the stereo field.|Placez le son dans le champ stéréo.|Sitúa el sonido en el campo estéreo.|设置声音在立体声场中的位置。|ステレオ空間の位置を調整。|스테레오 공간에 소리를 배치합니다.|Platziert den Klang im Stereofeld.
+desc_invert|Inverti il segno del segnale.|Reverse the signal’s polarity.|Inversez la polarité du signal.|Invierte la polaridad de la señal.|反转信号极性。|信号の極性を反転。|신호의 극성을 반전합니다.|Kehrt die Polarität des Signals um.
+`);
+dictionary(`
+rename|Rinomina|Rename|Renommer|Renombrar|重命名|名前を変更|이름 변경|Umbenennen
+nameHint|Lascia vuoto per usare il nome predefinito.|Leave blank to use the default name.|Laissez vide pour rétablir le nom par défaut.|Deja el campo vacío para usar el nombre original.|留空以恢复默认名称。|空欄で既定の名前に戻します。|비워 두면 기본 이름으로 돌아갑니다.|Leer lassen, um den Standardnamen zu verwenden.
+`);
+dictionary(`
+mute|Mute|Mute|Muet|Silenciar|静音|ミュート|음소거|Stummschalten
+bypass|Bypass|Bypass|Contournement|Bypass|旁通|バイパス|바이패스|Bypass
+`);
+dictionary(`
+rack|Gruppo|Group|Groupe|Grupo|组合|グループ|그룹|Gruppe
+select|Selezione multipla|Multi-select|Sélection multiple|Selección múltiple|多选|複数選択|다중 선택|Mehrfachauswahl
+selectHint|Tocca i titoli o traccia un riquadro.|Tap titles or draw a box.|Touchez les titres ou tracez un cadre.|Toca los títulos o dibuja un recuadro.|点击标题或框选。|タイトルを選ぶか範囲を囲みます。|제목을 누르거나 영역을 그리세요.|Titel antippen oder Rahmen ziehen.
+needChain|Seleziona una catena con un unico modulo finale.|Select a chain with one final module.|Sélectionnez une chaîne avec un seul module final.|Selecciona una cadena con un único módulo final.|请选择只有一个末端模块的信号链。|終端が 1 つのチェーンを選んでください。|마지막 모듈이 하나인 체인을 선택하세요.|Wähle eine Kette mit nur einem Endmodul.
+midCable|I cavi esterni devono entrare nel primo modulo o uscire dall’ultimo.|External cables must enter the first module or leave the last.|Les câbles externes doivent entrer au début ou sortir à la fin de la chaîne.|Los cables externos deben entrar al principio o salir al final.|外部线缆必须从首个模块输入或从末端输出。|外部ケーブルは先頭の入力と末尾の出力のみ接続できます。|외부 케이블은 첫 입력과 마지막 출력에만 연결할 수 있습니다.|Externe Kabel dürfen nur am Anfang hinein- oder am Ende hinausführen.
+selected|@0 selezionati|@0 selected|@0 sélectionnés|@0 seleccionados|已选择 @0 项|@0 個を選択中|@0개 선택|@0 ausgewählt
+fold|Raggruppa|Group|Regrouper|Agrupar|组合|グループ化|그룹화|Gruppieren
+enter|Entra|Open|Ouvrir|Abrir|进入|開く|열기|Öffnen
+unfold|Scomponi|Ungroup|Dissocier|Desagrupar|取消组合|グループ解除|그룹 해제|Auflösen
+back|Indietro|Back|Retour|Volver|返回|戻る|뒤로|Zurück
+h6|Usa il puntatore in basso o Maiusc + clic sui titoli. Trascina un titolo selezionato per spostare tutti i moduli. Raggruppa una catena ed entra per modificarla.|Use the pointer tool or Shift-click titles. Drag any selected title to move them together. Group a chain and open it to edit its controls.|Utilisez le pointeur ou Maj + clic sur les titres. Déplacez la sélection par un titre. Regroupez une chaîne et ouvrez-la pour la régler.|Usa el puntero o Mayús + clic en los títulos. Arrastra un título para mover la selección. Agrupa la cadena y ábrela para editarla.|用指针工具或按住 Shift 点击标题多选。拖动标题可一起移动。组合后可进入调整参数。|ポインターまたは Shift クリックでタイトルを選び、まとめて移動します。グループを開くと調整できます。|포인터나 Shift 클릭으로 제목을 선택하고 함께 이동하세요. 그룹을 열어 값을 조절할 수 있습니다.|Mit dem Zeiger oder Umschaltklick Titel auswählen und gemeinsam verschieben. Gruppen zum Bearbeiten öffnen.
+`);
+dictionary(`
+dock|Vista laterale|Side panel|Panneau latéral|Panel lateral|侧边栏|サイドバー|사이드바|Seitenleiste
+expand|Vista completa|Full view|Pleine page|Vista completa|全屏视图|全画面表示|전체 보기|Vollansicht
+dragHere|Trascina sul banco|Drag to studio|Glisser sur l’atelier|Arrastrar al estudio|拖到工作台|スタジオへドラッグ|작업대로 끌기|Ins Studio ziehen
+dragBuy|Trascina sul banco per acquistare e posizionare.|Drag onto the studio to buy and place.|Glissez dans l’atelier pour acheter et placer.|Arrastra al estudio para comprar y colocar.|拖到工作台即可购买并放置。|スタジオにドラッグして購入・配置。|작업대로 끌어 구매하고 배치하세요.|Zum Kaufen und Platzieren ins Studio ziehen.
+dragPlace|Trascina sul banco per posizionare. Rivendita al 50%.|Drag to place. Resell for 50%.|Glissez pour placer. Revente à 50 %.|Arrastra para colocar. Reventa al 50 %.|拖动放置，按半价出售。|ドラッグで配置。半額で売却できます。|끌어서 배치하고 50%에 되파세요.|Zum Platzieren ziehen. Verkauf zum halben Preis.
+h7|Trascina uno strumento sul banco dai sei puntini. Dallo shop paghi al rilascio, dall’armadio lo sposti gratuitamente.|Drag the six dots to place a module. Shop drops charge the price. Cabinet moves are free.|Glissez les six points pour placer un module. L’achat se fait au dépôt. Déplacer depuis l’armoire est gratuit.|Arrastra los seis puntos. Se cobra al soltar desde la tienda. Mover desde el armario es gratis.|拖动六个点来放置模块。从商店拖放会扣款，从乐器柜移出免费。|6 つの点をドラッグして配置します。ショップからの配置は有料、楽器棚からは無料です。|여섯 점을 끌어 배치하세요. 상점에서 놓으면 결제되고 보관함에서는 무료입니다.|Ziehe an den sechs Punkten. Beim Ablegen aus dem Shop wird der Preis abgezogen, aus dem Schrank ist es kostenlos.
+`);
+dictionary(`
+sessions|Le mie sessioni|My sessions|Mes sessions|Mis sesiones|我的会话|マイセッション|내 세션|Meine Sessions
+newSession|Nuova sessione|New session|Nouvelle session|Nueva sesión|新建会话|新規セッション|새 세션|Neue Session
+untitled|Senza titolo|Untitled|Sans titre|Sin título|未命名|無題|제목 없음|Unbenannt
+sessionName|Nome della sessione|Session name|Nom de la session|Nombre de sesión|会话名称|セッション名|세션 이름|Name der Session
+copyName|Copia|Copy|Copie|Copia|副本|コピー|사본|Kopie
+duplicate|Duplica|Duplicate|Dupliquer|Duplicar|创建副本|複製|복제|Duplizieren
+removeSession|Elimina|Delete|Supprimer|Eliminar|删除|削除|삭제|Löschen
+confirmRemove|Vuoi eliminare la sessione “@0” con tutti i suoi strumenti e collegamenti?|Delete “@0” and all its modules and connections?|Supprimer « @0 » avec tous ses modules et câbles ?|¿Eliminar «@0» con sus módulos y conexiones?|删除“@0”及其所有模块和连接？|「@0」とすべてのモジュール、接続を削除しますか？|‘@0’ 세션과 모든 모듈 및 연결을 삭제할까요?|„@0“ mit allen Modulen und Verbindungen löschen?
+guestTip|Le sessioni locali restano in questo browser. Ogni sessione conserva il proprio saldo e i propri strumenti.|Local sessions stay in this browser. Each session keeps its own balance and instruments.|Les sessions locales restent dans ce navigateur. Chacune garde son solde et ses instruments.|Las sesiones locales se guardan en este navegador. Cada una tiene su propio saldo e instrumentos.|本地会话保存在此浏览器中。每个会话有独立的余额和乐器。|ローカルセッションはこのブラウザに保存されます。残高と楽器はセッションごとに管理されます。|로컬 세션은 이 브라우저에 저장되며 세션마다 잔액과 악기가 따로 유지됩니다.|Lokale Sessions bleiben in diesem Browser. Jede hat ein eigenes Guthaben und eigene Instrumente.
+localOnly|Salvato su questo dispositivo|Saved on this device|Enregistré sur cet appareil|Guardado en este dispositivo|已保存到此设备|この端末に保存済み|이 기기에 저장됨|Auf diesem Gerät gespeichert
+pending|Sincronizzazione in attesa|Sync pending|Synchronisation en attente|Sincronización pendiente|等待同步|同期待ち|동기화 대기 중|Synchronisierung ausstehend
+saving|Sincronizzazione…|Syncing…|Synchronisation…|Sincronizando…|正在同步…|同期中…|동기화 중…|Synchronisierung …
+synced|Salvato nel cloud|Saved to cloud|Enregistré dans le cloud|Guardado en la nube|已保存到云端|クラウドに保存済み|클라우드에 저장됨|In der Cloud gespeichert
+offlinePending|Cloud non raggiungibile. Riproverò automaticamente.|Cloud unavailable. Will retry automatically.|Cloud indisponible. Nouvel essai automatique.|Nube no disponible. Se reintentará automáticamente.|云端不可用，将自动重试。|クラウドに接続できません。自動的に再試行します。|클라우드에 연결할 수 없어 자동으로 다시 시도합니다.|Cloud nicht erreichbar. Automatischer Neuversuch folgt.
+syncNow|Sincronizza|Sync now|Synchroniser|Sincronizar|同步|同期|동기화|Synchronisieren
+reloadCloud|Versione cloud in attesa. Ferma l’audio e sincronizza.|Cloud update pending. Stop audio and sync.|Mise à jour en attente. Coupez le son puis synchronisez.|Actualización pendiente. Detén el audio y sincroniza.|有待处理的云端更新。停止音频并同步。|クラウド更新待ち。音声を止めて同期してください。|클라우드 업데이트 대기 중입니다. 소리를 끄고 동기화하세요.|Cloud-Update ausstehend. Ton stoppen und synchronisieren.
+conflict|La sessione è cambiata altrove. Ho conservato entrambe le versioni.|Edited elsewhere. Both versions have been kept.|Modification sur un autre appareil. Les deux versions sont conservées.|Se editó en otro dispositivo. Se conservaron ambas versiones.|其他设备有更改，已保留两个版本。|別の端末で変更されたため、両方を保持しました。|다른 기기에서 변경되어 두 버전을 모두 보관했습니다.|Anderswo geändert. Beide Versionen wurden behalten.
+staleDelete|Sessione già eliminata o modificata su un altro dispositivo.|Already deleted or changed elsewhere.|Session déjà supprimée ou modifiée ailleurs.|Sesión eliminada o modificada en otro dispositivo.|会话已在别处删除或修改。|別の端末で削除または変更済みです。|다른 기기에서 삭제 또는 변경되었습니다.|Bereits anderswo gelöscht oder geändert.
+badSave|Impossibile leggere una delle sessioni.|A session could not be opened.|Impossible de lire une session.|No se pudo abrir una sesión.|无法读取会话。|セッションを開けません。|세션을 열 수 없습니다.|Eine Session konnte nicht geöffnet werden.
+importLocal|Importa dal dispositivo|Import from device|Importer de l’appareil|Importar del dispositivo|从设备导入|端末から読み込む|기기에서 가져오기|Vom Gerät importieren
+importHint|Scegli una sessione ospite da copiare nel tuo account. L’originale resterà su questo dispositivo.|Choose a guest session to copy to your account. The original stays on this device.|Copiez une session invité dans votre compte. L’original reste sur cet appareil.|Elige una sesión de invitado para copiarla a tu cuenta. El original se conserva en este dispositivo.|选择要复制到账户的访客会话。原件将保留在此设备。|アカウントにコピーするゲストセッションを選択してください。元のデータは端末に残ります。|계정으로 복사할 게스트 세션을 선택하세요. 원본은 이 기기에 남습니다.|Wähle eine lokale Session zum Kopieren. Das Original bleibt auf diesem Gerät.
+myAccount|Account|Account|Compte|Cuenta|账户|アカウント|계정|Konto
+signIn|Accedi|Sign in|Connexion|Acceder|登录|ログイン|로그인|Anmelden
+signUp|Registrati|Sign up|Créer un compte|Crear cuenta|注册|新規登録|회원가입|Registrieren
+signOut|Esci|Sign out|Déconnexion|Cerrar sesión|退出登录|ログアウト|로그아웃|Abmelden
+withProvider|Accedi con @0|Sign in with @0|Continuer avec @0|Acceder con @0|使用 @0 登录|@0 でログイン|@0 계정으로 로그인|Mit @0 anmelden
+emailField|Email|Email|E-mail|Correo electrónico|电子邮箱|メールアドレス|이메일|E-Mail
+passwordField|Password|Password|Mot de passe|Contraseña|密码|パスワード|비밀번호|Passwort
+recoverPw|Password dimenticata?|Forgot password?|Mot de passe oublié ?|¿Olvidaste la contraseña?|忘记密码？|パスワードを忘れた場合|비밀번호 찾기|Passwort vergessen?
+newPw|Nuova password|New password|Nouveau mot de passe|Nueva contraseña|新密码|新しいパスワード|새 비밀번호|Neues Passwort
+sendEmail|Invia link|Send link|Envoyer le lien|Enviar enlace|发送链接|リンクを送信|링크 보내기|Link senden
+updatedPw|Password aggiornata.|Password updated.|Mot de passe modifié.|Contraseña actualizada.|密码已更新。|パスワードを変更しました。|비밀번호를 변경했습니다.|Passwort geändert.
+notConnected|L’accesso e il cloud non sono ancora configurati. Puoi creare e salvare sessioni in questo browser.|Sign-in and cloud sync are not configured yet. You can save sessions in this browser.|La connexion et le cloud ne sont pas encore configurés. Enregistrez vos sessions dans ce navigateur.|El acceso y la nube aún no están configurados. Puedes guardar sesiones en este navegador.|尚未配置登录和云同步。可在此浏览器中保存会话。|ログインとクラウドは未設定です。このブラウザに保存できます。|로그인 및 클라우드가 아직 설정되지 않았습니다. 브라우저에 저장할 수 있습니다.|Anmeldung und Cloud sind noch nicht eingerichtet. Sessions lassen sich in diesem Browser speichern.
+mailRestricted|In questa fase di prova possiamo inviare email solo agli indirizzi autorizzati. Puoi continuare come ospite.|During testing, we can only email approved addresses. You can continue as a guest.|Pendant les tests, seuls les destinataires autorisés peuvent recevoir des e-mails. Vous pouvez continuer en mode invité.|Durante las pruebas solo podemos enviar correos a direcciones autorizadas. Puedes continuar como invitado.|测试期间只能向获准的邮箱发送邮件。你可以继续以访客身份使用。|テスト中は承認済みのアドレスにのみメールを送信できます。ゲストとして続行できます。|테스트 중에는 승인된 주소로만 이메일을 보낼 수 있습니다. 게스트로 계속 이용할 수 있습니다.|Während der Testphase können wir nur an freigegebene Adressen E-Mails senden. Du kannst als Gast fortfahren.
+authError|Accesso non riuscito. Controlla i dati e riprova.|Sign-in failed. Check your details and retry.|Connexion impossible. Vérifiez vos données et réessayez.|No se pudo acceder. Comprueba los datos e inténtalo de nuevo.|登录失败，请检查信息后重试。|ログインできません。入力内容を確認してください。|로그인 실패. 입력 정보를 확인하세요.|Anmeldung fehlgeschlagen. Prüfe deine Angaben.
+strongPw|Usa almeno 8 caratteri e una password robusta.|Use a strong password of at least 8 characters.|Choisissez au moins 8 caractères et un mot de passe fort.|Usa una contraseña segura de 8 caracteres o más.|请使用至少 8 位的强密码。|8 文字以上の強いパスワードを使用してください。|8자 이상의 강력한 비밀번호를 사용하세요.|Verwende ein sicheres Passwort mit mindestens 8 Zeichen.
+verifyMail|Controlla la posta e apri il link nello stesso browser.|Check your email and open the link in this browser.|Ouvrez le lien reçu par e-mail dans ce navigateur.|Abre el enlace del correo en este navegador.|请在此浏览器中打开邮件中的链接。|メールのリンクを同じブラウザで開いてください。|이 브라우저에서 이메일 링크를 열어 주세요.|Öffne den Link aus der E-Mail im selben Browser.
+tooMany|Troppi tentativi. Riprova più tardi.|Too many attempts. Try later.|Trop de tentatives. Réessayez plus tard.|Demasiados intentos. Prueba más tarde.|尝试次数过多，请稍后重试。|しばらくしてからお試しください。|잠시 후 다시 시도하세요.|Zu viele Versuche. Bitte später erneut versuchen.
+waiting|Attendi…|Please wait…|Patientez…|Espera…|请稍候…|お待ちください…|잠시만 기다려 주세요…|Bitte warten …
+logoutPending|Modifiche ancora locali. Uscire comunque e sincronizzarle al prossimo accesso su questo dispositivo?|Changes are still local. Sign out and sync next time you sign in on this device?|Modifications locales en attente. Se déconnecter et synchroniser à la prochaine connexion sur cet appareil ?|Hay cambios locales pendientes. ¿Salir y sincronizar al volver a acceder en este dispositivo?|更改仍在本地。退出并在下次从此设备登录时同步吗？|未同期の変更があります。ログアウトして、この端末で次回ログイン時に同期しますか？|변경 사항이 로컬에 있습니다. 로그아웃하고 이 기기에서 다음 로그인 시 동기화할까요?|Lokale Änderungen ausstehend. Abmelden und beim nächsten Anmelden auf diesem Gerät synchronisieren?
+`);

@@ -1,0 +1,195 @@
+'use strict';
+// Reproducible noise and impulse responses keep offline and live signals consistent.
+function randomSource(seed){
+ return ()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/2147483648-1};
+}
+function noiseBuffer(ctx,type,id){
+ const buf=ctx.createBuffer(1,ctx.sampleRate*3,ctx.sampleRate),data=buf.getChannelData(0),rand=randomSource(id);
+ let a=0,b=0,c=0;
+ for(let i=0;i<data.length;i++){
+  const w=rand();
+  if(type==='white')data[i]=w;
+  else if(type==='pink'){
+    a=.99765*a+w*.099046;b=.963*b+w*.296516;c=.57*c+w*1.05269;
+    data[i]=(a+b+c+w*.1848)*.21;
+  }else{a=(a+.02*w)/1.02;data[i]=3.5*a}
+ }
+ return buf;
+}
+function impulse(ctx,seconds){
+ const rand=randomSource(877);
+ const buf=ctx.createBuffer(2,Math.floor(ctx.sampleRate*seconds),ctx.sampleRate);
+ for(let c=0;c<2;c++){
+  const data=buf.getChannelData(c);
+  for(let i=0;i<data.length;i++)data[i]=rand()*Math.exp(-6*i/data.length);
+ }
+ return buf;
+}
+function distortion(type,p){
+ return Float32Array.from({length:8193},(_,i)=>{
+  const x=i/4096-1;
+  if(type==='crush'){const steps=2**(p.bits-1);return Math.round(x*steps)/steps}
+  if(type==='fuzz')return Math.max(-1,Math.min(1,x*(1+p.drive*.45)))*.57;
+  return Math.tanh(x*(1+p.drive*.08))*.78;
+ });
+}
+function percussion(ctx,type,step){
+ // At 120 BPM the eight eighth notes occupy two seconds.
+ const sr=ctx.sampleRate,buf=ctx.createBuffer(1,2*sr,sr),data=buf.getChannelData(0);
+ const rand=randomSource(step+35),tau=Math.PI*2;
+ let previous=0;
+ for(let i=0;i<sr*.48;i++){
+  const t=i/sr,w=rand(),hi=w-previous;
+  previous=w;
+  const sine=f=>Math.sin(tau*t*f);
+  let y=0;
+  switch(type){
+   case 'kick':y=Math.sin(tau*(49*t+4.4*(1-Math.exp(-37*t))))*Math.exp(-9*t);break;
+   case 'snare':y=.48*sine(186)*Math.exp(-22*t)+.64*w*Math.exp(-14*t);break;
+   case 'hat':y=.43*hi*Math.exp(-42*t);break;
+   case 'clap':y=.52*hi*(t<.046?Math.exp(-140*(t%.015)):Math.exp(-17*(t-.046)));break;
+   case 'tom':y=.84*Math.sin(tau*(118*t+1.6*(1-Math.exp(-34*t))))*Math.exp(-11*t);break;
+   case 'bell':y=.42*(Math.sign(sine(540))+.8*Math.sign(sine(800)))*Math.exp(-13*t);break;
+   case 'arp':{
+    const f=220*2**([0,3,7,10,12,10,7,3][step]/12);
+    y=(.68*sine(f)+.17*sine(f*2))*Math.min(1,t*120)*Math.exp(-8*t);
+   }
+  }
+  data[(i+Math.round(sr*step/4))%data.length]=y*Math.min(1,(.48-t)*110);
+ }
+ return buf;
+}
+function makeProcessor(ctx,item,n,gain,sources,ramp){
+ const type=item.type,p=item.p;
+ const bind=(key,param,convert=v=>v)=>{
+  param.value=convert(p[key]);
+  (n.params[key] ||= []).push(param);
+  if(convert)n.transforms[key]=convert;
+ };
+ const oscillator=(shape,freq)=>{
+  const o=ctx.createOscillator();o.type=shape;o.frequency.value=freq;sources.push(o);return o;
+ };
+ const pct=v=>v/100;
+ if(type in patterns){
+  n.out=gain();bind('level',n.out.gain,pct);
+  const gates=[];
+  for(let i=0;i<8;i++){
+   const player=ctx.createBufferSource(),gate=gain(p.pattern&(1<<i)?1:0);
+   player.buffer=percussion(ctx,type,i);player.loop=true;
+   bind('tempo',player.playbackRate,v=>v/120);
+   player.connect(gate).connect(n.out);sources.push(player);gates.push(gate);
+  }
+  n.custom.pattern=bits=>gates.forEach((g,i)=>ramp(g.gain,bits&(1<<i)?1:0));return;
+ }
+ if(['pink','white','brown'].includes(type)){
+  const src=ctx.createBufferSource();src.loop=true;src.buffer=noiseBuffer(ctx,type,item.id);
+  n.out=gain();bind('level',n.out.gain,pct);src.connect(n.out);sources.push(src);return;
+ }
+ if(['organ','bass','unison','pad','fm'].includes(type)){
+  n.out=gain(.55);
+  if('level' in p)bind('level',n.out.gain,pct);
+  const voice=(shape,ratio,vol)=>{
+    const o=oscillator(shape,p.freq);
+    bind('freq',o.frequency);
+    o.detune.value=1200*Math.log2(ratio);
+    o.connect(gain(vol)).connect(n.out);
+    return o;
+  };
+  if(type==='fm'){
+   const carrier=voice('sine',1,1),mod=oscillator('sine',p.freq),amount=gain(p.index*p.freq);
+   bind('freq',mod.frequency);mod.detune.value=1200;
+   mod.connect(amount).connect(carrier.frequency);
+   n.custom.index=v=>ramp(amount.gain,v*p.freq);
+   n.after.freq=v=>ramp(amount.gain,p.index*v);
+  }else if(type==='unison'){
+   for(const side of [-1,0,1])bind('spread',voice('sawtooth',1,.33).detune,v=>v*side);
+   n.custom.spread=v=>n.params.spread.forEach((x,i)=>ramp(x,v*(i-1)));
+  }else if(type==='organ'){
+   [1,2,3,4,6,8].forEach((r,i)=>voice('sine',r,[.46,.21,.17,.08,.05,.03][i]));
+  }else if(type==='bass'){
+   voice('square',.5,.4);voice('sawtooth',1,.32);voice('sine',.5,.28);
+  }else for(const semitone of [0,5,7,12])voice('triangle',2**(semitone/12),.25);
+  return;
+ }
+ const input=n.ins.in=gain(),output=n.out=gain();
+ if(type in filters){
+  const f=ctx.createBiquadFilter();f.type=filters[type];
+  if('cutoff' in p){
+   bind('cutoff',f.frequency);
+   bind('res',f.Q,type==='high'||type==='filter'?v=>v:v=>10**(v/20));
+  }else{bind('center',f.frequency);bind('boost',f.gain);f.Q.value=1.2}
+  input.connect(f).connect(output);return;
+ }
+ if(type==='compress'||type==='limit'){
+  const c=ctx.createDynamicsCompressor();bind('threshold',c.threshold);
+  if(type==='limit'){
+   c.ratio.value=20;c.knee.value=0;c.attack.value=.001;bind('release',c.release,v=>v/1000);
+  }else{c.knee.value=10;bind('ratio',c.ratio)}
+  input.connect(c).connect(output);return;
+ }
+ if(['gain','invert','stereo'].includes(type)){
+  const stage=type==='stereo'?ctx.createStereoPanner():gain();
+  if(type==='stereo')bind('pan',stage.pan,pct);
+  if(type==='gain')bind('boost',stage.gain,v=>10**(v/20));
+  if(type==='invert')bind('level',stage.gain,v=>-v/100);
+  input.connect(stage).connect(output);return;
+ }
+ const wet=gain(1);
+ wet.connect(output);
+ if('wet' in p){
+  const dry=gain(1-pct(p.wet));input.connect(dry).connect(output);
+  wet.gain.value=pct(p.wet);
+  n.custom.wet=v=>{ramp(dry.gain,1-pct(v));ramp(wet.gain,pct(v))};
+ }
+ if(type==='verb'){
+  const reverb=ctx.createConvolver();reverb.buffer=impulse(ctx,p.size);
+  input.connect(reverb).connect(wet);
+  n.custom.size=v=>{clearTimeout(n.timer);n.timer=setTimeout(()=>{reverb.buffer=impulse(ctx,v)},85)};return;
+ }
+ if(type==='echo'||type==='slap'){
+  const d=ctx.createDelay(1.2);bind('delay',d.delayTime,v=>v/1000);
+  const tap=delay=>input.connect(delay).connect(wet);
+  tap(d);
+  // Finite taps avoid feedback loops and allow the graph to release immediately.
+  if(type==='echo'){
+   for(let i=2;i<=6;i++){
+    const tapDelay=ctx.createDelay(7);tapDelay.delayTime.value=p.delay*i/1000;
+    input.connect(tapDelay).connect(gain(.49**(i-1))).connect(wet);
+    n.after.delay=((previous,j,delay)=>v=>{previous?.(v);ramp(delay.delayTime,v*j/1000)})(n.after.delay,i,tapDelay);
+   }
+  }
+  return;
+ }
+ if(type==='ring'){
+  const carrier=oscillator('sine',p.freq),stage=gain(0);
+  bind('freq',carrier.frequency);carrier.connect(stage.gain);input.connect(stage).connect(wet);return;
+ }
+ if(['saturate','fuzz','crush'].includes(type)){
+  const shaper=ctx.createWaveShaper();shaper.curve=distortion(type,p);
+  n.custom[type==='crush'?'bits':'drive']=()=>{shaper.curve=distortion(type,p)};
+  input.connect(shaper).connect(wet);return;
+ }
+ const mod=oscillator('sine',p.rate),amount=gain();bind('rate',mod.frequency);mod.connect(amount);
+ if(type==='autopan'){
+   const pan=ctx.createStereoPanner();bind('depth',amount.gain,pct);
+   amount.connect(pan.pan);input.connect(pan).connect(wet);
+ }else if(type==='tremolo'){
+   const stage=gain(1-p.depth/200);bind('depth',amount.gain,v=>v/200);
+   n.after.depth=v=>ramp(stage.gain,1-v/200);amount.connect(stage.gain);
+   input.connect(stage).connect(wet);
+ }else if(type==='phaser'){
+   let stage=input;
+   bind('depth',amount.gain,v=>v*6);
+   for(const f of [680,940,1400,2200]){
+    const a=ctx.createBiquadFilter();a.type='allpass';a.frequency.value=f;
+    amount.connect(a.frequency);stage=stage.connect(a);
+   }
+   input.connect(gain(.5)).connect(output);stage.connect(gain(.5)).connect(wet);
+ }else{
+   const d=ctx.createDelay(.1),duration={chorus:.018,flanger:.003,vibrato:.007}[type];
+   d.delayTime.value=duration;
+   bind('depth',amount.gain,v=>duration*.8*pct(v));amount.connect(d.delayTime);
+   if(type!=='vibrato'){input.connect(gain(.55)).connect(output);wet.gain.value=.45}
+   input.connect(d).connect(wet);
+ }
+}

@@ -1,0 +1,270 @@
+'use strict';
+let viewTimer;
+function saveView(){
+ clearTimeout(viewTimer);
+ if(!inside()&&tab==='desk')viewTimer=setTimeout(save,180);
+}
+
+const sessionStore=(()=>{
+ const prefix='possibleMusicStudio.library.v1.';
+ const uid=()=>crypto.randomUUID?.()||'10000000-1000-4000-8000-100000000000'.replace(/[018]/g,c=>
+   (+c^crypto.getRandomValues(new Uint8Array(1))[0]&(15>>+c/4)).toString(16));
+ const current=()=>book.rows.find(row=>row.id===book.current&&!row.deleted);
+ const available=()=>book.rows.filter(row=>!row.deleted);
+ function rowFor(title,patch,dirty=true){
+  return {id:uid(),title,patch,revision:0,stamp:Date.now(),dirty,change:uid()};
+ }
+ function readBook(user){
+  const storage=prefix+(user?studioCloud.url+':'+user.id:'guest');
+  let saved=null;
+  try{saved=JSON.parse(localStorage.getItem(storage))}catch{}
+  const rows=[];
+  for(const entry of saved?.rows||[]){
+   try{
+    if(!/^[a-f0-9-]{36}$/.test(entry.id)||typeof entry.title!=='string'||!Number.isSafeInteger(entry.revision)||!Number.isFinite(entry.stamp))continue;
+    rows.push({...entry,patch:readPatch(entry.patch)});
+   }catch{notice(tr('badSave'))}
+  }
+  if(!rows.some(r=>!r.deleted))rows.push(rowFor(tr('untitled'),user?initial():load(),false));
+  const selected=rows.find(r=>r.id===saved?.current&&!r.deleted)||rows.find(r=>!r.deleted);
+  return {user,storage,rows,current:selected.id,phase:user?'pending':'localOnly',persisted:true};
+ }
+ let book=readBook(null),client=null,timer;
+ function paintHeader(){
+  const row=current();if(!row)return;
+  const btn=$('#library'),account=$('#account');
+  btn.title=tr('sessions')+' · '+row.title;
+  btn.setAttribute('aria-label',btn.title);
+  btn.querySelector('span').textContent=row.title;
+  const phase=book.persisted?book.phase:'nostore';
+  btn.dataset.phase=phase;
+  account.title=book.user?tr('myAccount'):tr('signIn');
+  account.setAttribute('aria-label',account.title);
+  account.innerHTML=icon('CircleUserRound')+'<span>'+escapeName(book.user?tr('myAccount'):tr('signIn'))+'</span>';
+  const badge=$('#syncState');
+  if(badge)badge.textContent=tr(phase);
+ }
+ function persist(){
+  const {current,rows,storage}=book;
+  try{
+   localStorage.setItem(storage,JSON.stringify({current,rows}));
+   book.persisted=true;
+   if(!book.user)localStorage.setItem(key,JSON.stringify(state));
+  }catch{book.persisted=false;notice(tr('nostore'))}
+  paintHeader();
+ }
+ function schedule(){
+  if(!book.user)return;
+  book.phase='pending';clearTimeout(timer);
+  timer=setTimeout(sync,1800);
+ }
+ function changed(row){
+  row.stamp=Date.now();row.change=uid();row.dirty=true;schedule();persist();
+ }
+ function saveCurrent(){
+  const row=current();if(!row)return;
+  row.patch=state;changed(row);
+ }
+ function activate(row){
+  clearTimeout(viewTimer);
+  if(sound.graph){sound.stop();audioLabel()}
+  drag=null;pointers.clear();cancelCatalogDrag();
+  editors.length=0;selection.clear();selecting=false;
+  book.current=row.id;state=row.patch;sound.state=state;
+  sound.frozen.clear();balance();setTab('desk');
+  const v=state.view;
+  if(v&&v.small===compact){
+   const old=scene;scene={x:v.x,y:v.y,z:v.z};apply();
+   const field=$field.getBoundingClientRect();
+   if(!all('.unit').some(el=>{
+     const r=el.getBoundingClientRect();
+     return r.right>field.left+25&&r.left<field.right-25&&r.top<field.bottom-25&&r.bottom>field.top+25;
+   })){scene=old;apply()}
+  }
+  sound.preview();persist();
+ }
+ function switchUser(user,db){
+  if(book.user?.id===user?.id)return;
+  clearTimeout(timer);
+  if(modal.open)modal.close();
+  if(book.user&&!book.rows.some(r=>r.dirty)){
+   try{localStorage.removeItem(book.storage)}catch{}
+  }
+  client=db;book=readBook(user);
+  activate(current());
+  if(user)sync();
+ }
+ const stamp=v=>new Date(v).toLocaleString(lang,{dateStyle:'medium',timeStyle:'short'});
+ function action(id,cmd,ic,label){
+  return '<button class="square" title="'+tr(label)+'" aria-label="'+tr(label)+'" data-session="'+cmd+'" data-row="'+id+'">'+icon(ic)+'</button>';
+ }
+ function library(){
+  const rows=available().sort((a,b)=>b.stamp-a.stamp);
+  dialog(tr('sessions'),'<section id="sessionPanel"><div class="sessionTop"><span id="syncState"></span>'+
+   '<button class="primary" data-session="new">'+icon('Plus')+tr('newSession')+'</button></div><div class="sessionList">'+
+   rows.map(r=>'<div class="sessionLine" data-active="'+(r.id===book.current)+'">'+
+    '<button class="openSession" data-session="open" data-row="'+r.id+'"><strong>'+escapeName(r.title)+'</strong><small>'+stamp(r.stamp)+'</small></button>'+
+    action(r.id,'rename','Pencil','rename')+action(r.id,'copy','Copy','duplicate')+
+    action(r.id,'delete','Trash2','removeSession')+'</div>').join('')+'</div>'+
+    (book.user?'<div class="sessionFooter"><button class="secondary" data-session="import">'+icon('ArchiveRestore')+tr('importLocal')+'</button><button data-session="sync">'+icon('RefreshCw')+tr('syncNow')+'</button></div>':
+    '<p class="guestTip">'+tr('guestTip')+'</p>')+'</section>');
+  paintHeader();
+ }
+ function editSession(cmd,row){
+  const renaming=cmd==='rename',copying=cmd==='copy';
+  const label=tr(renaming?'rename':copying?'duplicate':'newSession');
+  dialog(label,'<form id="sessionEdit"><label for="sessionName">'+tr('sessionName')+'</label>'+
+   '<input id="sessionName" maxlength="80" required type="text" autocomplete="off">'+
+   '<div class="actions"><button type="button" class="secondary" data-session="list">'+tr('cancel')+'</button>'+
+   '<button class="primary">'+tr('apply')+'</button></div></form>');
+  const input=$('#sessionName');
+  input.value=renaming?row.title:copying?(row.title.slice(0,66)+' · '+tr('copyName')).slice(0,80):tr('untitled')+' '+(available().length+1);
+  input.select();
+  $('#sessionEdit').onsubmit=e=>{
+   e.preventDefault();
+   const title=input.value.trim();if(!title){input.focus();return}
+   if(renaming){row.title=title;changed(row);library();return}
+   const r=rowFor(title,copying?structuredClone(row.patch):initial());
+   book.rows.push(r);modal.close();schedule();activate(r);
+  };
+ }
+ function remove(row){
+  dialog(tr('removeSession'),'<p>'+tr('confirmRemove',escapeName(row.title))+'</p><div class="actions">'+
+   '<button class="secondary" data-session="list">'+tr('cancel')+'</button><button class="primary" id="removeSession">'+tr('removeSession')+'</button></div>');
+  $('#removeSession').onclick=()=>{
+   if(book.user){
+    row.deleted=true;row.dirty=true;row.change=uid();schedule();
+   }else book.rows=book.rows.filter(r=>r!==row);
+   if(!current()){
+    if(!available().length)book.rows.push(rowFor(tr('untitled'),initial(),false));
+    activate(available()[0]);
+   }
+   persist();library();
+  };
+ }
+ function importGuest(){
+  if(!book.user)return;
+  const guest=readBook(null);
+  dialog(tr('importLocal'),'<p>'+tr('importHint')+'</p><div id="importList"></div>'+
+   '<div class="actions"><button class="secondary" data-session="list">'+tr('back')+'</button></div>');
+  for(const r of guest.rows){
+   const b=document.createElement('button');b.className='option';b.textContent=r.title;
+   b.onclick=()=>{
+    const copy=rowFor(r.title,structuredClone(r.patch));
+    book.rows.push(copy);modal.close();schedule();activate(copy);sync();
+   };
+   $('#importList').append(b);
+  }
+ }
+ modal.addEventListener('click',e=>{
+  const b=e.target.closest('[data-session]');if(!b)return;
+  const cmd=b.dataset.session,r=available().find(row=>row.id===b.dataset.row);
+  if(cmd==='open'&&r){modal.close();if(r!==current())activate(r)}
+  else if(cmd==='list')library();
+  else if(cmd==='import')importGuest();
+  else if(cmd==='sync')sync();
+  else if(cmd==='delete'&&r)remove(r);
+  else if(cmd==='new'||r)editSession(cmd,r);
+ });
+ $('#library').onclick=()=>{library();if(book.user)sync()};
+
+ // Only a successful compare-and-set advances the local revision. If another
+ // device won the race, keep our edited copy under a fresh id.
+ function fork(row){
+  const old=row.id;
+  row.id=uid();row.revision=0;row.dirty=true;
+  row.title=row.title.slice(0,60)+' · '+tr('copyName');
+  if(book.current===old)book.current=row.id;
+  notice(tr('conflict'),5000);
+ }
+ async function push(b,row){
+  if(!row.revision&&row.deleted){
+   b.rows=b.rows.filter(r=>r!==row);return;
+  }
+  const owner=b.user.id,change=row.change,deleted=row.deleted;
+  const table=client.from('music_sessions');
+  const payload={title:row.title,patch:structuredClone(row.patch)};
+  const request=row.revision?
+   (deleted?table.delete():table.update(payload)).eq('owner_id',owner).eq('id',row.id).eq('revision',row.revision):
+   table.insert({owner_id:owner,id:row.id,...payload});
+  const {data,error}=await request.select('revision,updated_at').maybeSingle();
+  if(book!==b)return;
+  if(error&&error.code!=='23505')throw error;
+  if(deleted){b.rows=b.rows.filter(r=>r!==row);if(!data)notice(tr('staleDelete'));return}
+  if(!data){fork(row);return}
+  row.revision=data.revision;
+  if(row.change===change){row.dirty=false;row.stamp=Date.parse(data.updated_at)}
+ }
+ async function synchronize(b){
+  b.phase='saving';paintHeader();
+  for(const row of b.rows.slice()){
+   if(b!==book)return;
+   if(row.dirty){await push(b,row);if(b!==book)return;persist()}
+  }
+  // Fetch only changed snapshots, and paginate metadata independently.
+  const remote=[];
+  for(let offset=0;;offset+=200){
+   const {data,error}=await client.from('music_sessions').select('id,revision')
+     .eq('owner_id',b.user.id).order('id').range(offset,offset+199);
+   if(b!==book)return;if(error)throw error;
+   remote.push(...data);if(data.length<200)break;
+  }
+  const ids=new Set(remote.map(r=>r.id));
+  const before=current();
+  let refreshed=false,invalid=false;
+  for(const meta of remote){
+   const local=b.rows.find(r=>r.id===meta.id);
+   if(local?.dirty||local?.revision===meta.revision)continue;
+   const {data,error}=await client.from('music_sessions').select('id,title,patch,revision,updated_at')
+     .eq('owner_id',b.user.id).eq('id',meta.id).maybeSingle();
+   if(b!==book)return;if(error)throw error;
+   if(!data||local?.dirty)continue;
+   if(local===current()&&(drag||sound.graph||inside()||modal.open&&!$('#sessionPanel'))){invalid=true;continue}
+   try{
+    const patch=readPatch(data.patch);
+    const incoming={id:data.id,title:data.title,revision:data.revision,patch,dirty:false,stamp:Date.parse(data.updated_at)};
+    if(local)b.rows[b.rows.indexOf(local)]=incoming;else b.rows.push(incoming);
+    refreshed=true;
+   }catch{invalid=true;notice(tr('badSave'))}
+  }
+  if(b!==book)return;
+  b.rows=b.rows.filter(r=>{
+    if(r.dirty||!r.revision||ids.has(r.id))return true;
+    if(r===current()&&(drag||sound.graph||inside()||modal.open&&!$('#sessionPanel'))){invalid=true;return true}
+    return false;
+  });
+  if(b.rows.some(r=>r.revision))b.rows=b.rows.filter(r=>r.revision||r.dirty);
+  if(!available().length)b.rows.push(rowFor(tr('untitled'),initial(),false));
+  if(!current())b.current=available().sort((x,y)=>y.stamp-x.stamp)[0].id;
+  if(current()!==before)activate(current());
+  b.phase=invalid?'reloadCloud':b.rows.some(r=>r.dirty)?'pending':'synced';
+  persist();
+  if($('#sessionPanel')&&modal.open&&(refreshed||before!==current()||all('.sessionLine').length!==available().length))library();
+  if(b.phase==='pending')schedule();
+ }
+ async function sync(){
+  const b=book;if(!b.user||!client)return;
+  if(b.running){b.again=true;return b.running}
+  clearTimeout(timer);
+  b.running=synchronize(b).catch(()=>{
+   if(book!==b)return;
+   b.phase='offlinePending';paintHeader();
+   clearTimeout(timer);timer=setTimeout(sync,30000);
+  }).finally(()=>{
+   b.running=null;
+   if(b.again&&b===book){b.again=false;schedule()}
+  });
+  return b.running;
+ }
+ window.addEventListener('online',sync);
+ window.addEventListener('pagehide',()=>{
+  if(book.user&&book.rows.some(r=>r.dirty))sync();
+ });
+ window.addEventListener('focus',()=>{if(book.user&&!book.running)sync()});
+ document.addEventListener('visibilitychange',()=>{
+  if(document.hidden&&book.user&&book.rows.some(r=>r.dirty))sync();
+ });
+ activate(current());
+ return {saveCurrent,switchUser,paintHeader,library,sync,importGuest,
+  user:()=>book.user,unsaved:()=>book.rows.some(r=>r.dirty),status:()=>book.phase};
+})();

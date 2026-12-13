@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Possible Music Studio · Sintetizzatore modulare</title>
+<meta name="description" content="Crea suoni nel browser con Possible Music Studio. Collega oscillatori, filtri ed effetti, osserva la forma d’onda in tempo reale e salva le tue sessioni.">
+<link rel="canonical" href="https://luciobotteri.github.io/possible-music-studio/">
+<meta property="og:url" content="https://luciobotteri.github.io/possible-music-studio/">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Possible Music Studio · Sintetizzatore modulare">
+<meta property="og:description" content="Crea suoni nel browser con Possible Music Studio. Collega oscillatori, filtri ed effetti, osserva la forma d’onda in tempo reale e salva le tue sessioni.">
+<link rel="icon" href="studio.svg">
+<link rel="stylesheet" href="style.css">
+<script>try{
+  // Preserve the saved patch and preferences on the same origin after the rename.
+  for(const [oldKey,newKey] of [['onda.carta.v1','possibleMusicStudio.patch.v1'],['ondaTheme','possibleMusicStudio.theme'],['ondaLang','possibleMusicStudio.lang']]){
+    if(localStorage.getItem(newKey)===null && localStorage.getItem(oldKey)!==null)
+      localStorage.setItem(newKey,localStorage.getItem(oldKey));
+  }
+  document.documentElement.dataset.theme=localStorage.getItem('possibleMusicStudio.theme')||(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light')}catch{}</script>
+<script defer src="icons.js"></script>
+<script defer src="languages.js"></script>
+<script defer src="modules.js"></script>
+<script defer src="groups.js"></script>
+<script defer src="processors.js"></script>
+<script defer src="audio.js"></script>
+<script defer src="catalog.js"></script>
+<script defer src="cloud-config.js"></script>
+<script defer src="studio.js"></script>
+<script defer src="sessions.js"></script>
+<script defer src="account.js"></script>
+</head>
+<body>
+<header>
+ <div class="brand"><img src="studio.svg" width="56" alt=""><div><h1 class="brandText">Possible Music Studio</h1><button id="library"><span></span><i data-i="ChevronDown"></i></button></div></div>
+ <nav aria-label="Studio"><button data-tab="desk" aria-pressed="true"><i data-i="Cable"></i>Banco</button><button data-tab="store"><i data-i="ShoppingBag"></i>Shop</button><button data-tab="shelf"><i data-i="Archive"></i>Armadio</button></nav>
+ <div class="status">
+ <span id="cash" title="Saldo virtuale"></span><label class="locale"><i data-i="Globe"></i><span id="langCode"></span><select id="lang"></select></label><button id="theme" class="square"></button>
+ <button id="audio" aria-pressed="false"></button>
+ <button id="account"></button>
+ </div>
+</header>
+<main>
+ <section id="desk" aria-label="Banco modulare">
+  <div id="field"><div id="world"><svg id="cables" xmlns="http://www.w3.org/2000/svg"></svg><div id="rack"></div><div id="marquee" hidden></div></div></div>
+  <div id="selectionBar" hidden></div>
+  <div id="tools">
+   <button id="selectMode"><i data-i="MousePointer2"></i></button>
+   <button id="less" aria-label="Riduci" title="Riduci"><i data-i="Minus"></i></button>
+   <button id="zoom" title="Scala al 100%"></button>
+   <button id="more" aria-label="Ingrandisci" title="Ingrandisci"><i data-i="Plus"></i></button>
+   <button id="fit" title="Inquadra tutti i moduli" aria-label="Inquadra tutti i moduli"><i data-i="Maximize"></i></button>
+  </div>
+  <button id="help" class="square" title="Come si usa" aria-label="Come si usa"><i data-i="CircleHelp"></i></button>
+  <div id="empty" hidden><h1>Il banco è libero</h1><p>Scegli uno strumento dall’armadio o dallo shop.</p><button class="primary" data-go="shelf">Apri armadio</button></div>
+ </section>
+ <aside id="catalog" hidden></aside><div id="dropGhost" hidden></div>
+</main>
+<dialog id="modal" aria-labelledby="modalName"></dialog>
+<div id="message" role="status" hidden></div>
+</body></html>
