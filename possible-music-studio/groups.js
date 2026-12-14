@@ -40,7 +40,7 @@ function analysis(){
  const last=exits[0],seen=new Set([last.id]);
  for(const id of seen)for(const edge of inner)if(edge.to===id)seen.add(edge.from);
  if(seen.size!==list.length)return invalid('needChain');
- const audioRoots=roots.filter(m=>Object.keys(portMap(m)).some(k=>k!=='send'&&!modKey(k)));
+ const audioRoots=roots.filter(m=>Object.keys(portMap(m)).some(k=>!outputPort(k)&&!modKey(k)&&signal(m,k)==='audio'));
  if(audioRoots.length>1)return invalid('needChain');
  const first=audioRoots[0]||roots.find(m=>incoming.some(e=>e.to===m.id))||roots[0];
  if(incoming.some(l=>l.to!==first.id&&!modKey(l.port))||outgoing.some(l=>l.from!==last.id))return invalid('midCable');
@@ -146,4 +146,3 @@ function initSelection(){
   if(selecting)clearSelection();else{selecting=true;selectionUI()}
  };
 }
-

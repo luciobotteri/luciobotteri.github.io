@@ -3,7 +3,7 @@ const channels='abcdefghijkl'.split('');
 const inputs=m=>channels.slice(0,m.inputs||2);
 const mixPrice=n=>16+4*(n-2);
 const price=m=>m.type==='rack'?m.items.reduce((sum,c)=>sum+price(c),0):m.type==='mix'?mixPrice(m.inputs||2):types[m.type].price;
-const groups=['source','beat','filters','fx','utility'];
+const groups=['phrases','source','beat','filters','fx','utility'];
 const filters={filter:'lowpass',high:'highpass',band:'bandpass',notch:'notch',allpass:'allpass',peak:'peaking',loweq:'lowshelf',higheq:'highshelf'};
 const patterns={kick:17,snare:68,hat:170,clap:64,tom:36,bell:73,arp:255};
 const spec={},labels={},types={};
@@ -35,6 +35,7 @@ module('fm','source',38,'Radio',{freq:220,index:3});
 module('organ','source',34,'KeyboardMusic',{freq:262,level:60});
 module('bass','source',28,'Guitar',{freq:110,level:65});
 module('pad','source',36,'Music',{freq:147,level:64});
+for(const t of ['osc','unison','fm','organ','bass','pad'])types[t].ports.notes=[0,57];
 for(const t of ['white','pink','brown'])module(t,'source',12,'ChartNoAxesColumn',{level:35});
 for(const [t,bits] of Object.entries(patterns))module(t,'beat',t==='arp'?36:18,t==='arp'?'ListMusic':t==='hat'?'Disc':'Drum',{tempo:120,level:60,pattern:bits},{h:216,w:335});
 for(const t of ['high','band','notch','allpass'])module(t,'filters',20,'ListFilter',{cutoff:800,res:2},{h:210});
@@ -68,7 +69,7 @@ function relabel(){
 relabel();
 function portMap(m){
  if(m.type==='rack'){
-  const ports={},keys=Object.keys(portMap(firstOf(m))).filter(k=>k!=='send'&&!modKey(k));
+  const ports={},keys=Object.keys(portMap(firstOf(m))).filter(k=>!outputPort(k)&&!modKey(k));
   const controls=m.controls||[];
   const height=rackHeight(controls.length,keys.length);
   const taken=[];
@@ -84,9 +85,11 @@ function portMap(m){
    for(const occupied of taken)if(Math.abs(y-occupied)<35)y=occupied+35;
    ports[k]=[0,100*y/height];previous=y;
   });
-  if('send' in portMap(lastOf(m)))ports.send=[100,50];
+  const outputs=Object.keys(portMap(lastOf(m))).filter(outputPort);
+  outputs.forEach(k=>ports[k]=k==='send'?[100,50]:[(Number(k.slice(4))+1)*100/9,100]);
   return ports;
  }
+ if(musicTypes.get(m.type)?.ports)return musicTypes.get(m.type).ports(m);
  if(m.type!=='mix')return types[m.type].ports;
  const keys=inputs(m);
  const ports={send:[100,50]};
@@ -100,8 +103,9 @@ function rackHeight(count,audio){
  return count?146+62*count+Math.max(0,audio-2)*38:Math.max(176,(audio+1)*38);
 }
 function dimensions(m,compact){
+ if(musicTypes.has(m.type))return musicTypes.get(m.type).size(m,compact);
  if(m.type==='rack'){
-  const audio=Object.keys(portMap(firstOf(m))).filter(k=>k!=='send'&&!modKey(k)).length;
+  const audio=Object.keys(portMap(firstOf(m))).filter(k=>!outputPort(k)&&!modKey(k)).length;
   const count=m.controls?.length||0;
   return [count?(compact?306:350):(compact?264:310),rackHeight(count,audio)];
  }

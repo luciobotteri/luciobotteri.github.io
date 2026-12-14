@@ -59,7 +59,7 @@ function percussion(ctx,type,step){
  }
  return buf;
 }
-function makeProcessor(ctx,item,n,gain,sources,ramp){
+function makeProcessor(ctx,item,n,gain,sources,ramp,bpm=120){
  const type=item.type,p=item.p;
  const bind=(key,param,convert=v=>v)=>{
   param.value=convert(p[key]);
@@ -76,7 +76,8 @@ function makeProcessor(ctx,item,n,gain,sources,ramp){
   for(let i=0;i<8;i++){
    const player=ctx.createBufferSource(),gate=gain(p.pattern&(1<<i)?1:0);
    player.buffer=percussion(ctx,type,i);player.loop=true;
-   bind('tempo',player.playbackRate,v=>v/120);
+   player.pmPattern=p.tempo/240;
+   bind('tempo',player.playbackRate,v=>v/120*bpm/120);
    player.connect(gate).connect(n.out);sources.push(player);gates.push(gate);
   }
   n.custom.pattern=bits=>gates.forEach((g,i)=>ramp(g.gain,bits&(1<<i)?1:0));return;

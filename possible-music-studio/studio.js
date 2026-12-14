@@ -25,10 +25,12 @@ function defaultName(m){
   return base+(m.type==='rack'||m.type==='osc'||m.n>1?' '+suffix:'')+(m.type==='mix'&&m.inputs>2?' · '+m.inputs:'');
 }
 function make(id,type,n,x,y,cx,cy,params={}){
-  return {id,type,n,active:true,x,y,cx,cy,p:{...types[type].p,...params}};
+  const m={id,type,n,active:true,x,y,cx,cy,p:{...types[type].p,...params}};
+  if(musicTypes.has(type))m.music=musicTypes.get(type).create();
+  return m;
 }
 function initial(){
-  return {cash:99999,next:10,items:[
+  return {bpm:120,cash:99999,next:10,items:[
    make(1,'osc',1,0,0,0,0),make(2,'osc',2,0,252,0,230,{freq:330,level:60,shape:'triangle'}),
    make(3,'mix',1,405,87,242,0),make(4,'scope',1,735,0,0,485),make(5,'out',1,735,306,242,230)
   ],links:[[1,3,'a'],[2,3,'b'],[3,4,'in'],[3,5,'in']].map(([from,to,port],j)=>({id:6+j,from,to,port}))};
@@ -43,10 +45,11 @@ function readPatch(raw){
  function decode(part,depth){
   if(depth>60||!Array.isArray(part.items)||!Array.isArray(part.links))throw Error('patch');
   const items=part.items.map(m=>{
-   if(!Object.hasOwn(types,m.type)||!Number.isSafeInteger(m.n)||m.n<1||
+   if(typeof m.type!=='string'||!Object.hasOwn(types,m.type)||!Number.isSafeInteger(m.n)||m.n<1||
       ![m.x,m.y,m.cx,m.cy].every(Number.isFinite)||typeof m.active!=='boolean')throw Error('module');
    const item=make(unique(m.id),m.type,m.n,m.x,m.y,m.cx,m.cy);
    item.active=m.active;
+   if(musicTypes.has(m.type))item.music=musicTypes.get(m.type).read(m.music);
    if(typeof m.alias==='string')item.alias=m.alias.slice(0,60);
    if(m.mode==='mute'||m.mode==='bypass')item.mode=m.mode;
    if(m.type==='rack'){
@@ -71,16 +74,18 @@ function readPatch(raw){
   const map=new Map(items.filter(m=>m.active).map(m=>[m.id,m]));
   const links=part.links.map(l=>{
    const port=migratePort(map.get(l.to),l.port);
-   if(!map.has(l.from)||!map.has(l.to)||!('send' in portMap(map.get(l.from)))||
-     typeof l.port!=='string'||l.port==='send'||!Object.hasOwn(portMap(map.get(l.to)),port))throw Error('link');
+   if(!map.has(l.from)||!map.has(l.to)||typeof (l.source??'send')!=='string'||
+     !Object.hasOwn(portMap(map.get(l.from)),l.source??'send')||!compatible(map.get(l.from),l.source??'send',map.get(l.to),port)||
+     typeof l.port!=='string'||!Object.hasOwn(portMap(map.get(l.to)),port))throw Error('link');
    const edge={id:unique(l.id),from:l.from,to:l.to,port};
+   if(l.source)edge.source=l.source;
    if(Number.isFinite(l.depth))edge.depth=clamp(l.depth,-100,100);
    return edge;
   });
-  return {items,links};
+  validateEdges(items,links);return {items,links};
  }
  if(!Number.isSafeInteger(raw?.cash)||raw.cash<0||!Number.isSafeInteger(raw.next)||raw.next<=0)throw Error('state');
- const result={cash:raw.cash,next:raw.next,...decode(raw,0)};
+ const result={bpm:readInt(raw.bpm??120,1,300),cash:raw.cash,next:raw.next,...decode(raw,0)};
  if(raw.view&&[raw.view.x,raw.view.y,raw.view.z].every(Number.isFinite)){
   const {x,y,z,small}=raw.view;result.view={x,y,z:clamp(z,.15,2.4),small:!!small};
  }
@@ -127,21 +132,21 @@ function audioLabel(){
  b.setAttribute('aria-label',b.title);b.setAttribute('aria-pressed',String(on));
  b.innerHTML=icon(on?'CircleStop':'VolumeX')+'<span>'+b.title+'</span>';
 }
-async function toggleAudio(){
+async function toggleAudio(pause=false){
  const b=$('#audio');if(b.disabled)return;
  b.disabled=true;
  try{
-  if(sound.graph){sound.stop();paint()}
+  if(sound.graph){sound.stop(pause===true);resetPlayheads();paint()}
   else{
    await sound.start();
    if(!hasConnectedOutput())notice(tr('noout'));
    requestAnimationFrame(animate);
   }
  }catch(e){console.error(e);notice(tr('noaudio'))}
- finally{b.disabled=false;audioLabel()}
+ finally{b.disabled=false;audioLabel();transportView()}
 }
 $('#audio').onclick=toggleAudio;
-window.addEventListener('pagehide',()=>{if(sound.graph){sound.stop();audioLabel()}});
+window.addEventListener('pagehide',()=>{if(sound.graph){sound.stop();audioLabel();transportView()}});
 let lastPaint=0;
 function animate(t){
  if(!sound.graph)return;
@@ -149,6 +154,7 @@ function animate(t){
  requestAnimationFrame(animate);
 }
 function paint(){
+ clockDisplay();
  if($('#desk').hidden)return;
  const color=getComputedStyle(document.documentElement).getPropertyValue('--trace');
  for(const canvas of all('.screen canvas')){
@@ -252,6 +258,7 @@ function waveButtons(p){return '<div class="shapes">'+plots.map((d,i)=>'<button 
 function stepButtons(p){return '<div class="steps">'+Array.from({length:8},(_,i)=>'<button data-step="'+i+'" aria-pressed="'+!!(p.pattern&(1<<i))+'" aria-label="'+tr('step')+' '+(i+1)+'">'+(i+1)+'</button>').join('')+'</div>'}
 function contents(m){
  const p=m.p;
+ if(musicTypes.has(m.type))return musicTypes.get(m.type).face(m);
  switch(m.type){
  case 'rack':return rackFace(m);
  case 'lfo':case 'osc':return waveButtons(p)+'<div class="params">'+knob(m,m.type==='osc'?'freq':'rate')+knob(m,'level')+'</div>';
@@ -309,13 +316,13 @@ function ports(m){
   const [x,y]=portPos(m,k),edge=patch().links.find(l=>l.to===m.id&&l.port===k);
   const c=edge?tone(byId(edge.from)):tone(m),mod=modKey(k);
   const label=portLabel(m,k)+(mod?' · '+tr('mod'):'');
-  return '<button class="jack'+(mod?' mod':'')+(edge?' wired':'')+'" data-port="'+k+'" data-label="'+label+'" aria-label="'+label+' · '+moduleName(m)+'" style="--wire:'+variable(c)+';--x:'+x+'%;--y:'+y+'%"></button>';
+  return '<button class="jack '+signal(m,k)+(mod?' mod':'')+(edge?' wired':'')+'" data-port="'+k+'" data-label="'+label+'" aria-label="'+label+' · '+moduleName(m)+'" style="--wire:'+variable(c)+';--x:'+x+'%;--y:'+y+'%"></button>';
  }).join('');
 }
 function canMute(m){return 'send' in portMap(m)||m.type==='out'||(m.type==='rack'&&canMute(lastOf(m)))}
 function canBypass(m){
  const ports=portMap(m);
- return 'send' in ports&&Object.keys(ports).some(k=>k!=='send'&&!modKey(k));
+ return signal(m,'send')==='audio'&&'send' in ports&&Object.keys(ports).some(k=>!outputPort(k)&&!modKey(k)&&signal(m,k)==='audio');
 }
 function modeButton(m,kind,small=false){
  const on=m.mode===kind,label=tr(kind);
@@ -343,6 +350,7 @@ function renderDesk(){
   return '<article class="unit" data-mode="'+(m.mode||'')+'" id="m'+m.id+'" data-id="'+m.id+'" aria-label="'+moduleName(m)+'" style="--tone:'+variable(tone(m))+';left:'+x+'px;top:'+y+'px;width:'+w+'px;height:'+h+'px"><div class="title"><span class="badge">'+icon(types[m.type].ic)+'</span><span class="caption" title="'+moduleName(m)+'">'+moduleName(m)+'</span>'+quickMode(m)+'<button class="square" title="'+tr("manage")+" "+moduleName(m)+'" aria-label="'+tr("manage")+" "+moduleName(m)+'" data-menu>'+icon('Ellipsis')+'</button></div>'+contents(m)+ports(m)+'</article>';
  }).join('');
  selectionUI();
+ focusTools();
  for(const m of visibleItems())if(m.type in filters)filterCurve(m);
  cables();paint();
 }
@@ -372,7 +380,7 @@ function path([x,y],[u,v],from,to){
 function cables(tmp){
  svg.innerHTML=patch().links.map(l=>{
   const from=byId(l.from),to=byId(l.to);
-  const d=path(point(from,'send'),point(to,l.port),from,to);
+  const d=path(point(from,l.source||'send'),point(to,l.port),from,to);
   return '<path class="hit" data-link="'+l.id+'" d="'+d+'"/><path class="wire" '+(modKey(l.port)?'stroke-dasharray="6 5"':'')+' stroke="'+variable(tone(from))+'" d="'+d+'"/>';
  }).join('')+(tmp?'<path class="wire" stroke="var(--blue)" stroke-dasharray="5 6" d="'+tmp+'"/>':'');
 }
@@ -389,6 +397,22 @@ function fit(){
  const z=Math.max(.15,Math.min((W-(compact?34:88))/w,(H-foot-28)/h,compact?1.12:1.26));
  scene={x:(W-w*z)/2-a*z,y:head+(H-foot*.7-h*z)/2-b*z,z};apply();
 }
+function focusTools(){
+ const tools=$('#pmFocus'),items=visibleItems();
+ tools.hidden=!items.some(m=>musicTypes.has(m.type));
+ if(tools.hidden)return;
+ tools.innerHTML=items.map(m=>'<button data-zoom-to="'+m.id+'" title="'+moduleName(m)+'">'+icon(types[m.type].ic)+moduleName(m)+'</button>').join('');
+ tools.onclick=e=>{
+  const btn=e.target.closest('button');
+  if(btn){focusModule(byId(btn.dataset.zoomTo));btn.scrollIntoView({block:'nearest',inline:'center'})}
+ };
+}
+function focusModule(m){
+ const [x,y]=pos(m),[w,h]=size(m),W=$field.clientWidth,H=$field.clientHeight;
+ const z=clamp(Math.min((W-36)/w,(H-(inside()?145:90))/h),.15,1.45);
+ scene={x:W/2-(x+w/2)*z,y:(H-34)/2-(y+h/2)*z,z};apply();saveView();
+}
+rack.addEventListener('dblclick',e=>{if(e.target.closest('.caption'))focusModule(modOf(e.target))});
 function zoom(z,x=$field.clientWidth/2,y=$field.clientHeight/2){
  const n=clamp(z,.15,2.4),ratio=n/scene.z;
  scene={x:x-(x-scene.x)*ratio,y:y-(y-scene.y)*ratio,z:n};apply();saveView();
@@ -410,16 +434,17 @@ function endpoint(j){return {m:byId(j.closest('.unit').dataset.id),k:j.dataset.p
 function choose(j){
  selected?.el.classList.remove('selected');selected=j;
  world.classList.toggle('wiring',!!j);
- if(j){j.el.classList.add('selected');notice(j.k==='send'?tr('inputHint'):tr('outputHint'),5000)}
+ if(j){j.el.classList.add('selected');notice(outputPort(j.k)?tr('inputHint'):tr('outputHint'),5000)}
  else notice('');
 }
 function connect(a,b){
  choose(null);if(inside())return;
- if(a.k!=='send')[a,b]=[b,a];
- if(a.k!=='send'||b.k==='send')return notice(tr('wrong'));
+ if(!outputPort(a.k))[a,b]=[b,a];
+ if(!compatible(a.m,a.k,b.m,b.k))return notice(tr('wrongSignal'));
  const from=a.m.id,to=b.m.id,port=b.k;
- const existing=state.links.find(l=>l.from===from&&l.to===to&&l.port===port);
+ const existing=state.links.find(l=>l.from===from&&l.to===to&&l.port===port&&(l.source||"send")===a.k);
  if(existing)return editLink(existing);
+ if((port==='phrases'||port==='notes')&&state.links.some(l=>l.to===to&&l.port===port))return notice(tr('occupied'));
  const seen=new Set();
  function cycle(id){
   if(id===from)return true;
@@ -428,6 +453,7 @@ function connect(a,b){
  }
  if(cycle(to))return notice(tr('cycle'));
  const item={id:state.next++,from,to,port,depth:modKey(port)==='freq'?2:50};
+ if(a.k!=='send')item.source=a.k;
  state.links.push(item);save();sound.sync();refresh();
  if(modKey(port))editLink(item);
  else notice(tr('connected'),1400);
@@ -500,7 +526,7 @@ function edit(m,k){
   setParam(m,k,Math.round(n*100)/100);save();modal.close();
  };
 }
-$('#help').onclick=()=>dialog(tr('help'),[1,2,3,4,5,6,7].map(i=>'<p>'+tr('h'+i)+'</p>').join('')+'<div class="actions"><button class="primary" data-close>'+tr('close')+'</button></div>');
+$('#help').onclick=()=>dialog(tr('help'),[8,9,1,2,3,4,5,6,7].map(i=>'<p>'+tr('h'+i)+'</p>').join('')+'<div class="actions"><button class="primary" data-close>'+tr('close')+'</button></div>');
 function modOf(el){
  const m=byId(el.closest('.unit')?.dataset.id);
  const binding=el.closest('[data-source]');
@@ -629,7 +655,7 @@ function handleMove(e){
  }else if(d.kind==='wire'&&(d.moved||Math.hypot(dx,dy)>5)){
    if(!d.moved){choose(d.first);d.moved=true}
    const pt=point(d.m,d.first.k),end=canvasPoint(e);
-   cables(d.first.k==='send'?path(pt,end):path(end,pt));
+   cables(outputPort(d.first.k)?path(pt,end):path(end,pt));
  }
 }
 $field.addEventListener('pointermove',handleMove);
@@ -658,5 +684,5 @@ function finish(e){
 }
 $field.addEventListener('pointerup',finish);
 $field.addEventListener('pointercancel',finish);
-initCatalogDrag();initSelection();setLocale(lang);
+initMusicTools();initClock();initCatalogDrag();initSelection();setLocale(lang);
 renderDesk();fit();sound.preview();

@@ -14,7 +14,7 @@ svg{display:block;flex-shrink:0}
 header,.brand,nav,.status,#cash,.title,.param,.params,.shapes,.vol,.scales,.group,.row,.actions,.endpoints{display:flex;align-items:center}
 header{height:80px;padding:0 clamp(18px,3vw,60px);justify-content:space-between;gap:14px;flex-shrink:0;background:var(--face);border-bottom:1px solid var(--line);position:relative;z-index:5}
 .brand{font-size:1.72rem;letter-spacing:-1.45px;font-weight:750;gap:9px}
-[data-theme=dark] .brand img{filter:brightness(1.6)}
+.brand img{border-radius:24%;height:auto;flex:none}
 nav{gap:3px;background:var(--well);padding:4px;border-radius:13px}
 nav button{padding:0 17px;color:var(--dim)}
 nav button[aria-pressed=true]{color:var(--ink);background:var(--face);box-shadow:0 1px 4px #18213120}
@@ -490,3 +490,76 @@ main{--panel:clamp(355px,30vw,420px)}
 #field:not(.inside) .unit:has(.panelFace)>.jack.mod:not(.wired){opacity:.82}
 .unit:has(.panelFace) .binding{padding-left:2px}
 .binding .pick{flex:none}
+@media(max-width:810px){header .brand img{display:block;width:28px}.brand{min-width:0}.brand .brandText{overflow:hidden;text-overflow:ellipsis}}
+@media(max-width:425px){header .brand img{width:24px}.brand .brandText{max-width:96px;font-size:.76rem;white-space:normal;line-height:1}.brand #library{max-width:98px;height:17px;font-size:.74rem}}
+
+#transport,.deck,#musicTools,.deck label{display:flex;align-items:center}
+#transport{flex:none;min-height:48px;justify-content:center;gap:14px;background:var(--face);border-bottom:1px solid var(--line);padding:4px 10px}
+.deck{gap:2px}.deck button,#musicTools button{height:34px;padding:0 8px}
+.deck #play{color:var(--blue)}.deck #play[aria-pressed=true]{background:var(--blue);color:var(--face)}
+.deck output{font:600 .94rem var(--mono);letter-spacing:.3px;background:var(--well);padding:6px 9px;border-radius:7px;margin:0 6px}
+.deck label{color:var(--dim);font-size:.77rem;gap:4px}
+.deck input{border:none;background:var(--well);border-radius:7px;font:600 .94rem var(--mono);padding:6px;width:62px;text-align:center}
+.jack.notes:before,.jack.phrases:before,.jack.trigger:before{border-radius:3px;width:10px;height:10px;border-width:3px}
+.jack.phrases:before{transform:rotate(45deg)}.jack.trigger:before{height:5px}
+#musicTools:empty{display:none}
+@media(max-width:600px){#transport{gap:4px;padding-inline:3px}.deck button,#musicTools button{padding-inline:6px}.deck output{margin:0;padding:6px}.deck input{width:44px;appearance:textfield}.deck input::-webkit-inner-spin-button{appearance:none}.deck{gap:1px}}
+
+/* Music modules */
+.pmFace{display:grid;min-width:0;gap:12px;flex:1;align-content:space-between}
+.unit:has(.pmFace){padding:15px 18px;gap:8px}
+.pmFace button,.pmFace select,.pmOps button{padding:0 8px;height:32px;font-size:13px;border-radius:7px}
+.pmFace .ico{width:17px;height:17px}
+.pmHeader,.pmBar,.pmLine,.pmFooter,.pmOps,.pmRecord{display:flex;align-items:center;gap:4px;min-width:0}
+.pmHeader,.pmLine{justify-content:space-between}
+.pmName{font-weight:650;display:block;text-align:left;overflow:hidden;text-overflow:ellipsis;flex:1}
+.pmNotes{display:grid;grid-template-columns:repeat(8,1fr);gap:4px}
+.pmNotes button{font:500 14px var(--mono);flex-direction:column;gap:5px;height:82px;padding:3px;background:var(--well)}
+.pmNotes small{font-size:10px;color:var(--dim)}.pmNotes i{height:3px;background:var(--tone);border-radius:3px}
+.pmNotes button:hover,.pmBar button[aria-pressed=true],.pmFace button[aria-pressed=true]:not([data-hit]){color:var(--tone);background:color-mix(in srgb,var(--tone) 14%,var(--face))}
+.pmFace .pmPlaying{outline:2px solid var(--tone);outline-offset:0}
+.pmBar{overflow-x:auto;padding:2px;touch-action:pan-x;scrollbar-width:thin}.pmBar button{min-width:29px;flex:none}
+.pmFooter{font:12px var(--mono);flex:none}.pmFooter button{padding:0 6px}
+.pmOps,.sessionFooter{flex-wrap:wrap}.pmOps{margin-top:12px}
+.pmFields{display:grid;grid-template-columns:1fr 1fr;gap:14px 12px;margin:12px 0}
+.pmFields label{display:grid;gap:5px;align-content:center;min-width:0}
+.pmFields input:not([type=checkbox]),.pmFields select,.pmFace select{min-width:0;width:100%;margin:0;padding:7px;border-radius:7px;background:var(--well);color:var(--ink);border:1px solid var(--line);font-size:16px}
+.pmFields .pmCheck{display:flex;align-items:center;gap:8px}
+.pmCheck input{width:18px;height:18px;flex:none}
+.pmWide{grid-column:1/-1}
+.pmRecord{padding:8px 0;border-top:1px solid var(--line)}
+.pmRecord button:first-child{display:grid;justify-content:start;text-align:left;gap:2px;height:auto;min-height:44px;min-width:0;flex:1}
+.pmRecord strong,.pmRecord small{overflow:hidden;text-overflow:ellipsis}.pmRecord small{font-weight:400;color:var(--dim)}
+.pmRecord .square{width:32px}
+@media(max-width:600px){#musicTools span{display:none}.pmOps button{white-space:normal;height:auto;padding-block:6px}}
+
+.pmRecipe{justify-content:space-between;font-size:15px!important;background:var(--well)}
+.pmKeys,.pmPitches{display:grid;grid-template-columns:repeat(12,1fr);gap:3px}
+.pmKeys span,.pmPitches button{display:grid;place-items:center;font:550 12px var(--mono);background:var(--well);color:var(--dim);padding:0;height:36px;border-radius:6px}
+.pmKeys .inKey{color:var(--face);background:var(--tone)}
+.pmPitches [aria-pressed=true],.binding button[data-music][aria-pressed=true]{background:var(--blue);color:var(--face)}
+.pmFacts{display:flex;justify-content:space-between;color:var(--dim);font-size:13px}
+.pmGen .primary{padding:0 20px}
+#badRecipe{color:var(--danger)}#badRecipe:empty{display:none}
+@media(max-width:450px){.pmPitches{grid-template-columns:repeat(6,1fr)}}
+
+.pmDrums{gap:7px}.pmDrumGrid{display:grid;gap:4px}
+.pmDrumRow{display:grid;gap:4px;grid-template-columns:94px 26px repeat(8,1fr)}
+.pmDrumRow button{padding:0;font:600 12px var(--mono);background:var(--well)}
+.pmDrumRow button:first-child{text-align:left;overflow:hidden;text-overflow:ellipsis;display:block;padding:0 4px;letter-spacing:-.4px}
+.pmDrumRow button[data-hit="1"],.pmDrumRow button[data-hit="3"]{background:var(--green);color:var(--face)}
+.pmDrumRow button[data-hit="2"]{background:color-mix(in srgb,var(--green) 20%,var(--face));color:var(--green)}
+.pmDrumRow button[data-hit]:hover{box-shadow:inset 0 0 0 2px var(--green)}
+.pmDrumRow .pmPlaying{outline-color:var(--orange)}
+.pmOutputs{margin:0 0 2px;display:grid;grid-template-columns:repeat(8,1fr);padding-inline:calc(5.555% - 16px)}
+.pmOutputs small{font:12px var(--mono);color:var(--dim);text-align:center}
+.jack.trigger:after{left:50%;top:-23px;transform:translateX(-50%)}
+#pmFocus{display:none}
+.pmDrumRow [data-music=muteRow][aria-pressed=true]{color:var(--danger)!important}
+.pmFace button[data-music=addRow]{background:var(--well)}
+@media(max-width:740px){
+ #transport{flex-wrap:wrap}
+ #pmFocus:not([hidden]){display:flex;flex:0 0 100%;min-width:0;gap:4px;padding-inline:4px;overflow-x:auto;scrollbar-width:none}
+ #pmFocus button{flex:none;padding-inline:9px;gap:5px;height:30px;font-size:.79rem;background:var(--well)}
+ #pmFocus .ico{width:15px;height:15px}
+}

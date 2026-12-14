@@ -9,8 +9,31 @@ const sessionStore=(()=>{
  const prefix='possibleMusicStudio.library.v1.';
  const uid=()=>crypto.randomUUID?.()||'10000000-1000-4000-8000-100000000000'.replace(/[018]/g,c=>
    (+c^crypto.getRandomValues(new Uint8Array(1))[0]&(15>>+c/4)).toString(16));
- const current=()=>book.rows.find(row=>row.id===book.current&&!row.deleted);
- const available=()=>book.rows.filter(row=>!row.deleted);
+ const isSong=r=>!r.deleted&&!r.patch.clip;
+ const current=()=>book.rows.find(row=>row.id===book.current&&isSong(row));
+ const available=()=>book.rows.filter(isSong);
+ const clips=()=>book.rows.filter(r=>!r.deleted&&r.patch.clip);
+ // Same private owner/revision rules, distinct record type. The sentinel also
+ // makes legacy clients reject a clip instead of saving it as an empty desk.
+ function decodeRow(raw){
+  if(raw?.format!=='pm-clip')return readPatch(raw);
+  if(raw.version!==1||!['seq','drums'].includes(raw.clip?.kind))throw Error('version');
+  return storedClip(readClip(raw.clip,raw.clip.kind));
+ }
+ function storedClip(clip){
+  return {format:'pm-clip',version:1,items:[{type:'pm-clip'}],links:[],cash:0,next:1,clip:structuredClone(clip)};
+ }
+ function addRecord(title,patch){
+  if(!book.user)return;
+  const row=rowFor(title,patch);book.rows.push(row);changed(row);
+  if(!patch.clip)activate(row);
+  return row;
+ }
+ function editClip(row,title){
+  if(!clips().includes(row))return;
+  if(title){row.title=title;row.patch.clip.name=title}else row.deleted=true;
+  changed(row);
+ }
  function rowFor(title,patch,dirty=true){
   return {id:uid(),title,patch,revision:0,stamp:Date.now(),dirty,change:uid()};
  }
@@ -24,14 +47,14 @@ const sessionStore=(()=>{
   for(const entry of saved?.rows||[]){
    try{
     if(!/^[a-f0-9-]{36}$/.test(entry.id)||typeof entry.title!=='string'||!Number.isSafeInteger(entry.revision)||!Number.isFinite(entry.stamp))continue;
-    rows.push({...entry,patch:readPatch(entry.patch)});
+    rows.push({...entry,patch:decodeRow(entry.patch)});
    }catch{notice(tr('badSave'))}
   }
-  if(!rows.some(r=>!r.deleted))rows.push(rowFor(tr('untitled'),initial(),false));
-  const selected=rows.find(r=>r.id===saved?.current&&!r.deleted)||rows.find(r=>!r.deleted);
+  if(!rows.some(isSong))rows.push(rowFor(tr('untitled'),initial(),false));
+  const selected=rows.find(r=>r.id===saved?.current&&isSong(r))||rows.find(isSong);
   return {user,storage,rows,current:selected.id,phase:'pending',persisted:true};
  }
- let book=readBook(null),client=null,timer;
+ let book=readBook(null),client=null,timer,deadline=0;
  function paintHeader(){
   const row=current();
   const btn=$('#library'),account=$('#account');
@@ -73,7 +96,8 @@ const sessionStore=(()=>{
  function schedule(){
   if(!book.user)return;
   book.phase='pending';clearTimeout(timer);
-  timer=setTimeout(sync,1800);
+  if(!deadline)deadline=Date.now()+5000;
+  timer=setTimeout(sync,Math.max(0,Math.min(1800,deadline-Date.now())));
  }
  function changed(row){
   row.stamp=Date.now();row.change=uid();row.dirty=true;schedule();persist();
@@ -89,7 +113,7 @@ const sessionStore=(()=>{
   drag=null;pointers.clear();cancelCatalogDrag();
   editors.length=0;selection.clear();selecting=false;
   if(row)book.current=row.id;
-  state=row?row.patch:initial();sound.state=state;
+  state=row?row.patch:initial();sound.state=state;sound.offset=0;transportView();
   sound.frozen.clear();balance();setTab('desk');
   const v=state.view;
   if(v&&v.small===compact){
@@ -109,7 +133,7 @@ const sessionStore=(()=>{
   if(book.user&&!book.rows.some(r=>r.dirty)){
    try{localStorage.removeItem(book.storage)}catch{}
   }
-  client=db;book=readBook(user);
+  clipClipboard=null;client=db;book=readBook(user);
   restorePreferences();
   activate(current());
   if(user)sync();
@@ -127,7 +151,7 @@ const sessionStore=(()=>{
     '<button class="openSession" data-session="open" data-row="'+r.id+'"><strong>'+escapeName(r.title)+'</strong><small>'+stamp(r.stamp)+'</small></button>'+
     action(r.id,'rename','Pencil','rename')+action(r.id,'copy','Copy','duplicate')+
     action(r.id,'delete','Trash2','removeSession')+'</div>').join('')+'</div>'+
-    '<div class="sessionFooter"><button data-session="sync">'+icon('RefreshCw')+tr('syncNow')+'</button></div></section>');
+    '<div class="sessionFooter"><button data-files="library">'+icon('ListMusic')+tr('phrases')+'</button><button data-files="import">'+tr('importFile')+'</button><button data-files="session">'+tr('exportProject')+'</button><button data-session="sync">'+icon('RefreshCw')+tr('syncNow')+'</button></div></section>');
   paintHeader();
  }
  function editSession(cmd,row){
@@ -225,7 +249,7 @@ const sessionStore=(()=>{
    if(!data||local?.dirty)continue;
    if(local===current()&&(drag||sound.graph||inside()||modal.open&&!$('#sessionPanel'))){invalid=true;continue}
    try{
-    const patch=readPatch(data.patch);
+    const patch=decodeRow(data.patch);
     const incoming={id:data.id,title:data.title,revision:data.revision,patch,dirty:false,stamp:Date.parse(data.updated_at)};
     if(local)b.rows[b.rows.indexOf(local)]=incoming;else b.rows.push(incoming);
     refreshed=true;
@@ -237,7 +261,7 @@ const sessionStore=(()=>{
     if(r===current()&&(drag||sound.graph||inside()||modal.open&&!$('#sessionPanel'))){invalid=true;return true}
     return false;
   });
-  if(b.rows.some(r=>r.revision))b.rows=b.rows.filter(r=>r.revision||r.dirty);
+  if(b.rows.some(r=>r.revision&&isSong(r)))b.rows=b.rows.filter(r=>r.revision||r.dirty||r.patch.clip);
   if(!available().length)b.rows.push(rowFor(tr('untitled'),initial(),false));
   if(!current())b.current=available().sort((x,y)=>y.stamp-x.stamp)[0].id;
   if(current()!==before)activate(current());
@@ -249,7 +273,7 @@ const sessionStore=(()=>{
  async function sync(){
   const b=book;if(!b.user||!client)return;
   if(b.running){b.again=true;return b.running}
-  clearTimeout(timer);
+  clearTimeout(timer);deadline=0;
   b.running=synchronize(b).catch(()=>{
    if(book!==b)return;
    b.phase='offlinePending';paintHeader();
@@ -271,6 +295,6 @@ const sessionStore=(()=>{
  // Back/forward cache can resurrect a previous visit, even after sign-out in another tab.
  window.addEventListener('pageshow',e=>{if(e.persisted)location.reload()});
  paintHeader();
- return {saveCurrent,savePreferences,switchUser,paintHeader,library,sync,
+ return {current,clips,editClip,addRecord,storedClip,saveCurrent,savePreferences,switchUser,paintHeader,library,sync,
   user:()=>book.user,unsaved:()=>book.rows.some(r=>r.dirty),status:()=>book.phase};
 })();

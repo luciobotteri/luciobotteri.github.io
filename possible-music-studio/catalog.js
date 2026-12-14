@@ -109,7 +109,7 @@ function setLocale(newLang){
   const v=e.target.value;
   query='';setLocale(v);refresh();sessionStore.paintHeader();sessionStore.savePreferences();
  };
- balance();audioLabel();setTheme(document.documentElement.dataset.theme||'light');
+ balance();audioLabel();transportView();musicToolbar();setTheme(document.documentElement.dataset.theme||'light');
 }
 
 let catalogDrag=null;

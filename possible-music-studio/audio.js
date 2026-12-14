@@ -2,7 +2,8 @@
 // A single signal graph serves both the silent preview and the running studio.
 const shapes = ['sine','triangle','square','sawtooth'];
 const modulation = {freq: 1000, level: 1, cutoff: 6000, volume: 1};
-function circuit(ctx, state, offline = false) {
+function circuit(ctx, state, offline = false, offset = 0) {
+  const clock=timeline(ctx,state,offline,offset);
   const nodes = new Map(), depths = new Map(), scopes = [], sources = [];
   const gain = (v=1) => {const g=ctx.createGain();g.gain.value=v;return g};
   const bus = gain(), silent = gain(0), master = gain(0);
@@ -30,7 +31,9 @@ function circuit(ctx, state, offline = false) {
   for(const item of leaves(enabled)) {
     const n={params:{},ins:{},voices:[],transforms:{},custom:{},after:{}}, p=item.p;
     nodes.set(item.id,n);
-    if(item.type==='osc'||item.type==='lfo'){
+    if(musicTypes.has(item.type)){
+      musicTypes.get(item.type).build?.({ctx,item,n,gain,clock,sources});
+    }else if(item.type==='osc'||item.type==='lfo'){
       const pitch=item.type==='osc'?'freq':'rate';
       n.out=gain(p.level/100);
       n.params.level=[n.out.gain];
@@ -52,7 +55,7 @@ function circuit(ctx, state, offline = false) {
         n.params[ch]=[n.ins[ch].gain];
       }
     } else if(!['scope','out','spectrum'].includes(item.type)){
-      makeProcessor(ctx,item,n,gain,sources,ramp);
+      makeProcessor(ctx,item,n,gain,sources,ramp,state.bpm||120);
     } else {
       n.ins.in=gain(item.type==='out'?p.volume/100:1);
       n.an=ctx.createAnalyser();
@@ -71,6 +74,7 @@ function circuit(ctx, state, offline = false) {
     }
     if(n.out)n.custom.mode=switchOutput(item,n,n);
   }
+  wireMusic(ctx,enabled,links,nodes,clock,gain);
   // Composite endpoints are projections of the first and last nodes. Keep
   // internal connections on the original nodes, including their mode switches.
   for(const m of composites){
@@ -91,7 +95,7 @@ function circuit(ctx, state, offline = false) {
   for(const n of nodes.values())n.sink?.connect(bus);
   for(const link of links){
     const from=nodes.get(link.from), to=nodes.get(link.to);
-    if(!from?.out||!to)continue;
+    if(!from?.out||!to||link.source||['notes','phrases'].includes(link.port))continue;
     if(to.ins[link.port]) from.out.connect(to.ins[link.port]);
     else if(to.params[link.port]){
       const amount=gain(modulation[modKey(link.port)]*(link.depth??50)/100);
@@ -114,9 +118,10 @@ function circuit(ctx, state, offline = false) {
     ramp(master.gain,1);
   }
   const start=ctx.currentTime;
-  sources.forEach(s=>s.start(start));
+  sources.forEach(s=>s.loop&&s.pmPattern?s.start(start+(offline?0:.035),offset*s.pmPattern%2):s.start(start));
+  clock.start();
   return {
-    scopes, nodes,
+    scopes, nodes, clock,
     update(id,k,v){
       if(k==='depth'&&depths.has(id)){const a=depths.get(id),l=links.find(x=>x.id===id);if(a&&l)ramp(a,modulation[modKey(l.port)]*v/100);return}
       const n=nodes.get(id);
@@ -127,6 +132,7 @@ function circuit(ctx, state, offline = false) {
       n.after[k]?.(v);
     },
     fade(){
+      clock.stop();
       ramp(master.gain,0);
       for(const node of nodes.values())clearTimeout(node.timer);
       for(const o of sources)o.stop(ctx.currentTime+.065);
@@ -136,22 +142,24 @@ function circuit(ctx, state, offline = false) {
 }
 class Sound {
   constructor(state,notice){
-    this.state=state;this.notice=notice;this.frozen=new Map();this.generation=0;
+    this.offset=0;this.state=state;this.notice=notice;this.frozen=new Map();this.generation=0;
   }
+  position(){return this.graph?.clock.now()??this.offset}
   async start(){
     this.ctx ||= new (window.AudioContext||window.webkitAudioContext)();
     await this.ctx.resume();
-    this.graph=circuit(this.ctx,this.state);
+    this.graph=circuit(this.ctx,this.state,false,this.offset);
     this.generation++;
   }
-  stop(){
+  stop(pause=false){
+    this.offset=pause?this.position():0;
     this.graph?.fade();this.graph=null;
     this.preview();
   }
-  sync(){
+  sync(rewind=false){
     if(!this.graph)return this.preview();
     const previous=this.graph;
-    this.graph=circuit(this.ctx,this.state);
+    this.graph=circuit(this.ctx,this.state,false,rewind?0:this.position());
     previous.fade();
   }
   update(id,k,v){

@@ -1,0 +1,170 @@
+'use strict';
+function canKeep(){
+ if(sessionStore.user())return true;
+ dialog(tr('signIn'),'<p>'+tr('guestTip')+'</p><button class="primary" data-files="login">'+tr('signIn')+'</button>');return false;
+}
+function downloadPM(title,documentData){
+ if(!canKeep())return;
+ const url=URL.createObjectURL(new Blob([JSON.stringify(documentData,null,2)],{type:'application/json'}));
+ const a=document.createElement('a');a.href=url;
+ a.download=title.replace(/[^\p{L}\p{N} _.-]/gu,'_').slice(0,80)+'.json';
+ document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);
+}
+function exportProject(){
+ const row=sessionStore.current();if(row)downloadPM(row.title,{format:'pm-studio',version:1,name:row.title,patch:state});
+}
+// Single playable in the 2025 PMSessionDTO envelope. Studio-only details
+// (locks, subdivision, drum mix) live in a versioned extension.
+function clipDocument(clip,name){
+ const c=structuredClone(clip);c.name=name;
+ const note=n=>n.length===1&&n.velocity===100&&!n.isPause?n.value:
+  {value:n.value,length:n.length,velocity:n.velocity,isPause:n.isPause};
+ const player={colorIndex:0,sampler:{instrument:{id:c.kind==='seq'?0:128},soundbank:0}};
+ if(c.kind==='seq'){
+  player.sequence={notes:c.notes.map(note)};
+  if(c.recipe)player.recipe=musicTypes.get('generator').toPM(c.recipe);
+ }else player.sequence=musicTypes.get('drums').toPM(c);
+ const type=c.kind==='seq'?'player':'drum';
+ return {name,createdAt:Date.now()/1000-978307200,players:[{type,[type]:player}],
+  studio:{format:'pm-clip',version:1,clip:c}};
+}
+function importDocument(doc){
+ if(!doc||typeof doc!=='object')throw Error('file');
+ const title=typeof doc.name==='string'&&doc.name.trim().slice(0,80)||tr('untitled');
+ if(doc.format==='pm-studio'){
+  if(doc.version!==1||doc.patch.clip)throw Error('version');
+  const patch=readPatch(doc.patch);
+  if(definitions(patch.items).length>300||patch.links.length>1200)throw Error('size');
+  return {title,patch};
+ }
+ if(doc.studio){
+  const c=doc.studio.clip;
+  if(doc.studio.format!=='pm-clip'||doc.studio.version!==1||!['seq','drums'].includes(c?.kind))throw Error('version');
+  return {title,clip:readClip({...c,name:title},c.kind)};
+ }
+ if(!Array.isArray(doc.players)||doc.players.length!==1)throw Error('player');
+ const t=doc.players[0];
+ if(t.type==='drum')return {title,clip:musicTypes.get('drums').fromPM(t.drum,title)};
+ const raw=t.player?.sequence?.notes;
+ if(t.type!=='player'||!Array.isArray(raw))throw Error('notes');
+ const notes=raw.map(x=>{
+  if(x?.chord)throw Error('chord');
+  return typeof x==='number'?noteAt(x):{...noteAt(x.value),...x,value:x.value};
+ });
+ const c={kind:'seq',notes,division:8,name:title};
+ if(t.player.recipe)c.recipe=musicTypes.get('generator').fromPM(t.player.recipe);
+ return {title,clip:readClip(c,'seq')};
+}
+function askTitle(title,name,callback){
+ const form=musicForm(title,`<label class="pmWide">${tr('sequence')}<input type="text" name="name" maxlength="80" required value="${escapeName(name)}"></label>`,f=>{
+  const value=f.get('name').trim();if(!value)return false;
+  callback(value);return false;
+ });
+ form.elements.namedItem('name').select();
+}
+function saveClipDialog(m){
+ if(!canKeep())return;
+ const original=bankLoop(m),snapshot=structuredClone(original);
+ askTitle(tr('saveClip'),loopText(m),title=>{
+  original.name=snapshot.name=title;
+  sessionStore.addRecord(title,sessionStore.storedClip(snapshot));save();redrawMusic(m);
+  modal.close();notice(tr('savedClip',title));
+ });
+}
+function applyClip(c,m){
+ if(m){
+  if(c.kind!==m.type)return notice(tr('wrongSignal'));
+  appendClip(m,c);return;
+ }
+ const cost=types[c.kind].price;
+ if(state.cash<cost)return;
+ dialog(escapeName(c.name),'<p>'+tr('clipPrice',types[c.kind].label,formatCredits(cost))+'</p><div class="actions"><button class="secondary" data-close>'+tr('cancel')+'</button><button class="primary" id="addClip">'+tr('add')+'</button></div>');
+ $('#addClip').onclick=()=>{
+  const n=1+Math.max(0,...definitions(state.items).filter(m=>m.type===c.kind).map(m=>m.n));
+  const module=make(state.next++,c.kind,n,0,0,0,0);
+  module.music=newBank(structuredClone(c));module.active=false;
+  state.cash-=cost;state.items.push(module);modal.close();place(module);
+ };
+}
+function importFile(m){
+ if(!canKeep())return;
+ const user=sessionStore.user(),original=state,input=document.createElement('input');
+ input.type='file';input.accept='.json,application/json';
+ input.onchange=async()=>{
+  const file=input.files[0];if(!file)return;
+  try{
+   if(file.size>3000000)throw Error('size');
+   const raw=await file.text();
+   if(user!==sessionStore.user()||original!==state)return;
+   const {title,patch,clip}=importDocument(JSON.parse(raw));
+   if(patch&&m||clip&&m&&clip.kind!==m.type)throw Error('kind');
+   dialog(tr('importFile'),`<p>${escapeName(title)} · ${patch?tr('sessions'):types[clip.kind].label+' · '+countClip(clip)+' '+tr('steps')}</p>
+    <div class="actions"><button class="secondary" data-close>${tr('cancel')}</button><button id="acceptPM" class="primary">${tr('importCopy')}</button></div>`);
+   $('#acceptPM').onclick=()=>{
+    modal.close();sessionStore.addRecord(title,patch||sessionStore.storedClip(clip));
+    if(clip){if(m)applyClip(clip,m);else phraseLibrary()}
+   };
+  }catch{dialog(tr('importFile'),'<p>'+tr('badFile')+'</p>')}
+ };
+ input.click();
+}
+function phraseLibrary(m){
+ if(!canKeep())return;
+ const rows=sessionStore.clips().filter(r=>!m||r.patch.clip.kind===m.type).sort((a,b)=>b.stamp-a.stamp);
+ dialog(tr('phrases'),`<section id="clipList"><div class="pmOps">
+  <button class="secondary" data-file="import">${tr('importFile')}</button>
+  ${m?'<button class="secondary" data-file="current">'+tr('exportLoop')+'</button>':'<button class="secondary" data-session="list">'+tr('sessions')+'</button>'}
+  </div><p>${tr(m?'clipHint':'clipTip')}</p>
+  ${rows.map((r,i)=>`<div class="pmRecord" data-rec="${i}"><button data-file="use"><strong>${escapeName(r.title)}</strong><small>${types[r.patch.clip.kind].label} · ${countClip(r.patch.clip)} × 1/${r.patch.clip.division}</small></button>
+   ${['rename','download','erase'].map((a,j)=>`<button class="square" title="${tr(['rename','exportLoop','removeClip'][j])}" aria-label="${tr(['rename','exportLoop','removeClip'][j])}" data-file="${a}">${icon(['Pencil','Download','Trash2'][j])}</button>`).join('')}</div>`).join('')||'<p>'+tr('nothing')+'</p>'}</section>`);
+ $('#clipList').onclick=e=>{
+  const b=e.target.closest('[data-file]');if(!b)return;
+  const cmd=b.dataset.file,r=rows[+b.closest('[data-rec]')?.dataset.rec];
+  if(cmd==='current')downloadPM(loopText(m),clipDocument(bankLoop(m),loopText(m)));
+  else if(cmd==='import')importFile(m);
+  else if(cmd==='use')applyClip(r.patch.clip,m);
+  else if(cmd==='download')downloadPM(r.title,clipDocument(r.patch.clip,r.title));
+  else if(cmd==='rename')askTitle(tr('rename'),r.title,title=>{sessionStore.editClip(r,title);phraseLibrary(m)});
+  else if(cmd==='erase'&&confirm(tr('confirmRemove',r.title))){sessionStore.editClip(r,null);phraseLibrary(m)}
+ };
+}
+function musicToolbar(){
+ $('#musicTools').innerHTML=`<button data-files="demo" title="${tr('musicDemo')}" aria-label="${tr('musicDemo')}">${icon('Music')}<span>${tr('musicDemo')}</span></button><button data-files="library" title="${tr('phrases')}" aria-label="${tr('phrases')}">${icon('FolderOpen')}<span>${tr('phrases')}</span></button>`;
+}
+function demoPatch(){
+ const items=[make(1,'generator',1,0,0,0,0),make(2,'seq',1,425,0,415,0),
+  make(3,'osc',1,910,0,570,360,{freq:220,shape:'triangle',level:48}),
+  make(4,'drums',1,100,330,0,320),make(5,'out',1,865,424,420,820,{volume:52})];
+ const seq=bankLoop(items[1]);
+ seq.notes=[48,55,60,63,58,55,53,51].map((v,i)=>noteAt(v,i===4));
+ seq.name='Orbit';seq.recipe=structuredClone(items[0].music);
+ bankLoop(items[3]).name='Pulse';
+ return {next:10,cash:99999-items.reduce((s,m)=>s+price(m),0),bpm:108,items,
+  links:[[1,2,'phrases'],[2,3,'notes'],[3,5,'in'],[4,5,'in']].map(([from,to,port],i)=>({from,to,port,id:6+i}))};
+}
+function demoDialog(){
+ const member=sessionStore.user();
+ dialog(tr('musicDemo'),'<p>'+tr('demoTip')+'</p><p>'+tr(member?'newSession':'guestDemo')+'</p><div class="actions"><button data-close class="secondary">'+tr('cancel')+'</button><button class="primary" id="startDemo">'+tr('runClock')+'</button></div>');
+ $('#startDemo').onclick=()=>{
+  modal.close();const patch=demoPatch();
+  if(member)sessionStore.addRecord(tr('musicDemo'),patch);
+  else{
+   if(sound.graph)sound.stop();
+   clearTimeout(viewTimer);sound.state=state=patch;sound.offset=0;sound.frozen.clear();
+   setTab('desk');balance();transportView();audioLabel();
+  }
+  toggleAudio();
+ };
+}
+function initMusicTools(){
+ symbols.Download='<path d="M12 3v12m-5-5 5 5 5-5M4 16v5h16v-5"/>';
+ initDrumGestures();rack.addEventListener('click',musicClick);
+ document.addEventListener('click',e=>{
+  const cmd=e.target.closest('[data-files]')?.dataset.files;
+  if(cmd==='demo')demoDialog();
+  if(cmd==='library')phraseLibrary();
+  if(cmd==='import')importFile();
+  if(cmd==='session')exportProject();
+  if(cmd==='login')$('#account').click();
+ });
+}

@@ -6,6 +6,7 @@ function directControl(moduleId,parameter){
 }
 function optionsFor(m){
  if(m.type==='rack')return (m.controls||[]).map(c=>directControl(c.targets[0].moduleId,c.targets[0].parameter));
+ if(m.type==='generator')return ['recipe','generate','autoLoop'].map(k=>directControl(m.id,k));
  return Object.keys(m.p).map(k=>directControl(m.id,k));
 }
 function restoreControls(rack,raw){
@@ -32,7 +33,8 @@ function faceControl(r,c){
  const source=moduleName(m);
  const label='<div class="bindingLabel"><b>'+title+'</b><small>'+source+'</small></div>';
  let field;
- if(spec[k])field=knob(m,k,false,title);
+ if(m.type==='generator')field=editButton(k==='autoLoop'?'auto':k,k==='recipe'?icon('SlidersHorizontal'):k==='autoLoop'?'↻':icon('Orbit'),tr(k),k==='autoLoop'?'aria-pressed="'+m.music.auto+'"':'');
+ else if(spec[k])field=knob(m,k,false,title);
  else if(k==='shape')field=waveButtons(m.p);
  else if(k==='pattern')field=stepButtons(m.p);
  else field=pick(m,k,k==='time'?[.1,.2,.5,1,2,5,10,20]:m.type==='scope'?[.25,.5,1,1.5,2,4,8]:[.25,.5,1,2,4,8]);
@@ -172,6 +174,8 @@ function hasModJack(m,c){
  return modKey(parameter)&&leaf&&Object.hasOwn(portMap(leaf),parameter);
 }
 function portLabel(m,k){
+ const kind=signal(m,k);
+ if(kind!=='audio')return tr(kind)+(kind==='trigger'?' '+(+k.slice(4)+1):'');
  const c=m.controls?.find(c=>c.id===k);
  if(!c)return labels[k];
  const leaf=leaves(m.items).find(x=>x.id===c.targets[0].moduleId);

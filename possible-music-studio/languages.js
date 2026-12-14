@@ -302,3 +302,101 @@ panelOrder|Nomi e ordine|Names & order|Noms et ordre|Nombres y orden|名称与�
 moveUp|Sposta su|Move up|Monter|Subir|上移|上へ|위로|Nach oben
 moveDown|Sposta giù|Move down|Descendre|Bajar|下移|下へ|아래로|Nach unten
 `);
+
+dictionary(`
+rewind|Torna all’inizio|Rewind|Revenir au début|Volver al inicio|回到开头|先頭に戻る|처음으로|Zum Anfang
+halt|Ferma|Stop|Arrêter|Detener|停止|停止|정지|Stopp
+runClock|Riproduci|Play|Lire|Reproducir|播放|再生|재생|Abspielen
+pauseClock|Pausa|Pause|Pause|Pausa|暂停|一時停止|일시 정지|Pause
+notes|Note|Notes|Notes|Notas|音符|ノート|음표|Noten
+phrases|Sequenze|Sequences|Séquences|Secuencias|序列|シーケンス|시퀀스|Sequenzen
+trigger|Impulso|Trigger|Impulsion|Pulso|触发|トリガー|트리거|Trigger
+wrongSignal|Queste porte usano segnali diversi.|These ports use different signals.|Signaux incompatibles.|Señales incompatibles.|信号不兼容。|信号が異なります。|신호가 다릅니다.|Signale nicht kompatibel.
+occupied|Ingresso occupato. Scollega prima il cavo.|Input in use. Disconnect the cable first.|Débranchez d’abord le câble.|Desconecta primero el cable.|请先断开连线。|先にケーブルを外してください。|먼저 케이블을 분리하세요.|Zuerst Kabel abziehen.
+`);
+
+dictionary(`
+seq|Sequencer|Sequencer|Séquenceur|Secuenciador|音序器|シーケンサー|시퀀서|Sequenzer
+desc_seq|Crea loop di note. Collega l’uscita quadrata a un oscillatore.|Write loops and connect the square output to an oscillator.|Reliez la sortie carrée à un oscillateur.|Conecta la salida cuadrada a un oscilador.|将方形输出接到振荡器。|四角い出力をオシレーターに接続。|사각 출력을 오실레이터에 연결하세요.|Eckigen Ausgang mit Oszillator verbinden.
+loopSetup|Modifica loop|Edit loop|Modifier la boucle|Editar bucle|编辑循环|ループを編集|루프 편집|Loop bearbeiten
+addLoop|Aggiungi loop|Add loop|Ajouter une boucle|Añadir bucle|添加循环|ループを追加|루프 추가|Loop hinzufügen
+chain|Riproduci tutti i loop in ordine|Play all loops in order|Enchaîner toutes les boucles|Reproducir todos en orden|按顺序播放所有循环|全ループを順番に再生|모든 루프 순서대로 재생|Alle Loops nacheinander
+undo|Annulla o ripristina modifica|Undo or redo|Annuler ou rétablir|Deshacer o rehacer|撤销或重做|元に戻す・やり直す|실행 취소 또는 다시 실행|Rückgängig oder wiederholen
+steps|Passi|Steps|Pas|Pasos|步数|ステップ数|스텝|Schritte
+speed|Valore del passo|Step length|Valeur du pas|Duración del paso|步长|ステップ長|스텝 길이|Schrittlänge
+duration|Durata in passi|Duration in steps|Durée en pas|Duración en pasos|持续步数|長さ（ステップ）|길이(스텝)|Dauer in Schritten
+velocity|Intensità|Velocity|Vélocité|Intensidad|力度|ベロシティ|세기|Anschlagstärke
+rest|Pausa|Rest|Silence|Silencio|休止|休符|쉼표|Pause
+lockNote|Blocca nella generazione|Keep when generating|Conserver à la génération|Fijar al generar|生成时锁定|生成時に固定|생성 시 고정|Bei Erzeugung sperren
+saveClip|Salva sequenza|Save sequence|Enregistrer la séquence|Guardar secuencia|保存序列|シーケンスを保存|시퀀스 저장|Sequenz speichern
+savedClip|“@0” salvata in Sequenze|“@0” saved in Sequences|« @0 » enregistrée|«@0» guardada|已保存“@0”|「@0」を保存しました|‘@0’ 저장됨|„@0“ gespeichert
+limitLoops|Massimo 16 loop per strumento.|Up to 16 loops per instrument.|16 boucles maximum.|Máximo 16 bucles.|最多16个循环。|最大16ループ。|최대 16개 루프.|Maximal 16 Loops.
+importFile|Importa JSON|Import JSON|Importer JSON|Importar JSON|导入 JSON|JSON を読み込む|JSON 가져오기|JSON importieren
+exportProject|Esporta sessione corrente|Export current session|Exporter la session active|Exportar sesión actual|导出当前会话|現在のセッションを書き出す|현재 세션 내보내기|Aktuelle Sitzung exportieren
+exportLoop|Esporta loop · PM|Export loop · PM|Exporter la boucle · PM|Exportar bucle · PM|导出循环 · PM|ループを書き出す · PM|루프 내보내기 · PM|Loop exportieren · PM
+importCopy|Importa una copia|Import a copy|Importer une copie|Importar una copia|导入副本|コピーを読み込む|사본 가져오기|Kopie importieren
+badFile|File incompatibile. Scegli una sessione Studio o una sola sequenza del tipo corretto.|Unsupported file. Choose a Studio session or a matching single sequence.|Fichier incompatible. Choisissez une session ou une séquence du bon type.|Archivo incompatible. Selecciona una sesión o una secuencia válida.|请选择会话或匹配的单个序列。|セッションまたは対応する単一シーケンスを選択してください。|세션 또는 호환되는 단일 시퀀스를 선택하세요.|Sitzung oder einzelne passende Sequenz wählen.
+clipPrice|Aggiungi @0 al banco per @1?|Add @0 to the desk for @1?|Ajouter @0 pour @1 ?|¿Añadir @0 por @1?|花 @1 添加 @0？|@1で@0を追加しますか？|@1에 @0 추가?|@0 für @1 hinzufügen?
+clipHint|Scegli una sequenza per aggiungerla come nuovo loop.|Select a sequence to add it as a new loop.|Choisissez une séquence à ajouter en boucle.|Añade una secuencia como nuevo bucle.|选择序列以添加新循环。|シーケンスを新しいループに追加します。|시퀀스를 새 루프로 추가하세요.|Sequenz als neuen Loop hinzufügen.
+clipTip|Apri una copia su un nuovo strumento o usa la cartella sul pannello di uno che hai già.|Open a copy on a new instrument or use the folder on one you own.|Ouvrez une copie sur un nouvel instrument ou via le dossier d’un instrument existant.|Abre una copia en un instrumento nuevo o desde la carpeta de uno existente.|在新乐器上打开副本，或使用现有乐器的文件夹。|新しい楽器または既存の楽器のフォルダからコピーを開きます。|새 악기나 기존 악기 폴더에서 사본을 여세요.|Kopie auf neuem Instrument oder über dessen Ordner öffnen.
+removeClip|Elimina sequenza|Delete sequence|Supprimer la séquence|Eliminar secuencia|删除序列|シーケンスを削除|시퀀스 삭제|Sequenz löschen
+`);
+
+dictionary(`
+generator|Generator|Generator|Générateur|Generador|生成器|ジェネレーター|생성기|Generator
+desc_generator|Collega il rombo a un sequencer per generare note da una ricetta.|Connect the diamond to a sequencer to generate notes from a recipe.|Reliez le losange au séquenceur pour générer des notes.|Conecta el rombo a un secuenciador para generar notas.|将菱形端口连接至音序器来生成音符。|ひし形をシーケンサーに接続して音符を生成します。|마름모를 시퀀서에 연결하여 음표를 생성하세요.|Raute mit einem Sequenzer verbinden und Noten erzeugen.
+recipe|Ricetta|Recipe|Recette|Receta|配方|レシピ|레시피|Rezept
+generate|Genera|Generate|Générer|Generar|生成|生成|생성|Erzeugen
+useRecipe|Usa ricetta della sequenza|Use sequence recipe|Recette de la séquence|Receta de la secuencia|使用序列配方|シーケンスのレシピを使う|시퀀스 레시피 사용|Sequenzrezept übernehmen
+plugGen|Collega il rombo al sequencer.|Connect the diamond to a sequencer.|Reliez le losange au séquenceur.|Conecta el rombo al secuenciador.|请连接音序器。|シーケンサーに接続してください。|시퀀서에 연결하세요.|Mit Sequenzer verbinden.
+rootKey|Tonalità|Key|Tonalité|Tonalidad|调性|キー|조성|Tonart
+scaleName|Scala|Scale|Gamme|Escala|音阶|スケール|음계|Tonleiter
+majorScale|Maggiore|Major|Majeure|Mayor|大调|メジャー|장조|Dur
+minorScale|Minore|Minor|Mineure|Menor|小调|マイナー|단조|Moll
+penta|Pentatonica maggiore|Major pentatonic|Pentatonique majeure|Pentatónica mayor|大调五声音阶|メジャーペンタ|장조 펜타토닉|Dur-Pentatonik
+minorPenta|Pentatonica minore|Minor pentatonic|Pentatonique mineure|Pentatónica menor|小调五声音阶|マイナーペンタ|단조 펜타토닉|Moll-Pentatonik
+blues|Blues|Blues|Blues|Blues|布鲁斯|ブルース|블루스|Blues
+dorian|Dorica|Dorian|Dorienne|Dórica|多利亚|ドリアン|도리안|Dorisch
+chromatic|Cromatica|Chromatic|Chromatique|Cromática|半音阶|半音階|반음계|Chromatisch
+customScale|Personalizzata|Custom|Personnalisée|Personalizada|自定义|カスタム|사용자 설정|Eigene
+lowest|Nota minima|Lowest note|Note la plus basse|Nota mínima|最低音|最低音|최저음|Tiefster Ton
+highest|Nota massima|Highest note|Note la plus haute|Nota máxima|最高音|最高音|최고음|Höchster Ton
+density|Densità|Density|Densité|Densidad|密度|密度|밀도|Dichte
+densityPct|Densità %|Density %|Densité %|Densidad %|密度 %|密度 %|밀도 %|Dichte %
+minVel|Intensità minima|Min velocity|Vélocité min.|Intensidad mínima|最小力度|最小ベロシティ|최소 세기|Min. Anschlag
+maxVel|Intensità massima|Max velocity|Vélocité max.|Intensidad máxima|最大力度|最大ベロシティ|최대 세기|Max. Anschlag
+variation|Variazione %|Variation %|Variation %|Variación %|变化 %|変化 %|변화 %|Variation %
+autoLoop|Ogni giro|Each loop|À chaque tour|Cada vuelta|每次循环|毎ループ|루프마다|Jeder Loop
+autoTip|Ogni giro varia le note a tempo mantenendo durate e blocchi. Genera applica anche la lunghezza.|Each loop varies notes while keeping durations and locks. Generate applies length too.|Les variations gardent durées et verrous. Générer applique aussi la longueur.|Las variaciones conservan duraciones y bloqueos. Generar aplica también la longitud.|循环变化保留时值和锁定，点击生成也会应用长度。|自動生成は長さとロックを保持。生成ボタンでステップ数も反映。|반복 시 길이와 잠금 유지. 생성 버튼으로 스텝 수도 적용.|Automatik erhält Notendauer und Sperren. Erzeugen übernimmt auch die Länge.
+badRecipe|Verifica intervallo, scala e intensità. Serve almeno una nota valida.|Check range, scale and velocity. At least one note must be allowed.|Vérifiez la plage, la gamme et la vélocité.|Revisa rango, escala e intensidad.|请检查音域、音阶和力度。|音域、音階、強弱を確認してください。|음역, 음계, 세기를 확인하세요.|Tonumfang, Tonleiter und Anschlag prüfen.
+`);
+
+dictionary(`
+drums|Drum Machine|Drum Machine|Boîte à rythmes|Caja de ritmos|鼓机|ドラムマシン|드럼 머신|Drumcomputer
+desc_drums|Battere, levare e doppi colpi. Kit sintetico e otto uscite trigger.|Beats, upbeats and double hits. Synth kit and eight trigger outs.|Kit synthétique, contretemps et huit sorties trigger.|Kit sintético con contratiempos y ocho salidas de disparo.|合成鼓组、反拍和八个触发输出。|合成キット、裏拍、8つのトリガー出力。|합성 키트, 엇박 및 8개 트리거 출력.|Synthesekit, Offbeats und acht Trigger-Ausgänge.
+kit|Preset|Presets|Préréglages|Patrones|预设|プリセット|프리셋|Presets
+emptyKit|Vuoto|Empty|Vide|Vacío|空白|空|비어 있음|Leer
+addRow|Aggiungi riga|Add row|Ajouter une ligne|Añadir fila|添加行|行を追加|행 추가|Zeile hinzufügen
+removeRow|Rimuovi riga|Remove row|Supprimer la ligne|Eliminar fila|删除行|行を削除|행 삭제|Zeile entfernen
+hit0|Silenzio|Silent|Silence|Silencio|静音|無音|무음|Stille
+hit1|Battere|Beat|Temps|Tiempo|正拍|表拍|정박|Schlag
+hit2|Levare|Upbeat|Contretemps|Contratiempo|反拍|裏拍|엇박|Offbeat
+hit3|Entrambi|Both|Les deux|Ambos|两者|両方|둘 다|Beide
+chance|Probabilità %|Probability %|Probabilité %|Probabilidad %|概率 %|確率 %|확률 %|Wahrscheinlichkeit %
+soloRow|Solo|Solo|Solo|Solo|独奏|ソロ|솔로|Solo
+voice|Suono|Sound|Son|Sonido|音色|音色|소리|Klang
+detail|Dettagli colpo|Hit details|Détail du coup|Detalles del golpe|打击详情|打音の詳細|타격 상세|Schlagdetails
+drumTip|Tocca una cella per passare da pausa a battere, levare o entrambi. Attiva Dettagli colpo per intensità e probabilità. Le uscite numerate sostituiscono il suono della riga con un trigger.|Tap a cell for rest, beat, upbeat or both. Use Hit details for velocity and chance. A numbered output replaces its row with a trigger.|Touchez une case pour choisir le temps. Réglez vélocité et probabilité dans les détails. Une sortie numérotée remplace le son par une impulsion.|Toca la celda para alternar el golpe. Ajusta la intensidad y probabilidad en detalles. Una salida numerada sustituye el sonido con un pulso.|点击切换节拍，详情可调力度及概率。编号输出将该行改为触发。|セルで表拍、裏拍、両方を切り替えます。詳細で強弱と確率を調整。番号付き出力で音をトリガーに置換。|셀을 눌러 박을 전환하고 상세에서 세기와 확률 조절. 번호 출력은 해당 소리를 트리거로 대체합니다.|Zelle für Schlagart antippen. Details für Anschlag und Wahrscheinlichkeit. Nummerierte Ausgänge ersetzen den Klang durch Trigger.
+`);
+
+dictionary(`
+musicDemo|Demo|Demo|Démo|Demo|示例|デモ|데모|Demo
+demoTip|Prova Generator, Sequencer e Drum Machine su un nuovo banco. Premi Genera per cambiare le note o tocca un passo per modificarlo.|Try Generator, Sequencer and Drum Machine on a new desk. Generate notes or tap a step to edit.|Essayez les trois instruments dans une nouvelle session. Générez des notes ou modifiez un pas.|Prueba los tres instrumentos en un banco nuevo. Genera notas o edita un paso.|在新工作台试用三种乐器。可生成音符或点按步进行编辑。|新しいスタジオで3つの楽器を試します。生成やステップの編集ができます。|새 작업대에서 세 악기를 사용하세요. 음표를 생성하거나 스텝을 편집할 수 있습니다.|Drei Instrumente auf neuer Arbeitsfläche testen. Noten erzeugen oder Schritte bearbeiten.
+guestDemo|La demo sostituisce il banco temporaneo dell’ospite.|The demo replaces your temporary guest desk.|La démo remplace le projet invité temporaire.|La demo reemplaza el banco temporal de invitado.|示例将替换访客的临时工作台。|ゲストの一時的な作業内容が置き換わります。|임시 게스트 작업대가 교체됩니다.|Die Demo ersetzt den temporären Gastbereich.
+h8|Apri Demo per provare le sequenze. Il rombo porta la ricetta al sequencer, il quadrato porta le note all’oscillatore. Doppio clic sul titolo per ingrandire.|Open Demo to try sequences. Diamonds connect generators, squares carry notes. Double-click a title to zoom.|Ouvrez Démo. Losanges pour la génération, carrés pour les notes. Double-clic sur un titre pour zoomer.|Abre Demo. Rombos para secuencias y cuadrados para notas. Doble clic en el título para ampliar.|打开示例。菱形传输序列，方形传输音符。双击标题放大。|デモを開く。ひし形はシーケンス、四角は音符。タイトルをダブルクリックで拡大。|데모를 여세요. 마름모는 시퀀스, 사각형은 음표입니다. 제목을 두 번 눌러 확대하세요.|Demo öffnen. Rauten übertragen Sequenzen, Quadrate Noten. Doppelklick auf Titel zum Vergrößern.
+h9|La nuvola salva una copia del loop. La cartella importa, esporta e recupera le sequenze. Scegli un nome diverso per ogni variante.|The cloud saves a loop copy. The folder imports, exports and recalls sequences. Name each variation.|Le nuage copie la boucle. Le dossier permet d’importer, exporter et rappeler les séquences.|La nube guarda una copia del bucle. La carpeta importa, exporta y recupera secuencias.|云图标保存循环副本。文件夹可导入、导出和调用序列。|雲でループを保存。フォルダでシーケンスの読み込み・書き出し。|구름으로 루프를 저장하고 폴더에서 가져오거나 내보내세요.|Wolke speichert den Loop, Ordner lädt und exportiert Sequenzen.
+`);
+dictionary(`
+copyLoop|Copia|Copy|Copier|Copiar|复制|コピー|복사|Kopieren
+pasteLoop|Incolla come loop|Paste as loop|Coller en boucle|Pegar como bucle|粘贴为循环|ループとして貼付|루프로 붙여넣기|Als Loop einfügen
+`);
