@@ -448,3 +448,45 @@ main{--panel:clamp(355px,30vw,420px)}
 @media(max-width:720px){.brand img{display:block}nav button .ico{display:block}.status{gap:2px}#cash{border:none}#account{width:32px}}
 @media(max-width:480px){.brand img,.locale .ico{display:none}.status{gap:0}#cash{margin:0;padding:0 3px 0 0;font-size:.79rem}.locale{margin:0;padding:8px 5px;font-size:.75rem}.status #theme,.status #account,.status #audio{width:31px}.brand .brandText{font-size:.83rem}#library{max-width:132px}.sessionLine .square{width:30px}.sessionTop .primary{padding-inline:9px;font-size:.82rem}dialog{padding:15px}}
 @media(max-width:385px){header{padding-inline:6px;gap:3px}.brand .brandText{max-width:96px;white-space:normal;font-size:.76rem;line-height:1}.brand #library{max-width:98px;font-size:.74rem;height:17px}nav button .ico{display:none}.status #theme,.status #account,.status #audio{width:28px}.sessionTop{flex-wrap:wrap}}
+
+/* Rack controls and their selector */
+.panelFace{display:grid;align-content:start}
+.binding,.bindingDial,.bindingChoice{display:flex;align-items:center;gap:10px}
+.binding{height:62px;border-top:1px solid var(--line);justify-content:space-between}
+.bindingLabel{min-width:0;display:grid;gap:2px}
+.bindingLabel>*{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bindingLabel b{font-size:.9rem}
+.bindingLabel small{color:var(--dim);font-size:.78rem}
+.bindingDial,.binding .steps,.binding .shapes{flex:none}
+.binding .dial{width:42px;height:42px}
+.binding .steps{width:178px;gap:2px}
+.binding .shapes{width:155px}
+.binding .pick select{max-width:130px}
+#panelForm .endpoints{margin:18px 0 10px}
+#panelCount{font:600 .94rem var(--mono);color:var(--blue)}
+#panelChoices{overflow:auto;max-height:43dvh;overscroll-behavior:contain}
+#panelChoices details{border-top:1px solid var(--line);padding:6px 0}
+#panelChoices summary{cursor:pointer;font-weight:600;padding:7px 0;overflow-wrap:anywhere}
+.bindingChoice{cursor:pointer;min-height:36px;border-radius:7px;padding:4px 10px 4px 18px}
+.bindingChoice:hover{background:var(--well)}
+.bindingChoice:has(:checked){color:var(--blue)}
+.bindingChoice input{margin:0;width:17px;height:17px;flex:none}
+
+#modal:has(#panelForm){width:min(95vw,510px)}
+.panelTabs{display:flex;gap:4px;padding:4px;background:var(--well);border-radius:11px;margin:14px 0}
+.panelTabs button{flex:1;font-size:.88rem;padding:0 6px;white-space:normal;height:auto;min-height:38px;line-height:1.15}
+.panelTabs [aria-pressed=true]{background:var(--face);box-shadow:var(--shadow)}
+#panelOrder{overflow:auto;max-height:43dvh;overscroll-behavior:contain}
+#panelOrder p{color:var(--dim);font-size:.875rem;margin:0 0 10px}
+.orderRow{display:flex;align-items:center;gap:4px;padding:6px 0;border-top:1px solid var(--line)}
+.orderRow.lifting{background:var(--well);outline:1px solid var(--blue)}
+.grabPanel{cursor:grab;color:var(--dim);font-size:1.4rem;touch-action:none;user-select:none;padding:10px 6px}
+.orderRow label{min-width:0;flex:1}
+.orderRow small{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.orderRow button{width:32px;font-size:1.15rem;padding:0}
+.orderRow input[type=text]{font:inherit;color:var(--ink);padding:7px 9px;margin:4px 0}
+
+.bindingChoice small{margin-left:auto;color:var(--dim);white-space:nowrap}
+#field:not(.inside) .unit:has(.panelFace)>.jack.mod:not(.wired){opacity:.82}
+.unit:has(.panelFace) .binding{padding-left:2px}
+.binding .pick{flex:none}

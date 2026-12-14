@@ -287,3 +287,18 @@ tooMany|Troppi tentativi. Riprova più tardi.|Too many attempts. Try later.|Trop
 waiting|Attendi…|Please wait…|Patientez…|Espera…|请稍候…|お待ちください…|잠시만 기다려 주세요…|Bitte warten …
 logoutPending|Modifiche ancora locali. Uscire comunque e sincronizzarle al prossimo accesso su questo dispositivo?|Changes are still local. Sign out and sync next time you sign in on this device?|Modifications locales en attente. Se déconnecter et synchroniser à la prochaine connexion sur cet appareil ?|Hay cambios locales pendientes. ¿Salir y sincronizar al volver a acceder en este dispositivo?|更改仍在本地。退出并在下次从此设备登录时同步吗？|未同期の変更があります。ログアウトして、この端末で次回ログイン時に同期しますか？|변경 사항이 로컬에 있습니다. 로그아웃하고 이 기기에서 다음 로그인 시 동기화할까요?|Lokale Änderungen ausstehend. Abmelden und beim nächsten Anmelden auf diesem Gerät synchronisieren?
 `);
+
+dictionary(`
+createRack|Crea strumento|Create instrument|Créer un instrument|Crear instrumento|创建乐器|楽器を作成|악기 만들기|Instrument erstellen
+rackName|Nome dello strumento|Instrument name|Nom de l’instrument|Nombre del instrumento|乐器名称|楽器名|악기 이름|Instrumentenname
+panelControls|Parametri esposti|Exposed controls|Paramètres visibles|Parámetros visibles|面板参数|表示するパラメーター|표시할 매개변수|Sichtbare Parameter
+sequence|Sequenza|Sequence|Séquence|Secuencia|序列|シーケンス|시퀀스|Sequenz
+`);
+
+dictionary(`
+inUse|In uso|In use|Utilisé|En uso|使用中|使用中|사용 중|In Verwendung
+editPanel|Modifica pannello|Edit panel|Modifier le panneau|Editar panel|编辑面板|パネルを編集|패널 편집|Panel bearbeiten
+panelOrder|Nomi e ordine|Names & order|Noms et ordre|Nombres y orden|名称与顺序|名前と順序|이름 및 순서|Namen und Reihenfolge
+moveUp|Sposta su|Move up|Monter|Subir|上移|上へ|위로|Nach oben
+moveDown|Sposta giù|Move down|Descendre|Bajar|下移|下へ|아래로|Nach unten
+`);

@@ -68,8 +68,22 @@ function relabel(){
 relabel();
 function portMap(m){
  if(m.type==='rack'){
-  const ports={},keys=Object.keys(portMap(firstOf(m))).filter(k=>k!=='send');
-  keys.forEach((k,i)=>ports[k]=[0,(i+1)*100/(keys.length+1)]);
+  const ports={},keys=Object.keys(portMap(firstOf(m))).filter(k=>k!=='send'&&!modKey(k));
+  const controls=m.controls||[];
+  const height=rackHeight(controls.length,keys.length);
+  const taken=[];
+  controls.forEach((c,i)=>{
+   if(!hasModJack(m,c))return;
+   const y=95+62*i;
+   taken.push(y);ports[c.id]=[0,100*y/height];
+  });
+  // Space audio inputs around the dedicated control jacks.
+  let previous=0;
+  keys.forEach((k,i)=>{
+   let y=taken.length?previous+37:height*(i+1)/(keys.length+1);
+   for(const occupied of taken)if(Math.abs(y-occupied)<35)y=occupied+35;
+   ports[k]=[0,100*y/height];previous=y;
+  });
   if('send' in portMap(lastOf(m)))ports.send=[100,50];
   return ports;
  }
@@ -82,10 +96,14 @@ function portMap(m){
  }
  return ports;
 }
+function rackHeight(count,audio){
+ return count?146+62*count+Math.max(0,audio-2)*38:Math.max(176,(audio+1)*38);
+}
 function dimensions(m,compact){
  if(m.type==='rack'){
-  const count=Object.keys(portMap(m)).filter(k=>k!=='send').length;
-  return [compact?264:310,Math.max(176,(count+1)*38)];
+  const audio=Object.keys(portMap(firstOf(m))).filter(k=>k!=='send'&&!modKey(k)).length;
+  const count=m.controls?.length||0;
+  return [count?(compact?306:350):(compact?264:310),rackHeight(count,audio)];
  }
  if(m.type==='mix'&&m.inputs>2)return [compact?250:310,87+m.inputs*38];
  const t=types[m.type];

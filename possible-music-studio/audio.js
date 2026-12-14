@@ -75,7 +75,11 @@ function circuit(ctx, state, offline = false) {
   // internal connections on the original nodes, including their mode switches.
   for(const m of composites){
     const first=nodes.get(firstOf(m).id),last=nodes.get(lastOf(m).id);
-    const proxy={ins:{...first.ins},params:first.params,out:last.out,custom:{}};
+    const proxy={ins:{...first.ins},params:{},out:last.out,custom:{}};
+    for(const c of m.controls||[]){
+      const {moduleId,parameter}=c.targets[0];
+      if(hasModJack(m,c))proxy.params[c.id]=nodes.get(moduleId).params[parameter];
+    }
     if(proxy.out)proxy.custom.mode=switchOutput(m,proxy,proxy);
     if(last.sink){
       const gate=gain(m.mode==='mute'?0:1);
@@ -90,7 +94,7 @@ function circuit(ctx, state, offline = false) {
     if(!from?.out||!to)continue;
     if(to.ins[link.port]) from.out.connect(to.ins[link.port]);
     else if(to.params[link.port]){
-      const amount=gain(modulation[link.port]*link.depth/100);
+      const amount=gain(modulation[modKey(link.port)]*(link.depth??50)/100);
       from.out.connect(amount);
       for(const target of to.params[link.port])amount.connect(target);
       depths.set(link.id,amount.gain);
@@ -114,7 +118,7 @@ function circuit(ctx, state, offline = false) {
   return {
     scopes, nodes,
     update(id,k,v){
-      if(k==='depth'){const a=depths.get(id),l=links.find(x=>x.id===id);if(a&&l)ramp(a,modulation[l.port]*v/100);return}
+      if(k==='depth'&&depths.has(id)){const a=depths.get(id),l=links.find(x=>x.id===id);if(a&&l)ramp(a,modulation[modKey(l.port)]*v/100);return}
       const n=nodes.get(id);
       if(!n)return;
       if(n.custom[k]){n.custom[k](v);return}

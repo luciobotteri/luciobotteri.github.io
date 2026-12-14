@@ -40,31 +40,36 @@ function analysis(){
  const last=exits[0],seen=new Set([last.id]);
  for(const id of seen)for(const edge of inner)if(edge.to===id)seen.add(edge.from);
  if(seen.size!==list.length)return invalid('needChain');
- const audioRoots=roots.filter(m=>Object.keys(portMap(m)).some(k=>k!=='send'&&!(k in modulation)));
+ const audioRoots=roots.filter(m=>Object.keys(portMap(m)).some(k=>k!=='send'&&!modKey(k)));
  if(audioRoots.length>1)return invalid('needChain');
  const first=audioRoots[0]||roots.find(m=>incoming.some(e=>e.to===m.id))||roots[0];
- if(incoming.some(l=>l.to!==first.id)||outgoing.some(l=>l.from!==last.id))return invalid('midCable');
+ if(incoming.some(l=>l.to!==first.id&&!modKey(l.port))||outgoing.some(l=>l.from!==last.id))return invalid('midCable');
  return {first,last,inner,incoming,outgoing,items:[first,...list.filter(m=>m!==first&&m!==last),last]};
 }
 function fold(){
  const result=analysis();
  if(result.reason)return notice(tr(result.reason));
+ const required=result.incoming.filter(l=>modKey(l.port)).map(forwardedPort);
+ panelDialog(result.items,'',[],(name,controls)=>createRack(result,name,controls),null,required);
+}
+function createRack(result,name,controls){
  const {first,last,inner,incoming,outgoing,items}=result;
  const n=1+Math.max(0,...definitions(state.items).filter(m=>m.type==='rack').map(m=>m.n));
  const composite=make(state.next++,'rack',n,first.x,first.y,first.cx,first.cy);
- composite.items=items;composite.links=inner;
+ if(name)composite.alias=name;
+ composite.controls=controls;composite.items=items;composite.links=inner;
  state.items=state.items.filter(m=>!selection.has(m.id));
  state.items.push(composite);
  state.links=state.links.filter(l=>!inner.includes(l));
- incoming.forEach(l=>l.to=composite.id);
+ incoming.forEach(l=>{l.port=forwardedPort(l);l.to=composite.id});
  outgoing.forEach(l=>l.from=composite.id);
- clearSelection();save();sound.sync();refresh();
+ clearSelection();sound.sync();refresh();fit();save();
 }
 function unfold(m){
  if(!m||m.type!=='rack')return;
  if(inside()===m)leaveRack();
  for(const l of state.links){
-  if(l.to===m.id)l.to=firstOf(m).id;
+  if(l.to===m.id)releasePort(m,l);
   if(l.from===m.id)l.from=lastOf(m).id;
  }
  state.items.splice(state.items.indexOf(m),1,...m.items);
@@ -82,9 +87,10 @@ function leaveRack(){
  scene=previous.scene;refresh();apply();
 }
 function rackFace(m){
+ const controls=(m.controls||[]).map(c=>faceControl(m,c)).join('');
  const summary=m.items.map(moduleName).join(' → ');
- return '<div class="chain" title="'+summary+'">'+m.items.slice(0,5).map(x=>'<span style="--tone:'+variable(tone(x))+'" class="badge" title="'+moduleName(x)+'">'+icon(types[x.type].ic)+'</span>').join('')+
- (m.items.length>5?'<b>+'+(m.items.length-5)+'</b>':'')+'</div>'+
+ return (controls?'<div class="panelFace">'+controls+'</div>':'<div class="chain" title="'+summary+'">'+m.items.slice(0,5).map(x=>'<span style="--tone:'+variable(tone(x))+'" class="badge" title="'+moduleName(x)+'">'+icon(types[x.type].ic)+'</span>').join('')+
+ (m.items.length>5?'<b>+'+(m.items.length-5)+'</b>':'')+'</div>')+
  '<div class="rackActions"><button class="primary" data-enter="'+m.id+'">'+icon('Boxes')+tr('enter')+'</button>'+
  (!inside()?'<button class="secondary" data-unfold="'+m.id+'">'+tr('unfold')+'</button>':'')+'</div>';
 }

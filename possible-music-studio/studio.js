@@ -52,6 +52,7 @@ function readPatch(raw){
    if(m.type==='rack'){
     if(m.items.length<2)throw Error('rack');
     Object.assign(item,decode(m,depth+1));
+    item.controls=restoreControls(item,m.controls);
    }
    if(m.type==='mix'){
     item.inputs=m.inputs??2;
@@ -69,9 +70,10 @@ function readPatch(raw){
   });
   const map=new Map(items.filter(m=>m.active).map(m=>[m.id,m]));
   const links=part.links.map(l=>{
+   const port=migratePort(map.get(l.to),l.port);
    if(!map.has(l.from)||!map.has(l.to)||!('send' in portMap(map.get(l.from)))||
-     typeof l.port!=='string'||l.port==='send'||!Object.hasOwn(portMap(map.get(l.to)),l.port))throw Error('link');
-   const edge={id:unique(l.id),from:l.from,to:l.to,port:l.port};
+     typeof l.port!=='string'||l.port==='send'||!Object.hasOwn(portMap(map.get(l.to)),port))throw Error('link');
+   const edge={id:unique(l.id),from:l.from,to:l.to,port};
    if(Number.isFinite(l.depth))edge.depth=clamp(l.depth,-100,100);
    return edge;
   });
@@ -234,10 +236,11 @@ function fromRatio(k,f){
  const v=k==='freq'?(f<=.2?a*(20/a)**(f/.2):20*(b/20)**((f-.2)/.8)):log?a*(b/a)**f:a+(b-a)*f;
  return ['res','index','size'].includes(k)||(log&&v<20)?Math.round(v*100)/100:Math.round(v);
 }
-function knob(m,k,rail=false){
- const [label,min,max]=spec[k],v=m.p[k],str=value(m,k);
+function knob(m,k,rail=false,caption){
+ const [native,min,max]=spec[k],label=caption||native,v=m.p[k],str=value(m,k);
  const slider='<div role="slider" tabindex="0" aria-label="'+label+' · '+moduleName(m)+'" aria-valuemin="'+min+'" aria-valuemax="'+max+'" aria-valuenow="'+v+'" aria-valuetext="'+str+'" data-key="'+k+'" class="'+(rail?'fader':'dial')+'" style="--arc:'+ratio(k,v)*280+'deg;--amt:'+v+'%"><i></i></div>';
  const val='<button class="num" data-edit="'+k+'" title="'+tr("edit")+" "+label+'">'+str+'</button>';
+ if(caption)return '<div class="bindingDial">'+val+slider+'</div>';
  return rail?'<div class="channel" style="--tone:'+variable(k==='a'?'blue':'orange')+'"><b>'+k.toUpperCase()+'</b>'+slider+val+'</div>':
  '<div class="param">'+slider+'<div class="value">'+(k==='freq'?tr('short'):label)+val+'</div></div>';
 }
@@ -245,11 +248,13 @@ function pick(m,k,options){
  const time=k==='time';
  return '<div class="pick"><select data-set="'+k+'" aria-label="'+(time?tr('time'):tr('scale'))+'">'+options.map(v=>'<option value="'+v+'" '+(m.p[k]===v?'selected':'')+'>'+(time?number(v)+' ms/div':'×'+number(v))+'</option>').join('')+'</select>'+icon('ChevronDown')+'</div>';
 }
+function waveButtons(p){return '<div class="shapes">'+plots.map((d,i)=>'<button data-wave="'+shapes[i]+'" title="'+tr(shapes[i])+'" aria-label="'+tr(shapes[i])+'" aria-pressed="'+(shapes[i]===p.shape)+'"><svg viewBox="0 0 28 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="'+d+'"/></svg></button>').join('')+'</div>'}
+function stepButtons(p){return '<div class="steps">'+Array.from({length:8},(_,i)=>'<button data-step="'+i+'" aria-pressed="'+!!(p.pattern&(1<<i))+'" aria-label="'+tr('step')+' '+(i+1)+'">'+(i+1)+'</button>').join('')+'</div>'}
 function contents(m){
  const p=m.p;
  switch(m.type){
  case 'rack':return rackFace(m);
- case 'lfo':case 'osc':return '<div class="shapes">'+plots.map((d,i)=>'<button data-wave="'+shapes[i]+'" title="'+tr(shapes[i])+'" aria-label="'+tr(shapes[i])+'" aria-pressed="'+(shapes[i]===p.shape)+'"><svg viewBox="0 0 28 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="'+d+'"/></svg></button>').join('')+'</div><div class="params">'+knob(m,m.type==='osc'?'freq':'rate')+knob(m,'level')+'</div>';
+ case 'lfo':case 'osc':return waveButtons(p)+'<div class="params">'+knob(m,m.type==='osc'?'freq':'rate')+knob(m,'level')+'</div>';
  case 'mix':return '<div class="pair'+(m.inputs>2?' multi':'')+'">'+inputs(m).map(k=>knob(m,k,true)).join('')+'</div>';
  case 'high':case 'band':case 'notch':case 'allpass':case 'peak':case 'loweq':case 'higheq':case 'filter':return '<svg class="curve" viewBox="0 0 260 54" preserveAspectRatio="none" aria-label="'+tr("curve")+'"><path fill="none" stroke="var(--tone)" stroke-width="2.5"/></svg><div class="params">'+Object.keys(p).map(k=>knob(m,k)).join('')+'</div>';
  case 'scope':case 'spectrum':{
@@ -259,7 +264,7 @@ function contents(m){
  }
  case 'out':return '<div class="vol">'+knob(m,'volume')+'<div class="meter" data-id="'+m.id+'"><i></i><i></i></div></div>';
  default:{
-   const seq=m.type in patterns?'<div class="steps">'+Array.from({length:8},(_,i)=>'<button data-step="'+i+'" aria-pressed="'+!!(p.pattern&(1<<i))+'" aria-label="'+tr('step')+' '+(i+1)+'">'+(i+1)+'</button>').join('')+'</div>':'';
+   const seq=m.type in patterns?stepButtons(p):'';
    const knobs=Object.keys(p).filter(k=>spec[k]).map(k=>knob(m,k)).join('');
    return seq+'<div class="params extra">'+knobs+'</div>';
  }
@@ -283,13 +288,13 @@ function filterCurve(m){
 }
 function setParam(m,k,v){
  m.p[k]=v;
- const el=$('#m'+m.id);
+ const el=$('#m'+m.id)||$('[data-control="'+directControl(m.id,k).id+'"]');
  if(spec[k]){
    const slider=el.querySelector('[data-key="'+k+'"]');
    slider.style.setProperty('--arc',ratio(k,v)*280+'deg');slider.style.setProperty('--amt',v+'%');
    slider.setAttribute('aria-valuenow',v);slider.setAttribute('aria-valuetext',value(m,k));
    el.querySelector('[data-edit="'+k+'"]').textContent=value(m,k);
-   if(m.type in filters)filterCurve(m);
+   if(m.type in filters&&el.classList.contains('unit'))filterCurve(m);
  }else if(k==='shape')el.querySelectorAll('[data-wave]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.wave===v)));
  if(['scope','spectrum'].includes(m.type))paint();else sound.update(m.id,k,v);
 }
@@ -302,15 +307,15 @@ function portPos(m,k){
 function ports(m){
  return Object.keys(portMap(m)).map(k=>{
   const [x,y]=portPos(m,k),edge=patch().links.find(l=>l.to===m.id&&l.port===k);
-  const c=edge?tone(byId(edge.from)):tone(m),mod=k in modulation;
-  const label=labels[k]+(mod?' · '+tr('mod'):'');
+  const c=edge?tone(byId(edge.from)):tone(m),mod=modKey(k);
+  const label=portLabel(m,k)+(mod?' · '+tr('mod'):'');
   return '<button class="jack'+(mod?' mod':'')+(edge?' wired':'')+'" data-port="'+k+'" data-label="'+label+'" aria-label="'+label+' · '+moduleName(m)+'" style="--wire:'+variable(c)+';--x:'+x+'%;--y:'+y+'%"></button>';
  }).join('');
 }
 function canMute(m){return 'send' in portMap(m)||m.type==='out'||(m.type==='rack'&&canMute(lastOf(m)))}
 function canBypass(m){
  const ports=portMap(m);
- return 'send' in ports&&Object.keys(ports).some(k=>k!=='send'&&!(k in modulation));
+ return 'send' in ports&&Object.keys(ports).some(k=>k!=='send'&&!modKey(k));
 }
 function modeButton(m,kind,small=false){
  const on=m.mode===kind,label=tr(kind);
@@ -368,7 +373,7 @@ function cables(tmp){
  svg.innerHTML=patch().links.map(l=>{
   const from=byId(l.from),to=byId(l.to);
   const d=path(point(from,'send'),point(to,l.port),from,to);
-  return '<path class="hit" data-link="'+l.id+'" d="'+d+'"/><path class="wire" '+(l.port in modulation?'stroke-dasharray="6 5"':'')+' stroke="'+variable(tone(from))+'" d="'+d+'"/>';
+  return '<path class="hit" data-link="'+l.id+'" d="'+d+'"/><path class="wire" '+(modKey(l.port)?'stroke-dasharray="6 5"':'')+' stroke="'+variable(tone(from))+'" d="'+d+'"/>';
  }).join('')+(tmp?'<path class="wire" stroke="var(--blue)" stroke-dasharray="5 6" d="'+tmp+'"/>':'');
 }
 function apply(){
@@ -422,9 +427,9 @@ function connect(a,b){
   seen.add(id);return state.links.some(l=>l.from===id&&cycle(l.to));
  }
  if(cycle(to))return notice(tr('cycle'));
- const item={id:state.next++,from,to,port,depth:port==='freq'?2:50};
+ const item={id:state.next++,from,to,port,depth:modKey(port)==='freq'?2:50};
  state.links.push(item);save();sound.sync();refresh();
- if(port in modulation)editLink(item);
+ if(modKey(port))editLink(item);
  else notice(tr('connected'),1400);
 }
 function pickJack(j){
@@ -434,7 +439,7 @@ function pickJack(j){
  else if(selected)connect(selected,next);
  else choose(next);
 }
-function linkText(l){return moduleName(byId(l.from))+' → '+moduleName(byId(l.to))+' · '+labels[l.port]}
+function linkText(l){return moduleName(byId(l.from))+' → '+moduleName(byId(l.to))+' · '+portLabel(byId(l.to),l.port)}
 function dialog(title,body){
  choose(null);
  modal.innerHTML='<div class="dialogHead"><h2 id="modalName">'+title+'</h2><button class="square" aria-label="'+tr("close")+'" data-close>'+icon('X')+'</button></div>'+body;
@@ -443,7 +448,7 @@ function dialog(title,body){
 modal.onclick=e=>{if(e.target===modal){const r=modal.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)modal.close()}};
 function editLink(l){
  if(!l)return;
- const mod=l.port in modulation;
+ const mod=modKey(l.port);
  dialog(mod?tr('mod'):tr('link'),'<p>'+linkText(l)+'</p>'+(mod?'<div class="endpoints"><label for="depth">'+tr('depth')+'</label><b id="amount"></b></div><input id="depth" type="range" min="-100" max="100" step=".1" value="'+l.depth+'">':'')+'<div class="actions"><button class="danger secondary" data-cut="'+l.id+'">'+icon('Unplug') +tr('cut')+'</button><button data-close class="primary">'+tr('done')+'</button></div>');
  if(inside())modal.querySelector('[data-cut]').remove();
  if(mod){
@@ -475,12 +480,12 @@ function renameButton(m,compactButton=false){
 }
 function menu(m){
  if(inside()){
-  dialog(moduleName(m),renameButton(m)+(canMute(m)?modeButton(m,'mute'):'')+(canBypass(m)?modeButton(m,'bypass'):''));
+  dialog(moduleName(m),renameButton(m)+panelButton(m)+(canMute(m)?modeButton(m,'mute'):'')+(canBypass(m)?modeButton(m,'bypass'):''));
   return;
  }
  const links=state.links.filter(l=>l.from===m.id||l.to===m.id);
- const options=Object.keys(portMap(m)).map(k=>'<button class="secondary" data-terminal="'+m.id+'" data-k="'+k+'">'+labels[k]+(k in modulation?' · '+tr('mod'):'')+'</button>').join('');
- dialog(moduleName(m),renameButton(m)+(canMute(m)?modeButton(m,'mute'):'')+(canBypass(m)?modeButton(m,'bypass'):'')+(m.type==='mix'?'<button class="option secondary" data-resize="'+m.id+'">'+icon('SlidersHorizontal')+tr('inputs')+' · '+inputs(m).length+'</button>':'')+'<p class="section">'+tr('ports')+'</p><div class="group">'+options+'</div>'+(links.length?'<hr><p class="section">'+tr('links')+'</p>'+links.map(l=>'<button class="option" data-link="'+l.id+'">'+icon('Cable')+linkText(l)+'</button>').join(''):'')+'<hr><button class="option" data-place="'+m.id+'">'+icon('Archive') +tr('put')+'</button><button class="option danger" data-sell="'+m.id+'">'+icon('ShoppingBag')+tr('sell')+' · '+formatCredits(price(m)/2)+'</button>');
+ const options=Object.keys(portMap(m)).map(k=>'<button class="secondary" data-terminal="'+m.id+'" data-k="'+k+'">'+portLabel(m,k)+(modKey(k)?' · '+tr('mod'):'')+'</button>').join('');
+ dialog(moduleName(m),renameButton(m)+panelButton(m)+(canMute(m)?modeButton(m,'mute'):'')+(canBypass(m)?modeButton(m,'bypass'):'')+(m.type==='mix'?'<button class="option secondary" data-resize="'+m.id+'">'+icon('SlidersHorizontal')+tr('inputs')+' · '+inputs(m).length+'</button>':'')+'<p class="section">'+tr('ports')+'</p><div class="group">'+options+'</div>'+(links.length?'<hr><p class="section">'+tr('links')+'</p>'+links.map(l=>'<button class="option" data-link="'+l.id+'">'+icon('Cable')+linkText(l)+'</button>').join(''):'')+'<hr><button class="option" data-place="'+m.id+'">'+icon('Archive') +tr('put')+'</button><button class="option danger" data-sell="'+m.id+'">'+icon('ShoppingBag')+tr('sell')+' · '+formatCredits(price(m)/2)+'</button>');
 }
 function edit(m,k){
  const [label,a,b,unit]=spec[k];
@@ -496,7 +501,11 @@ function edit(m,k){
  };
 }
 $('#help').onclick=()=>dialog(tr('help'),[1,2,3,4,5,6,7].map(i=>'<p>'+tr('h'+i)+'</p>').join('')+'<div class="actions"><button class="primary" data-close>'+tr('close')+'</button></div>');
-function modOf(el){return byId(el.closest('.unit')?.dataset.id)}
+function modOf(el){
+ const m=byId(el.closest('.unit')?.dataset.id);
+ const binding=el.closest('[data-source]');
+ return binding?leaves(m.items).find(x=>x.id===+binding.dataset.source):m;
+}
 document.addEventListener('click',e=>{
  const b=e.target.closest('button,[data-link]');if(!b)return;
  const d=b.dataset;
@@ -504,6 +513,7 @@ document.addEventListener('click',e=>{
  else if('fold' in d)fold();
  else if('clear' in d)clearSelection();
  else if('leave' in d)leaveRack();
+ else if(d.panel)editPanel(byId(d.panel));
  else if(d.enter)enterRack(byId(d.enter));
  else if(d.unfold)unfold(inside()||byId(d.unfold));
  else if('expand' in d)setTab(tab,!$('main').classList.contains('full'));
