@@ -6,7 +6,7 @@ all('[data-i]').forEach(i=>i.outerHTML=icon(i.dataset.i));
 const $field=$('#field'), world=$('#world'), rack=$('#rack'), svg=$('#cables'), modal=$('#modal');
 const plots=['M1 10C5 -2 9 -2 14 10S23 22 27 10','M1 10L7.5 3 20.5 17 27 10','M1 4H14V16H27','M1 10L14 3V17L27 10'];
 const clamp=(n,a,b)=>Math.max(a,Math.min(n,b));
-const dollars=v=>new Intl.NumberFormat(lang,{style:'currency',currency:'USD',currencyDisplay:'narrowSymbol',maximumFractionDigits:0,minimumFractionDigits:0}).format(v);
+const formatCredits=v=>new Intl.NumberFormat(lang,{maximumFractionDigits:0}).format(v)+'\u00a0₥';
 const variable=t=>'var(--'+t+')';
 const byId=id=>patch().items.find(i=>i.id===Number(id));
 const active=()=>state.items.filter(i=>i.active);
@@ -118,7 +118,7 @@ $('#theme').onclick=()=>{
  const next=document.documentElement.dataset.theme==='dark'?'light':'dark';
  setTheme(next);sessionStore.savePreferences();
 };
-function balance(){$('#cash').innerHTML=icon('Wallet')+dollars(state.cash)}
+function balance(){$('#cash').innerHTML=icon('Wallet')+formatCredits(state.cash)}
 function audioLabel(){
  const on=!!sound.graph, b=$('#audio');
  b.title=on?tr('stop'):tr('start');
@@ -480,7 +480,7 @@ function menu(m){
  }
  const links=state.links.filter(l=>l.from===m.id||l.to===m.id);
  const options=Object.keys(portMap(m)).map(k=>'<button class="secondary" data-terminal="'+m.id+'" data-k="'+k+'">'+labels[k]+(k in modulation?' · '+tr('mod'):'')+'</button>').join('');
- dialog(moduleName(m),renameButton(m)+(canMute(m)?modeButton(m,'mute'):'')+(canBypass(m)?modeButton(m,'bypass'):'')+(m.type==='mix'?'<button class="option secondary" data-resize="'+m.id+'">'+icon('SlidersHorizontal')+tr('inputs')+' · '+inputs(m).length+'</button>':'')+'<p class="section">'+tr('ports')+'</p><div class="group">'+options+'</div>'+(links.length?'<hr><p class="section">'+tr('links')+'</p>'+links.map(l=>'<button class="option" data-link="'+l.id+'">'+icon('Cable')+linkText(l)+'</button>').join(''):'')+'<hr><button class="option" data-place="'+m.id+'">'+icon('Archive') +tr('put')+'</button><button class="option danger" data-sell="'+m.id+'">'+icon('ShoppingBag')+tr('sell')+' · '+dollars(price(m)/2)+'</button>');
+ dialog(moduleName(m),renameButton(m)+(canMute(m)?modeButton(m,'mute'):'')+(canBypass(m)?modeButton(m,'bypass'):'')+(m.type==='mix'?'<button class="option secondary" data-resize="'+m.id+'">'+icon('SlidersHorizontal')+tr('inputs')+' · '+inputs(m).length+'</button>':'')+'<p class="section">'+tr('ports')+'</p><div class="group">'+options+'</div>'+(links.length?'<hr><p class="section">'+tr('links')+'</p>'+links.map(l=>'<button class="option" data-link="'+l.id+'">'+icon('Cable')+linkText(l)+'</button>').join(''):'')+'<hr><button class="option" data-place="'+m.id+'">'+icon('Archive') +tr('put')+'</button><button class="option danger" data-sell="'+m.id+'">'+icon('ShoppingBag')+tr('sell')+' · '+formatCredits(price(m)/2)+'</button>');
 }
 function edit(m,k){
  const [label,a,b,unit]=spec[k];

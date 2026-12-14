@@ -39,14 +39,14 @@ function showProducts(){
   const grip='<span class="grip" title="'+tr('dragHere')+'">'+icon('GripVertical')+'</span>';
   if(shop)return '<article class="product" data-product="'+m.type+'"><div class="productTitle">'+grip+badge+'<h2>'+t.label+'</h2></div><p>'+t.desc+'</p>'+
    '<div class="buyRow">'+(m.type==='mix'?inputPicker('mixCount',mixCount):'<span class="kind">'+tr(t.group)+'</span>')+
-   '<button class="primary" data-buy="'+m.type+'" '+(cost>state.cash?'disabled':'')+'>'+tr('buy')+' · '+dollars(cost)+'</button></div></article>';
-  return '<div class="row" data-owned="'+m.id+'">'+grip+badge+'<div class="info"><h2>'+moduleName(m)+' '+renameButton(m,true)+'</h2><p>'+(m.alias?defaultName(m)+' · ':'')+tr(m.active?'on':'off')+' · '+dollars(cost)+'</p></div><div class="actions">'+
-   '<button class="primary" data-place="'+id+'">'+icon(m.active?'Archive':'ArchiveRestore')+tr(m.active?'put':'add')+'</button><button class="secondary" data-sell="'+id+'">'+tr('sell')+' · '+dollars(cost/2)+'</button></div></div>';
+   '<button class="primary" data-buy="'+m.type+'" '+(cost>state.cash?'disabled':'')+'>'+tr('buy')+' · '+formatCredits(cost)+'</button></div></article>';
+  return '<div class="row" data-owned="'+m.id+'">'+grip+badge+'<div class="info"><h2>'+moduleName(m)+' '+renameButton(m,true)+'</h2><p>'+(m.alias?defaultName(m)+' · ':'')+tr(m.active?'on':'off')+' · '+formatCredits(cost)+'</p></div><div class="actions">'+
+   '<button class="primary" data-place="'+id+'">'+icon(m.active?'Archive':'ArchiveRestore')+tr(m.active?'put':'add')+'</button><button class="secondary" data-sell="'+id+'">'+tr('sell')+' · '+formatCredits(cost/2)+'</button></div></div>';
  }).join('')+(!items.length?'<p>'+tr(shop?'none':'nothing')+'</p>':'');
  const pick=$('#mixCount');
  if(pick)pick.onchange=()=>{
   mixCount=Number(pick.value);
-  const b=$('[data-buy=mix]');b.textContent=tr('buy')+' · '+dollars(mixPrice(mixCount));b.disabled=state.cash<mixPrice(mixCount);
+  const b=$('[data-buy=mix]');b.textContent=tr('buy')+' · '+formatCredits(mixPrice(mixCount));b.disabled=state.cash<mixPrice(mixCount);
  };
 }
 function buy(type,drop=null){
@@ -57,18 +57,18 @@ function buy(type,drop=null){
   m.inputs=mixCount;m.p=newMixParams(mixCount);
  }
  m.active=false;state.items.push(m);state.cash-=cost;
- if(drop){place(m,drop);notice(displayName(m) +' · −'+dollars(cost));return}
+ if(drop){place(m,drop);notice(displayName(m) +' · −'+formatCredits(cost));return}
  save();catalog();
- dialog(moduleName(m),'<p>'+tr('bought',dollars(cost))+'</p><div class="actions"><button data-close class="secondary">'+tr('stay')+'</button><button class="primary" data-place="'+m.id+'">'+tr('add')+'</button></div>');
+ dialog(moduleName(m),'<p>'+tr('bought',formatCredits(cost))+'</p><div class="actions"><button data-close class="secondary">'+tr('stay')+'</button><button class="primary" data-place="'+m.id+'">'+tr('add')+'</button></div>');
 }
 function sell(m){
  const refund=price(m)/2;
- dialog(tr('sale',moduleName(m)), '<p>'+tr('refund',dollars(refund),dollars(state.cash+refund))+(m.active?' '+tr('disconnect'):'')+'</p><div class="actions"><button data-close class="secondary">'+tr('cancel')+'</button><button class="primary" data-confirm="'+m.id+'">'+tr('sell')+' · '+dollars(refund)+'</button></div>');
+ dialog(tr('sale',moduleName(m)), '<p>'+tr('refund',formatCredits(refund),formatCredits(state.cash+refund))+(m.active?' '+tr('disconnect'):'')+'</p><div class="actions"><button data-close class="secondary">'+tr('cancel')+'</button><button class="primary" data-confirm="'+m.id+'">'+tr('sell')+' · '+formatCredits(refund)+'</button></div>');
 }
 function confirmSale(m){
  if(!m)return;
  state.cash+=price(m)/2;removeLinks(m.id);state.items=state.items.filter(i=>i!==m);
- save();sound.sync();refresh();notice(tr('sold',dollars(state.cash)));
+ save();sound.sync();refresh();notice(tr('sold',formatCredits(state.cash)));
 }
 function configure(m){
  const old=m.inputs||2;
@@ -78,9 +78,9 @@ function configure(m){
   const n=Number(pick.value);
   const delta=mixPrice(n)-price(m),charge=delta<0?delta/2:delta;
   const removed=state.links.filter(l=>l.to===m.id&&channels.indexOf(l.port)>=n);
-  $('#cost').textContent=tr('cash')+' · '+dollars(state.cash)+' → '+dollars(state.cash-charge);
+  $('#cost').textContent=tr('cash')+' · '+formatCredits(state.cash)+' → '+formatCredits(state.cash-charge);
   $('#loss').textContent=removed.length?tr('disconnect')+' '+removed.map(l=>l.port.toUpperCase()).join(', '):'';
-  ok.textContent=tr('apply')+(charge?' · '+(charge>0?'−':'+')+dollars(Math.abs(charge)):'');
+  ok.textContent=tr('apply')+(charge?' · '+(charge>0?'−':'+')+formatCredits(Math.abs(charge)):'');
   ok.disabled=old===n||state.cash<charge;
   ok.onclick=()=>{
     modal.close();state.cash-=charge;
@@ -142,7 +142,7 @@ function initCatalogDrag(){
   if(!d.started&&Math.hypot(e.clientX-d.x,e.clientY-d.y)<6)return;
   if(!d.started){
    d.started=true;
-   ghost.textContent=d.type?types[d.type].label+' · '+dollars(price({type:d.type,inputs:mixCount})):displayName(d.existing);
+   ghost.textContent=d.type?types[d.type].label+' · '+formatCredits(price({type:d.type,inputs:mixCount})):displayName(d.existing);
    ghost.hidden=false;
   }
   ghost.style.left=clamp(e.clientX+10,4,innerWidth-ghost.offsetWidth-6)+'px';
