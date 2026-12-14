@@ -429,7 +429,9 @@ main{--panel:clamp(355px,30vw,420px)}
 .openSession strong{font-size:.96rem;max-width:100%;text-overflow:ellipsis;overflow:hidden}
 .openSession small,#accountPanel small{color:var(--dim);font-size:.8rem}
 .sessionLine[data-active=true] .openSession{color:var(--blue);background:color-mix(in srgb,var(--blue) 8%,var(--face))}
-.sessionFooter,.guestTip{margin-top:16px;flex-wrap:wrap}
+.sessionFooter{margin-top:16px;justify-content:flex-end}
+#library[data-phase=guest]:before{background:var(--orange)}
+#library[data-phase=guest] .ico{display:none}
 .guestTip{font-size:.86rem}
 .provider,.wideAction{display:flex;width:100%;margin-top:10px}
 .provider{border:1px solid var(--line)}

@@ -12,13 +12,7 @@
 <meta property="og:description" content="Crea suoni nel browser con Possible Music Studio. Collega oscillatori, filtri ed effetti, osserva la forma d’onda in tempo reale e salva le tue sessioni.">
 <link rel="icon" href="studio.svg">
 <link rel="stylesheet" href="style.css">
-<script>try{
-  // Preserve the saved patch and preferences on the same origin after the rename.
-  for(const [oldKey,newKey] of [['onda.carta.v1','possibleMusicStudio.patch.v1'],['ondaTheme','possibleMusicStudio.theme'],['ondaLang','possibleMusicStudio.lang']]){
-    if(localStorage.getItem(newKey)===null && localStorage.getItem(oldKey)!==null)
-      localStorage.setItem(newKey,localStorage.getItem(oldKey));
-  }
-  document.documentElement.dataset.theme=localStorage.getItem('possibleMusicStudio.theme')||(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light')}catch{}</script>
+<script>document.documentElement.dataset.theme=matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light'</script>
 <script defer src="icons.js"></script>
 <script defer src="languages.js"></script>
 <script defer src="modules.js"></script>

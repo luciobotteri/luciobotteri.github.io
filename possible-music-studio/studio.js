@@ -5,7 +5,7 @@ const icon=(name)=>'<svg class="ico" viewBox="0 0 24 24" aria-hidden="true">'+sy
 all('[data-i]').forEach(i=>i.outerHTML=icon(i.dataset.i));
 const $field=$('#field'), world=$('#world'), rack=$('#rack'), svg=$('#cables'), modal=$('#modal');
 const plots=['M1 10C5 -2 9 -2 14 10S23 22 27 10','M1 10L7.5 3 20.5 17 27 10','M1 4H14V16H27','M1 10L14 3V17L27 10'];
-const key='possibleMusicStudio.patch.v1',clamp=(n,a,b)=>Math.max(a,Math.min(n,b));
+const clamp=(n,a,b)=>Math.max(a,Math.min(n,b));
 const dollars=v=>new Intl.NumberFormat(lang,{style:'currency',currency:'USD',currencyDisplay:'narrowSymbol',maximumFractionDigits:0,minimumFractionDigits:0}).format(v);
 const variable=t=>'var(--'+t+')';
 const byId=id=>patch().items.find(i=>i.id===Number(id));
@@ -84,11 +84,8 @@ function readPatch(raw){
  }
  return result;
 }
-function load(){
- try{return readPatch(JSON.parse(localStorage.getItem(key)))}catch{return initial()}
-}
 const phone=()=>innerWidth<740&&innerHeight>innerWidth*.94;
-let state=load(),tab='desk',compact=phone(),scene={x:0,y:0,z:1},selected=null,drag=null,toastTimer,topIndex=3;
+let state=initial(),tab='desk',compact=phone(),scene={x:0,y:0,z:1},selected=null,drag=null,toastTimer,topIndex=3;
 function notice(message,duration=2800){
  const toast=$('#message');clearTimeout(toastTimer);
  toast.textContent=message;toast.hidden=!message;
@@ -119,7 +116,7 @@ function setTheme(next){
 }
 $('#theme').onclick=()=>{
  const next=document.documentElement.dataset.theme==='dark'?'light':'dark';
- setTheme(next);try{localStorage.setItem('possibleMusicStudio.theme',next)}catch{}
+ setTheme(next);sessionStore.savePreferences();
 };
 function balance(){$('#cash').innerHTML=icon('Wallet')+dollars(state.cash)}
 function audioLabel(){

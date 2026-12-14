@@ -10,8 +10,7 @@
   const area=$('#authStatus');if(area)area.textContent=tr(label);
  }
  function unavailable(){
-  dialog(tr('myAccount'),'<div id="accountPanel"><p>'+tr('notConnected')+'</p>'+
-    '<button class="primary wideAction" data-session="list">'+icon('FolderOpen')+tr('sessions')+'</button></div>');
+  dialog(tr('myAccount'),'<div id="accountPanel"><p>'+tr('notConnected')+'</p></div>');
  }
  function errorKey(error){
   if(error?.code==='email_address_not_authorized'||/^Email address not authorized\b/i.test(error?.message))return 'mailRestricted';
@@ -36,7 +35,6 @@
   const user=sessionStore.user();
   dialog(tr('myAccount'),'<section id="accountPanel"><p>'+escapeName(user.email||'')+'</p><p id="syncState"></p>'+
    '<button class="option" data-session="list">'+icon('FolderOpen')+tr('sessions')+'</button>'+
-   '<button class="option" data-session="import">'+icon('ArchiveRestore')+tr('importLocal')+'</button>'+
    '<hr><button class="option" id="logOut">'+icon('LogOut')+tr('signOut')+'</button><p id="authStatus" role="status"></p></section>');
   sessionStore.paintHeader();
   $('#logOut').onclick=async()=>{
@@ -52,7 +50,8 @@
   if(login||register)for(const provider of ['google','apple']){
    if(config[provider])social+='<button type="button" class="provider" data-provider="'+provider+'">'+tr('withProvider',provider==='google'?'Google':'Apple')+'</button>';
   }
-  dialog(tr(mode),'<section id="accountPanel">'+social+(social?'<hr>':'')+'<form id="credentials">'+
+  dialog(tr(mode),'<section id="accountPanel">'+
+   (login||register?'<p class="guestTip">'+tr('guestTip')+'</p>':'')+social+(social?'<hr>':'')+'<form id="credentials">'+
    (!reset?'<label>'+tr('emailField')+'<input autocomplete="email" type="email" name="email" required maxlength="254"></label>':'')+
    (!recover?'<label>'+tr('passwordField')+'<input type="password" name="password" autocomplete="'+(login?'current-password':'new-password')+'" required '+(login?'':'minlength="8"')+'></label>':'')+
    (register||reset?'<small>'+tr('strongPw')+'</small>':'')+
@@ -93,7 +92,7 @@
     if(event==='SIGNED_OUT'){
      resetting=false;sessionStore.switchUser(null,null);return;
     }
-    if(!session?.user)return;
+    if(!session?.user||session.user.is_anonymous){sessionStore.switchUser(null,null);return}
     const different=sessionStore.user()?.id!==session.user.id;
     if(different)sessionStore.switchUser(session.user,client);
     if(event==='PASSWORD_RECOVERY'){resetting=true;form('newPw');return}

@@ -15,7 +15,9 @@ const sessionStore=(()=>{
   return {id:uid(),title,patch,revision:0,stamp:Date.now(),dirty,change:uid()};
  }
  function readBook(user){
-  const storage=prefix+(user?studioCloud.url+':'+user.id:'guest');
+  // A visitor has a live workbench only. Never read old anonymous libraries.
+  if(!user)return {user:null,rows:[],phase:'guest',persisted:true};
+  const storage=prefix+studioCloud.url+':'+user.id;
   let saved=null;
   try{saved=JSON.parse(localStorage.getItem(storage))}catch{}
   const rows=[];
@@ -25,17 +27,17 @@ const sessionStore=(()=>{
     rows.push({...entry,patch:readPatch(entry.patch)});
    }catch{notice(tr('badSave'))}
   }
-  if(!rows.some(r=>!r.deleted))rows.push(rowFor(tr('untitled'),user?initial():load(),false));
+  if(!rows.some(r=>!r.deleted))rows.push(rowFor(tr('untitled'),initial(),false));
   const selected=rows.find(r=>r.id===saved?.current&&!r.deleted)||rows.find(r=>!r.deleted);
-  return {user,storage,rows,current:selected.id,phase:user?'pending':'localOnly',persisted:true};
+  return {user,storage,rows,current:selected.id,phase:'pending',persisted:true};
  }
  let book=readBook(null),client=null,timer;
  function paintHeader(){
-  const row=current();if(!row)return;
+  const row=current();
   const btn=$('#library'),account=$('#account');
-  btn.title=tr('sessions')+' · '+row.title;
+  btn.title=book.user?tr('sessions')+' · '+row.title:tr('guestTip');
   btn.setAttribute('aria-label',btn.title);
-  btn.querySelector('span').textContent=row.title;
+  btn.querySelector('span').textContent=book.user?row.title:tr('guest');
   const phase=book.persisted?book.phase:'nostore';
   btn.dataset.phase=phase;
   account.title=book.user?tr('myAccount'):tr('signIn');
@@ -44,12 +46,27 @@ const sessionStore=(()=>{
   const badge=$('#syncState');
   if(badge)badge.textContent=tr(phase);
  }
+ function savePreferences(){
+  if(!book.user)return;
+  try{
+   localStorage.setItem(book.storage+'.preferences',JSON.stringify({lang,theme:document.documentElement.dataset.theme}));
+  }catch{notice(tr('nostore'))}
+ }
+ function restorePreferences(){
+  let prefs;
+  if(book.user){
+   try{prefs=JSON.parse(localStorage.getItem(book.storage+'.preferences'))}catch{}
+  }
+  const system=matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light';
+  document.documentElement.dataset.theme=['dark','light'].includes(prefs?.theme)?prefs.theme:system;
+  setLocale(Object.hasOwn(languages,prefs?.lang)?prefs.lang:'it');
+ }
  function persist(){
+  if(!book.user)return paintHeader();
   const {current,rows,storage}=book;
   try{
    localStorage.setItem(storage,JSON.stringify({current,rows}));
    book.persisted=true;
-   if(!book.user)localStorage.setItem(key,JSON.stringify(state));
   }catch{book.persisted=false;notice(tr('nostore'))}
   paintHeader();
  }
@@ -62,6 +79,7 @@ const sessionStore=(()=>{
   row.stamp=Date.now();row.change=uid();row.dirty=true;schedule();persist();
  }
  function saveCurrent(){
+  if(!book.user)return;
   const row=current();if(!row)return;
   row.patch=state;changed(row);
  }
@@ -70,7 +88,8 @@ const sessionStore=(()=>{
   if(sound.graph){sound.stop();audioLabel()}
   drag=null;pointers.clear();cancelCatalogDrag();
   editors.length=0;selection.clear();selecting=false;
-  book.current=row.id;state=row.patch;sound.state=state;
+  if(row)book.current=row.id;
+  state=row?row.patch:initial();sound.state=state;
   sound.frozen.clear();balance();setTab('desk');
   const v=state.view;
   if(v&&v.small===compact){
@@ -91,6 +110,7 @@ const sessionStore=(()=>{
    try{localStorage.removeItem(book.storage)}catch{}
   }
   client=db;book=readBook(user);
+  restorePreferences();
   activate(current());
   if(user)sync();
  }
@@ -99,6 +119,7 @@ const sessionStore=(()=>{
   return '<button class="square" title="'+tr(label)+'" aria-label="'+tr(label)+'" data-session="'+cmd+'" data-row="'+id+'">'+icon(ic)+'</button>';
  }
  function library(){
+  if(!book.user)return $('#account').click();
   const rows=available().sort((a,b)=>b.stamp-a.stamp);
   dialog(tr('sessions'),'<section id="sessionPanel"><div class="sessionTop"><span id="syncState"></span>'+
    '<button class="primary" data-session="new">'+icon('Plus')+tr('newSession')+'</button></div><div class="sessionList">'+
@@ -106,8 +127,7 @@ const sessionStore=(()=>{
     '<button class="openSession" data-session="open" data-row="'+r.id+'"><strong>'+escapeName(r.title)+'</strong><small>'+stamp(r.stamp)+'</small></button>'+
     action(r.id,'rename','Pencil','rename')+action(r.id,'copy','Copy','duplicate')+
     action(r.id,'delete','Trash2','removeSession')+'</div>').join('')+'</div>'+
-    (book.user?'<div class="sessionFooter"><button class="secondary" data-session="import">'+icon('ArchiveRestore')+tr('importLocal')+'</button><button data-session="sync">'+icon('RefreshCw')+tr('syncNow')+'</button></div>':
-    '<p class="guestTip">'+tr('guestTip')+'</p>')+'</section>');
+    '<div class="sessionFooter"><button data-session="sync">'+icon('RefreshCw')+tr('syncNow')+'</button></div></section>');
   paintHeader();
  }
  function editSession(cmd,row){
@@ -132,9 +152,7 @@ const sessionStore=(()=>{
   dialog(tr('removeSession'),'<p>'+tr('confirmRemove',escapeName(row.title))+'</p><div class="actions">'+
    '<button class="secondary" data-session="list">'+tr('cancel')+'</button><button class="primary" id="removeSession">'+tr('removeSession')+'</button></div>');
   $('#removeSession').onclick=()=>{
-   if(book.user){
-    row.deleted=true;row.dirty=true;row.change=uid();schedule();
-   }else book.rows=book.rows.filter(r=>r!==row);
+   row.deleted=true;row.dirty=true;row.change=uid();schedule();
    if(!current()){
     if(!available().length)book.rows.push(rowFor(tr('untitled'),initial(),false));
     activate(available()[0]);
@@ -142,26 +160,12 @@ const sessionStore=(()=>{
    persist();library();
   };
  }
- function importGuest(){
-  if(!book.user)return;
-  const guest=readBook(null);
-  dialog(tr('importLocal'),'<p>'+tr('importHint')+'</p><div id="importList"></div>'+
-   '<div class="actions"><button class="secondary" data-session="list">'+tr('back')+'</button></div>');
-  for(const r of guest.rows){
-   const b=document.createElement('button');b.className='option';b.textContent=r.title;
-   b.onclick=()=>{
-    const copy=rowFor(r.title,structuredClone(r.patch));
-    book.rows.push(copy);modal.close();schedule();activate(copy);sync();
-   };
-   $('#importList').append(b);
-  }
- }
  modal.addEventListener('click',e=>{
+  if(!book.user)return;
   const b=e.target.closest('[data-session]');if(!b)return;
   const cmd=b.dataset.session,r=available().find(row=>row.id===b.dataset.row);
   if(cmd==='open'&&r){modal.close();if(r!==current())activate(r)}
   else if(cmd==='list')library();
-  else if(cmd==='import')importGuest();
   else if(cmd==='sync')sync();
   else if(cmd==='delete'&&r)remove(r);
   else if(cmd==='new'||r)editSession(cmd,r);
@@ -264,7 +268,9 @@ const sessionStore=(()=>{
  document.addEventListener('visibilitychange',()=>{
   if(document.hidden&&book.user&&book.rows.some(r=>r.dirty))sync();
  });
- activate(current());
- return {saveCurrent,switchUser,paintHeader,library,sync,importGuest,
+ // Back/forward cache can resurrect a previous visit, even after sign-out in another tab.
+ window.addEventListener('pageshow',e=>{if(e.persisted)location.reload()});
+ paintHeader();
+ return {saveCurrent,savePreferences,switchUser,paintHeader,library,sync,
   user:()=>book.user,unsaved:()=>book.rows.some(r=>r.dirty),status:()=>book.phase};
 })();

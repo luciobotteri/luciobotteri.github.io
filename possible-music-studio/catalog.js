@@ -106,8 +106,8 @@ function setLocale(newLang){
  $('#langCode').textContent=lang.toUpperCase();
  $('#lang').innerHTML=Object.entries(languages).map(([k,label])=>'<option lang="'+k+'" value="'+k+'" '+(k===lang?'selected':'')+'>'+label+'</option>').join('');
  $('#lang').onchange=e=>{
-  const v=e.target.value;try{localStorage.setItem('possibleMusicStudio.lang',v)}catch{}
-  query='';setLocale(v);refresh();sessionStore.paintHeader();
+  const v=e.target.value;
+  query='';setLocale(v);refresh();sessionStore.paintHeader();sessionStore.savePreferences();
  };
  balance();audioLabel();setTheme(document.documentElement.dataset.theme||'light');
 }
