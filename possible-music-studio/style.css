@@ -14,7 +14,7 @@ svg{display:block;flex-shrink:0}
 header,.brand,nav,.status,#cash,.title,.param,.params,.shapes,.vol,.scales,.group,.row,.actions,.endpoints{display:flex;align-items:center}
 header{height:80px;padding:0 clamp(18px,3vw,60px);justify-content:space-between;gap:14px;flex-shrink:0;background:var(--face);border-bottom:1px solid var(--line);position:relative;z-index:5}
 .brand{font-size:1.72rem;letter-spacing:-1.45px;font-weight:750;gap:9px}
-.brand img{border-radius:24%;height:auto;flex:none}
+.brand img{height:auto;flex:none;margin-inline:-.25em}
 nav{gap:3px;background:var(--well);padding:4px;border-radius:13px}
 nav button{padding:0 17px;color:var(--dim)}
 nav button[aria-pressed=true]{color:var(--ink);background:var(--face);box-shadow:0 1px 4px #18213120}

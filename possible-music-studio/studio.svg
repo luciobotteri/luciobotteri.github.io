@@ -1,1 +1,10 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="56" height="32" viewBox="0 0 56 32"><path d="M4 13l-1 6m14-12-4 18M30 3l-5 26M41 9l-3 14m14-9-1 5" stroke="#3b5eed" fill="none" stroke-width="4.6" stroke-linecap="round"/></svg>
+<svg xmlns="http://www.w3.org/2000/svg" width="320" height="320" viewBox="96 96 320 320" role="img" aria-labelledby="name">
+  <title id="name">Possible Music Studio</title>
+  <g fill="#3B5EED">
+    <rect x="162.5" y="102" width="30" height="308" rx="15"/>
+    <path d="M215 116.8A54 54 0 1 1 215 209.2Z"/>
+    <rect x="215" y="247" width="30" height="163" rx="15"/>
+    <rect x="267.3" y="273.2" width="30" height="136.8" rx="15"/>
+    <rect x="319.5" y="322.2" width="30" height="87.8" rx="15"/>
+  </g>
+</svg>
