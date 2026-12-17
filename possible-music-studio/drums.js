@@ -68,7 +68,7 @@ function buildKit({n,ctx,gain}){
   const pan=ctx.createStereoPanner();pan.connect(n.out);return pan;
  });
 }
-function playKit({item,clip,index,pos,time,step,trigger,ctx,n,clock,muted,notes}){
+function playKit({item,clip,index,pos,time,step,trigger,ctx,n,clock,muted}){
  const solo=clip.rows.some(r=>r.solo);
  if(!muted)clip.rows.forEach((row,i)=>{
   const h=row.hits[pos];
@@ -77,14 +77,17 @@ function playKit({item,clip,index,pos,time,step,trigger,ctx,n,clock,muted,notes}
    if(!(h.mode&beat)||h.chance<=0||!clock.offline&&Math.random()*100>=h.chance)continue;
    const at=time+(beat===2?step/2:0),velocity=h.velocity*row.volume/100;
    const source='trig'+i;
-   if(notes.has(item.id+':'+source)){
-    trigger(item,source,null,at,Math.min(.22,step*.42),velocity);continue;
-   }
-   const voice=ctx.createBufferSource(),amp=ctx.createGain();
-   amp.gain.value=velocity/127;
-   n.rows[i].pan.setValueAtTime(row.pan/100,at);
-   voice.buffer=drumBuffer(ctx,row.key);
-   voice.connect(amp).connect(n.rows[i]);voice.start(at);
+   // Choose the internal kit or an external voice at dispatch. Pending
+   // hits can change destination without rolling the chance a second time.
+   const key=row.key,pan=row.pan;
+   trigger(item,source,null,at,Math.min(.22,step*.42),velocity,when=>{
+    const voice=ctx.createBufferSource(),amp=ctx.createGain();
+    amp.gain.value=velocity/127;
+    n.rows[i].pan.setValueAtTime(pan/100,when);
+    voice.buffer=drumBuffer(ctx,key);
+    voice.connect(amp).connect(n.rows[i]);voice.start(when);
+    return ()=>{voice.stop();voice.disconnect()};
+   });
   }
  });
  return {index,i:pos};

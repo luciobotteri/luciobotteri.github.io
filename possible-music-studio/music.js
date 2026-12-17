@@ -1,5 +1,5 @@
 'use strict';
-// A timeline is local to a graph. Its position is expressed in quarter notes.
+// One timeline per transport. Its position is expressed in quarter notes.
 // Clock state lives outside saved sessions, except for tempo.
 const musicTypes=new Map();
 const outputPort=k=>k==='send'||/^trig\d+$/.test(k);
@@ -38,30 +38,52 @@ function validateEdges(items,links){
  if(queue.length!==items.length)throw Error('cycle');
 }
 function timeline(ctx,project,offline,offset){
- const origin=ctx.currentTime+(offline?0:.035),period=60/(project.bpm||120);
- const now=()=>Math.max(offset,offset+(ctx.currentTime-origin)/period);
- const tracks=[],views=new Map(),cleanups=[];
- let timer;
+ const tracks=new Map(),views=new Map();
+ let origin,period,anchor,timer;
+ const now=()=>anchor+Math.max(0,ctx.currentTime-origin)/period;
+ const timeAt=beat=>origin+(beat-anchor)*period;
+ const beatAt=time=>anchor+(time-origin)/period;
+ function tempo(){
+  const time=Math.max(ctx.currentTime,origin);
+  anchor=beatAt(time);origin=time;period=60/(project.bpm||120);
+ }
+ function rebase(beat,lead=0){
+  anchor=beat;period=60/(project.bpm||120);origin=ctx.currentTime+lead;
+  for(const entry of tracks.values())entry.seek(beat);
+  views.clear();
+ }
+ rebase(offset,offline?0:.035);
  function track(id,step,duration,event){
-  let i=Math.max(0,Math.ceil(offset/step-1e-6));
+  let i;
   const pending=[];
-  tracks.push(until=>{
+  function seek(beat){i=Math.max(0,Math.ceil(beat/step-1e-6));pending.length=0}
+  function schedule(until){
    // Skip missed attacks on wake. Never replay a backlog in a burst.
    i=Math.max(i,Math.ceil((now()-.012/period)/step));
    while(i*step<until){
-    const time=origin+(i*step-offset)*period;
+    const time=timeAt(i*step);
     const cursor=event(i,time,step*period,duration,offline);
-    if(cursor&&!offline)pending.push({time,cursor});
+    if(cursor&&!offline)pending.push({beat:i*step,cursor});
     i++;
    }
-   while(pending.length&&pending[0].time<=ctx.currentTime)views.set(id,pending.shift().cursor);
-  });
+   while(pending.length&&timeAt(pending[0].beat)<=ctx.currentTime)views.set(id,pending.shift().cursor);
+  }
+  seek(now());tracks.set(id,{schedule,seek});
+ }
+ function tick(){
+  const until=offline?ctx.length/ctx.sampleRate/period:now()+.085/period;
+  for(const entry of tracks.values())entry.schedule(until);
  }
  function start(){
-  const tick=()=>{const until=offline?ctx.length/ctx.sampleRate/period:now()+.085/period;for(const fn of tracks)fn(until)};
-  tick();if(!offline&&tracks.length)timer=setInterval(tick,20);
+  tick();
+  if(!offline&&tracks.size&&!timer)timer=setInterval(tick,20);
  }
- return {track,now,start,views,offline,cleanups,stop(){clearInterval(timer);for(const stop of cleanups)stop()}};
+ function untrack(id){
+  tracks.delete(id);views.delete(id);
+  if(!tracks.size){clearInterval(timer);timer=null}
+ }
+ function clear(){for(const id of tracks.keys())untrack(id)}
+ return {track,untrack,now,timeAt,beatAt,tempo,rebase,start,views,offline,tracks,clear,stop:clear};
 }
 function transportView(){
  const active=!!sound.graph;

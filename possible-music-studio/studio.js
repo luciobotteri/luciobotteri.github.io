@@ -79,6 +79,14 @@ function readPatch(raw){
      typeof l.port!=='string'||!Object.hasOwn(portMap(map.get(l.to)),port))throw Error('link');
    const edge={id:unique(l.id),from:l.from,to:l.to,port};
    if(l.source)edge.source=l.source;
+   if(port==='notes'&&l.noteReceiver){
+    let target=map.get(l.to);
+    while(target.type==='rack'){
+     target=firstOf(target);
+     if(target.id===l.noteReceiver){edge.noteReceiver=target.id;break}
+    }
+   }
+   tuneCable(edge,map.get(l.to),l.tuningHz);
    if(Number.isFinite(l.depth))edge.depth=clamp(l.depth,-100,100);
    return edge;
   });
@@ -454,7 +462,8 @@ function connect(a,b){
  if(cycle(to))return notice(tr('cycle'));
  const item={id:state.next++,from,to,port,depth:modKey(port)==='freq'?2:50};
  if(a.k!=='send')item.source=a.k;
- state.links.push(item);save();sound.sync();refresh();
+ tuneCable(item,b.m);
+ state.links.push(item);sound.cable(item,true);save();refresh();
  if(modKey(port))editLink(item);
  else notice(tr('connected'),1400);
 }
@@ -551,7 +560,11 @@ document.addEventListener('click',e=>{
  else if(d.confirm){modal.close();confirmSale(byId(d.confirm))}
  else if('close' in d)modal.close();
  else if(d.link)editLink(patch().links.find(l=>l.id===+d.link));
- else if(d.cut){modal.close();state.links=state.links.filter(l=>l.id!==+d.cut);save();sound.sync();refresh()}
+ else if(d.cut){
+  modal.close();
+  const link=state.links.find(l=>l.id===+d.cut);
+  if(link){state.links=state.links.filter(l=>l!==link);sound.cable(link,false);save();refresh()}
+ }
  else if('step' in d){
   const m=modOf(b),bit=1<<Number(d.step);
   m.p.pattern^=bit;b.setAttribute('aria-pressed',String(!!(m.p.pattern&bit)));sound.update(m.id,'pattern',m.p.pattern);save();

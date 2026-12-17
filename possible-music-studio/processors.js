@@ -80,6 +80,24 @@ function makeProcessor(ctx,item,n,gain,sources,ramp,bpm=120){
    bind('tempo',player.playbackRate,v=>v/120*bpm/120);
    player.connect(gate).connect(n.out);sources.push(player);gates.push(gate);
   }
+  n.setBpm=value=>{
+   bpm=value;
+   for(const rate of n.params.tempo){
+    rate.cancelScheduledValues(ctx.currentTime);
+    rate.setValueAtTime(p.tempo/120*bpm/120,ctx.currentTime);
+   }
+  };
+  // Buffer sources are one-shot. On an explicit rewind replace only the
+  // eight legacy players, retaining the buffers, faders and downstream FX.
+  n.rewind=when=>{
+   for(const [i,old] of sources.entries()){
+    const src=ctx.createBufferSource();
+    src.buffer=old.buffer;src.loop=true;src.pmPattern=p.tempo/240;
+    src.playbackRate.value=p.tempo/120*bpm/120;
+    old.stop(when);src.connect(gates[i]);src.start(when);
+    sources[i]=src;n.params.tempo[i]=src.playbackRate;
+   }
+  };
   n.custom.pattern=bits=>gates.forEach((g,i)=>ramp(g.gain,bits&(1<<i)?1:0));return;
  }
  if(['pink','white','brown'].includes(type)){

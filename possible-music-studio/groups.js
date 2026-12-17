@@ -61,19 +61,35 @@ function createRack(result,name,controls){
  state.items=state.items.filter(m=>!selection.has(m.id));
  state.items.push(composite);
  state.links=state.links.filter(l=>!inner.includes(l));
- incoming.forEach(l=>{l.port=forwardedPort(l);l.to=composite.id});
+ incoming.forEach(l=>{
+  // A cable plugged into one voice before folding must keep that destination.
+  if(l.port==='notes')l.noteReceiver??=l.to;
+  l.port=forwardedPort(l);l.to=composite.id;
+ });
  outgoing.forEach(l=>l.from=composite.id);
  clearSelection();sound.sync();refresh();fit();save();
 }
 function unfold(m){
  if(!m||m.type!=='rack')return;
  if(inside()===m)leaveRack();
+ const extra=[];
  for(const l of state.links){
-  if(l.to===m.id)releasePort(m,l);
+  if(l.to===m.id){
+   if(l.port==='notes'&&!l.noteReceiver){
+    // A cable plugged into the whole rack plays its unoccupied voices.
+    // Keep that fan-out when the rack disappears.
+    const [first,...rest]=noteChildren(m);
+    l.to=first.id;
+    for(const child of rest)extra.push({...l,id:state.next++,to:child.id});
+   }else{
+    releasePort(m,l);
+    if(l.noteReceiver===l.to)delete l.noteReceiver;
+   }
+  }
   if(l.from===m.id)l.from=lastOf(m).id;
  }
  state.items.splice(state.items.indexOf(m),1,...m.items);
- state.links.push(...m.links);
+ state.links.push(...m.links,...extra);
  clearSelection();save();sound.sync();refresh();fit();
 }
 function enterRack(m){

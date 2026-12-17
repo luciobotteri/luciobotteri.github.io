@@ -47,7 +47,7 @@ function panelButton(m){
 function editPanel(m){
  panelDialog(m.items,m.alias||'',m.controls||[],(name,controls)=>{
   if(name)m.alias=name;else delete m.alias;
-  m.controls=controls;refresh();fit();save();
+  m.controls=controls;sound.sync();refresh();fit();save();
  },m);
 }
 function panelDialog(items,alias,initialControls,apply,editing=null,required=[]){

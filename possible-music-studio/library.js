@@ -140,7 +140,9 @@ function demoPatch(){
  seq.name='Orbit';seq.recipe=structuredClone(items[0].music);
  bankLoop(items[3]).name='Pulse';
  return {next:10,cash:99999-items.reduce((s,m)=>s+price(m),0),bpm:108,items,
-  links:[[1,2,'phrases'],[2,3,'notes'],[3,5,'in'],[4,5,'in']].map(([from,to,port],i)=>({from,to,port,id:6+i}))};
+  links:[[1,2,'phrases'],[2,3,'notes'],[3,5,'in'],[4,5,'in']].map(([from,to,port],i)=>{
+   const link={from,to,port,id:6+i};tuneCable(link,items[to-1]);return link;
+  })};
 }
 function demoDialog(){
  const member=sessionStore.user();

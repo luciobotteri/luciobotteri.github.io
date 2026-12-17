@@ -2,114 +2,13 @@
 // A single signal graph serves both the silent preview and the running studio.
 const shapes = ['sine','triangle','square','sawtooth'];
 const modulation = {freq: 1000, level: 1, cutoff: 6000, volume: 1};
-function circuit(ctx, state, offline = false, offset = 0) {
+// The output chain and the transport belong to the running session.
+function audioHost(ctx,state,offline,offset){
   const clock=timeline(ctx,state,offline,offset);
-  const nodes = new Map(), depths = new Map(), scopes = [], sources = [];
-  const gain = (v=1) => {const g=ctx.createGain();g.gain.value=v;return g};
-  const bus = gain(), silent = gain(0), master = gain(0);
-  const ramp=(param,v)=>offline ? param.value=v : param.setTargetAtTime(v,ctx.currentTime,.009);
-  // Crossfade between the processed and dry paths. The dry taps precede
-  // all input gains, so bypassing a mixer ignores every channel fader.
-  function switchOutput(item,front,back){
-    const ports=Object.keys(front.ins);
-    const processed=gain(item.mode?0:1), dry=gain(item.mode==='bypass'?1:0), output=gain();
-    back.out.connect(processed).connect(output);
-    for(const k of ports){
-      const tap=gain();
-      tap.connect(front.ins[k]);tap.connect(dry);front.ins[k]=tap;
-    }
-    dry.connect(output);
-    back.out=output;
-    return mode=>{
-      ramp(processed.gain,mode?0:1);
-      ramp(dry.gain,mode==='bypass'?1:0);
-    };
-  }
-  const enabled=state.items.filter(x=>x.active);
-  const composites=definitions(enabled).filter(m=>m.type==='rack');
-  const links=[...state.links,...composites.flatMap(m=>m.links)];
-  for(const item of leaves(enabled)) {
-    const n={params:{},ins:{},voices:[],transforms:{},custom:{},after:{}}, p=item.p;
-    nodes.set(item.id,n);
-    if(musicTypes.has(item.type)){
-      musicTypes.get(item.type).build?.({ctx,item,n,gain,clock,sources});
-    }else if(item.type==='osc'||item.type==='lfo'){
-      const pitch=item.type==='osc'?'freq':'rate';
-      n.out=gain(p.level/100);
-      n.params.level=[n.out.gain];
-      n.params[pitch]=[];
-      for(const type of shapes){
-        const oscillator=ctx.createOscillator(), amp=gain(type===p.shape?1:0);
-        oscillator.type=type;
-        oscillator.frequency.value=p[pitch];
-        n.params[pitch].push(oscillator.frequency);
-        oscillator.connect(amp).connect(n.out);
-        n.voices.push({type,amp});
-        sources.push(oscillator);
-      }
-    } else if(item.type==='mix'){
-      n.out=gain();
-      for(const ch of inputs(item)){
-        n.ins[ch]=gain(p[ch]/100);
-        n.ins[ch].connect(n.out);
-        n.params[ch]=[n.ins[ch].gain];
-      }
-    } else if(!['scope','out','spectrum'].includes(item.type)){
-      makeProcessor(ctx,item,n,gain,sources,ramp,state.bpm||120);
-    } else {
-      n.ins.in=gain(item.type==='out'?p.volume/100:1);
-      n.an=ctx.createAnalyser();
-      n.an.fftSize=item.type==='out'?1024:16384;
-      n.samples=new Float32Array(n.an.fftSize);
-      n.ins.in.connect(n.an);
-      if(item.type==='out'){
-        n.params.volume=[n.ins.in.gain];
-        const gate=gain(item.mode==='mute'?0:1);
-        n.an.connect(gate);
-        n.sink=gate;
-        n.custom.mode=mode=>ramp(gate.gain,mode==='mute'?0:1);
-      }else{
-        scopes.push(item.id); n.an.connect(silent);
-      }
-    }
-    if(n.out)n.custom.mode=switchOutput(item,n,n);
-  }
-  wireMusic(ctx,enabled,links,nodes,clock,gain);
-  // Composite endpoints are projections of the first and last nodes. Keep
-  // internal connections on the original nodes, including their mode switches.
-  for(const m of composites){
-    const first=nodes.get(firstOf(m).id),last=nodes.get(lastOf(m).id);
-    const proxy={ins:{...first.ins},params:{},out:last.out,custom:{}};
-    for(const c of m.controls||[]){
-      const {moduleId,parameter}=c.targets[0];
-      if(hasModJack(m,c))proxy.params[c.id]=nodes.get(moduleId).params[parameter];
-    }
-    if(proxy.out)proxy.custom.mode=switchOutput(m,proxy,proxy);
-    if(last.sink){
-      const gate=gain(m.mode==='mute'?0:1);
-      last.sink.connect(gate);last.sink=null;proxy.sink=gate;
-      proxy.custom.mode=mode=>ramp(gate.gain,mode==='mute'?0:1);
-    }
-    nodes.set(m.id,proxy);
-  }
-  for(const n of nodes.values())n.sink?.connect(bus);
-  for(const link of links){
-    const from=nodes.get(link.from), to=nodes.get(link.to);
-    if(!from?.out||!to||link.source||['notes','phrases'].includes(link.port))continue;
-    if(to.ins[link.port]) from.out.connect(to.ins[link.port]);
-    else if(to.params[link.port]){
-      const amount=gain(modulation[modKey(link.port)]*(link.depth??50)/100);
-      from.out.connect(amount);
-      for(const target of to.params[link.port])amount.connect(target);
-      depths.set(link.id,amount.gain);
-    }
-  }
-  if(offline){
-    // Separate mono channels keep independent probes isolated during rendering.
-    const merge=ctx.createChannelMerger(scopes.length);
-    scopes.forEach((id,i)=>nodes.get(id).an.connect(merge,0,i));
-    merge.connect(ctx.destination);
-  }else{
+  const gain=(v=1)=>{const g=ctx.createGain();g.gain.value=v;return g};
+  const ramp=(param,v)=>offline?param.value=v:param.setTargetAtTime(v,ctx.currentTime,.009);
+  const bus=gain(),silent=gain(0),master=gain(0);
+  if(!offline){
     const dc=ctx.createBiquadFilter();dc.type='highpass';dc.frequency.value=16;
     const limit=ctx.createWaveShaper();
     limit.curve=Float32Array.from({length:4097},(_,i)=>.68*Math.tanh((i/2048-1)*1.6));
@@ -117,26 +16,137 @@ function circuit(ctx, state, offline = false, offset = 0) {
     silent.connect(ctx.destination);
     ramp(master.gain,1);
   }
-  const start=ctx.currentTime;
-  sources.forEach(s=>s.loop&&s.pmPattern?s.start(start+(offline?0:.035),offset*s.pmPattern%2):s.start(start));
-  clock.start();
+  function stop(){
+    clock.stop();ramp(master.gain,0);
+    setTimeout(()=>{master.disconnect();silent.disconnect()},100);
+  }
+  return {clock,gain,ramp,bus,silent,master,stop};
+}
+function cablePath(link,nodes){
+  if(link.port==='notes'||link.port==='phrases'||(link.source&&link.source!=='send'))return;
+  const from=nodes.get(link.from)?.out,to=nodes.get(link.to);
+  if(!from||!to)return;
+  const input=to.ins[link.port],targets=input?[input]:to.params[link.port];
+  if(targets)return {id:link.id??link,from,targets,link,key:input?null:modKey(link.port)};
+}
+function audioPaths(enabled,links,nodes,bus){
+  const paths=[];
+  for(const item of enabled){
+    const from=nodes.get(item.id).sink;
+    if(from)paths.push({id:'bus'+endLeaf(item).id,from,targets:[bus]});
+  }
+  for(const link of links){
+    const path=cablePath(link,nodes);if(path)paths.push(path);
+  }
+  return paths;
+}
+function audioCables(ctx,host){
+  const {gain,ramp}=host,edges=new Map(),retiring=new Set();
+  const level=p=>p.key?modulation[p.key]*(p.link.depth??50)/100:1;
+  function detach(edge){
+    // Disconnect this exact gain, never the source's other branches.
+    edge.from.disconnect(edge.amp);edge.amp.disconnect();
+    clearTimeout(edge.timer);retiring.delete(edge);
+  }
+  function fade(param,value){
+    const time=ctx.currentTime;
+    const start=param.value;
+    param.cancelScheduledValues(time);
+    param.setValueAtTime(start,time);
+    param.linearRampToValueAtTime(value,time+.008);
+  }
+  function remove(id){
+    const edge=edges.get(id);if(!edge)return;
+    edges.delete(id);retiring.add(edge);
+    fade(edge.amp.gain,0);
+    // Each callback owns the old edge, even if its ID is reused on the next edit.
+    edge.timer=setTimeout(()=>detach(edge),24);
+  }
+  function add(path,initial=false){
+    if(!path)return;
+    const {id,from,targets}=path;
+    const old=edges.get(id);
+    if(old&&old.from===from&&old.targets.length===targets.length&&
+       targets.every((t,i)=>t===old.targets[i]))return;
+    if(old)remove(id);
+    const amp=gain(initial?level(path):0);
+    from.connect(amp);for(const target of targets)amp.connect(target);
+    if(!initial)fade(amp.gain,level(path));
+    edges.set(id,{...path,amp});
+  }
+  function reconcile(paths,initial){
+    const keep=new Set(paths.map(p=>p.id));
+    for(const id of edges.keys())if(!keep.has(id))remove(id);
+    for(const path of paths)add(path,initial);
+  }
+  function depth(id,value){
+    const edge=edges.get(id);
+    if(edge?.key){
+      const param=edge.amp.gain;
+      param.cancelScheduledValues(ctx.currentTime);
+      ramp(param,modulation[edge.key]*value/100);
+    }
+  }
+  function clear(){
+    for(const edge of edges.values())detach(edge);
+    for(const edge of retiring)detach(edge);
+    edges.clear();
+  }
+  return {edges,depth,reconcile,clear,add,remove,retiring};
+}
+function circuit(ctx,state,offline=false,offset=0){
+  const host=audioHost(ctx,state,offline,offset);
+  const {clock,bus}=host;
+  const registry=instrumentRegistry(ctx,host,state),{nodes}=registry;
+  const cables=audioCables(ctx,host),scopes=[];
+  const music=musicRouter(ctx,nodes,clock);
+  let bpm=state.bpm,first=true;
+  function refreshRoutes(){
+    const enabled=state.items.filter(m=>m.active);
+    const links=[...state.links,...definitions(enabled).flatMap(m=>m.links||[])];
+    music.reconcile(enabled,links);
+  }
+  function reconcile(rewind=false){
+    const enabled=state.items.filter(m=>m.active);
+    const links=[...state.links,...definitions(enabled).flatMap(m=>m.links||[])];
+    const added=registry.reconcile(enabled);
+    scopes.length=0;
+    for(const [id,n] of nodes)if(n.an&&!n.sink)scopes.push(id);
+    const tempo=bpm!==state.bpm;
+    if(first)clock.rebase(offset,offline?0:.035);
+    else if(rewind||state.bpm!==bpm){
+      if(rewind)clock.rebase(0,.01);else clock.tempo();
+      for(const n of nodes.values()){
+        n.setBpm?.(state.bpm);
+        if(rewind&&!added.includes(n))n.rewind?.(clock.timeAt(0));
+      }
+      bpm=state.bpm;
+    }
+    music.reconcile(enabled,links,first,rewind,tempo);
+    cables.reconcile(audioPaths(enabled,links,nodes,bus),first);
+    if(offline&&first&&scopes.length){
+      const merge=ctx.createChannelMerger(scopes.length);
+      scopes.forEach((id,i)=>nodes.get(id).an.connect(merge,0,i));
+      merge.connect(ctx.destination);
+    }
+    for(const n of added)n.start();
+    clock.start();first=false;
+  }
+  reconcile();
   return {
-    scopes, nodes, clock,
+    scopes,nodes,clock,host,cables,reconcile,refreshRoutes,
     update(id,k,v){
-      if(k==='depth'&&depths.has(id)){const a=depths.get(id),l=links.find(x=>x.id===id);if(a&&l)ramp(a,modulation[modKey(l.port)]*v/100);return}
       const n=nodes.get(id);
-      if(!n)return;
-      if(n.custom[k]){n.custom[k](v);return}
-      if(k==='shape')for(const voice of n.voices)ramp(voice.amp.gain,voice.type===v?1:0);
-      else for(const param of n.params[k]||[])ramp(param,n.transforms[k]?n.transforms[k](v):[...channels,'level','volume'].includes(k)?v/100:v);
-      n.after[k]?.(v);
+      if(!n){if(k==='depth')cables.depth(id,v);return}
+      if(n.item.type==='rack'){reconcile();return}
+      if(k==='freq'&&n.route)music.retune(n);
+      else registry.update(n,k,v);
+      if(k==='mode'&&musicTypes.has(n.item.type))refreshRoutes();
     },
     fade(){
-      clock.stop();
-      ramp(master.gain,0);
-      for(const node of nodes.values())clearTimeout(node.timer);
-      for(const o of sources)o.stop(ctx.currentTime+.065);
-      setTimeout(()=>{master.disconnect();silent.disconnect()},100);
+      music.stop();host.stop();
+      for(const n of nodes.values())n.release?.();
+      setTimeout(cables.clear,100);
     }
   };
 }
@@ -158,9 +168,14 @@ class Sound {
   }
   sync(rewind=false){
     if(!this.graph)return this.preview();
-    const previous=this.graph;
-    this.graph=circuit(this.ctx,this.state,false,rewind?0:this.position());
-    previous.fade();
+    this.graph.reconcile(rewind);
+  }
+  cable(link,adding){
+    if(!this.graph)return this.preview();
+    if(link.port==='notes'||link.port==='phrases')return this.graph.refreshRoutes();
+    const {cables,nodes}=this.graph;
+    if(adding)cables.add(cablePath(link,nodes));
+    else cables.remove(link.id);
   }
   update(id,k,v){
     if(this.graph)this.graph.update(id,k,v);

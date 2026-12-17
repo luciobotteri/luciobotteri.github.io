@@ -34,6 +34,22 @@ function activeMusic(items){
  const map=new Map(definitions(items).map(m=>[m.id,m]));
  return map;
 }
+function noteChildren(m){
+ const occupied=new Set(m.links.filter(l=>l.port==='notes').map(l=>l.to));
+ return m.items.filter(child=>!occupied.has(child.id)&&portMap(child).notes);
+}
+function noteTargets(m,receiver){
+ if(m.type!=='rack')return [m];
+ if(receiver&&receiver!==m.id)return noteTargets(firstOf(m),receiver);
+ return noteChildren(m).flatMap(child=>noteTargets(child));
+}
+// Preserve the reference even if the first voice in a chord is retuned.
+// Older patches use the frequency that was current when they were opened.
+function tuneCable(link,target,reference){
+ if(link.port!=='notes'||link.source?.startsWith('trig'))return;
+ const hz=noteTargets(target,link.noteReceiver)[0]?.p.freq;
+ if(hz)link.tuningHz=Number.isFinite(reference)&&reference>=spec.freq[1]&&reference<=spec.freq[2]?reference:hz;
+}
 function musicRoutes(items,links){
  const map=activeMusic(items),notes=new Map(),recipes=new Map(),parents=new Map();
  for(const r of map.values())if(r.type==='rack')for(const c of r.items)parents.set(c.id,r);
@@ -45,8 +61,8 @@ function musicRoutes(items,links){
    recipes.set(startLeaf(to),from);continue;
   }
   const key=from.id+':'+(l.source||'send');
-  const targets=to.type==='rack'?leaves(to.items).filter(m=>types[m.type].ports.notes):[to];
-  notes.set(key,[...(notes.get(key)||[]),...targets.map(m=>({m,base:targets[0].p.freq}))]);
+  const targets=noteTargets(to,l.noteReceiver);
+  notes.set(key,[...(notes.get(key)||[]),...targets.map(m=>({m,base:l.tuningHz??targets[0].p.freq}))]);
  }
  return {notes,recipes,muted};
 }
@@ -61,42 +77,6 @@ function locateLoop(bank,tick){
  let pos=tick%lengths.reduce((a,b)=>a+b,0),i=0;
  while(pos>=lengths[i])pos-=lengths[i++];
  return {index:bank.chain?i:bank.selected,pos};
-}
-function wireMusic(ctx,items,links,nodes,clock,gain){
- const {notes,recipes,muted}=musicRoutes(items,links);
- for(const targets of notes.values())for(const {m} of targets){
-  const n=nodes.get(m.id);
-  if(n.gate)continue;
-  n.gate=gain(0);n.out.connect(n.gate);n.out=n.gate;
- }
- function trigger(item,source,note,time,duration,velocity){
-  if(muted(item))return;
-  for(const {m,base} of notes.get(item.id+':'+source)||[]){
-   const n=nodes.get(m.id),pitch=note==null?m.p.freq:pitchHz(note)*m.p.freq/base;
-   for(const param of n.params.freq)param.setValueAtTime(Math.min(ctx.sampleRate*.46,pitch),time);
-   const env=n.gate.gain,end=time+duration;
-   env.cancelScheduledValues(time);
-   env.setValueAtTime(0,time);
-   env.linearRampToValueAtTime(velocity/127,time+Math.min(.005,duration*.18));
-   env.setValueAtTime(velocity/127,end-Math.min(.025,duration*.4));
-   env.linearRampToValueAtTime(0,end);
-  }
- }
- for(const item of leaves(items)){
-  const player=musicTypes.get(item.type)?.play;
-  if(!player)continue;
-  const bank=item.music,gen=recipes.get(item);
-  clock.track(item.id,.125,null,(tick,time,seconds)=>{
-   const {index,pos}=locateLoop(bank,tick),clip=bank.loops[index];
-   if(gen&&!clock.offline&&gen.music.auto&&!muted(gen)&&!muted(item)&&tick>0&&!pos&&
-    !(modal.open&&$('#pmForm')?.dataset.clip===String(item.id)))
-    musicTypes.get('generator').vary(item,index,gen.music);
-   const tickSize=32/clip.division;
-   if(pos%tickSize!==0)return;
-   return player({item,clip,index,pos:pos/tickSize,time,step:seconds*tickSize,
-    trigger,ctx,n:nodes.get(item.id),clock,muted:muted(item),notes});
-  });
- }
 }
 function playMelody({item,clip,index,pos,time,step,trigger}){
  for(const [i,n] of clip.notes.entries()){

@@ -1,0 +1,134 @@
+'use strict';
+// A registry lives for one running session (or one offline render).
+// Node ownership follows the module ID, independently of rack membership.
+function instrumentRegistry(ctx,host,state){
+  const {gain,ramp,silent,clock}=host;
+  const nodes=new Map();
+  function outputSwitch(item,n){
+    const processed=gain(item.mode?0:1),dry=gain(item.mode==='bypass'?1:0),output=gain();
+    n.out.connect(processed).connect(output);dry.connect(output);n.out=output;
+    function tap(input){
+      const port=gain();port.connect(input);port.connect(dry);return port;
+    }
+    for(const k of Object.keys(n.ins))n.ins[k]=tap(n.ins[k]);
+    n.custom.mode=mode=>{
+      ramp(processed.gain,mode?0:1);
+      ramp(dry.gain,mode==='bypass'?1:0);
+    };
+    return tap;
+  }
+  function create(item){
+    const sources=[],p=item.p;
+    const n={item,params:{},ins:{},voices:[],transforms:{},custom:{},after:{},sources};
+    if(musicTypes.has(item.type)){
+      musicTypes.get(item.type).build?.({ctx,item,n,gain,clock,sources});
+    }else if(item.type==='osc'||item.type==='lfo'){
+      const pitch=item.type==='osc'?'freq':'rate';
+      n.out=gain(p.level/100);
+      n.params.level=[n.out.gain];
+      n.params[pitch]=[];
+      for(const type of shapes){
+        const oscillator=ctx.createOscillator(), amp=gain(type===p.shape?1:0);
+        oscillator.type=type;
+        oscillator.frequency.value=p[pitch];
+        n.params[pitch].push(oscillator.frequency);
+        oscillator.connect(amp).connect(n.out);
+        n.voices.push({type,amp});
+        sources.push(oscillator);
+      }
+    } else if(item.type==='mix'){
+      n.out=gain();
+    } else if(!['scope','out','spectrum'].includes(item.type)){
+      makeProcessor(ctx,item,n,gain,sources,ramp,state.bpm||120);
+    } else {
+      n.ins.in=gain(item.type==='out'?p.volume/100:1);
+      n.an=ctx.createAnalyser();
+      n.an.fftSize=item.type==='out'?1024:16384;
+      n.samples=new Float32Array(n.an.fftSize);
+      n.ins.in.connect(n.an);
+      if(item.type==='out'){
+        n.params.volume=[n.ins.in.gain];
+        const gate=gain(item.mode==='mute'?0:1);
+        n.an.connect(gate);
+        n.sink=gate;
+        n.custom.mode=mode=>ramp(gate.gain,mode==='mute'?0:1);
+      }else{
+        n.an.connect(silent);
+      }
+    }
+    if(n.out){
+      const sum=n.out,tap=outputSwitch(item,n);
+      if(item.type==='mix'){
+        const channels=new Map();
+        n.resize=()=>{
+          const wanted=inputs(item);
+          for(const [k,fader] of channels)if(!wanted.includes(k)){
+            const port=n.ins[k];
+            delete n.ins[k];delete n.params[k];channels.delete(k);
+            setTimeout(()=>{port.disconnect();fader.disconnect()},60);
+          }
+          for(const k of wanted)if(!channels.has(k)){
+            const fader=gain(item.p[k]/100);
+            channels.set(k,fader);fader.connect(sum);
+            n.ins[k]=tap(fader);n.params[k]=[fader.gain];
+          }
+        };
+      }
+      if(types[item.type].ports.notes){
+        n.gate=gain();n.out.connect(n.gate);n.out=n.gate;
+      }
+    }
+    n.start=()=>{
+      const beat=clock.now(),time=Math.max(ctx.currentTime,clock.timeAt(beat));
+      for(const src of sources){
+        if(src.pmPattern)src.start(time,beat*src.pmPattern%2);
+        else src.start();
+      }
+    };
+    n.release=()=>{
+      clearTimeout(n.timer);
+      for(const src of sources)src.stop(ctx.currentTime+.065);
+      if(n.an&&!n.sink)n.an.disconnect();
+    };
+    return n;
+  }
+  // An ordinary rack aliases its real endpoints. Grouping and ungrouping
+  // therefore require no extra copy of a voice or its audio path.
+  function projectRack(m){
+    const first=nodes.get(firstOf(m).id),last=nodes.get(lastOf(m).id);
+    const proxy=nodes.get(m.id)||{item:m,custom:{},through:gain()};
+    proxy.ins=first.ins;proxy.out=last.out;proxy.sink=last.sink;
+    if(m.mode==='mute'){proxy.out=undefined;proxy.sink=undefined}
+    if(m.mode==='bypass'&&last.out){
+      proxy.ins=Object.fromEntries(Object.keys(first.ins).map(k=>[k,proxy.through]));
+      proxy.out=proxy.through;
+    }
+    proxy.params={};
+    for(const c of m.controls||[]){
+      const {moduleId,parameter}=c.targets[0];
+      if(hasModJack(m,c))proxy.params[c.id]=nodes.get(moduleId).params[parameter];
+    }
+    nodes.set(m.id,proxy);
+  }
+  function reconcile(enabled){
+    const all=definitions(enabled),wanted=new Set(all.map(m=>m.id)),added=[];
+    for(const [id,n] of nodes)if(!wanted.has(id)){
+      n.release?.();nodes.delete(id);
+    }
+    for(const m of all){
+      if(m.type==='rack'){projectRack(m);continue}
+      if(!nodes.has(m.id)){
+        const n=create(m);nodes.set(m.id,n);added.push(n);
+      }
+      nodes.get(m.id).resize?.();
+    }
+    return added;
+  }
+  function update(n,k,v){
+    if(n.custom[k]){n.custom[k](v);return}
+    if(k==='shape')for(const voice of n.voices)ramp(voice.amp.gain,voice.type===v?1:0);
+    else for(const param of n.params[k]||[])ramp(param,n.transforms[k]?n.transforms[k](v):[...channels,'level','volume'].includes(k)?v/100:v);
+    n.after[k]?.(v);
+  }
+  return {nodes,reconcile,update};
+}
