@@ -43,7 +43,11 @@ function analysis(){
  const audioRoots=roots.filter(m=>Object.keys(portMap(m)).some(k=>!outputPort(k)&&!modKey(k)&&signal(m,k)==='audio'));
  if(audioRoots.length>1)return invalid('needChain');
  const first=audioRoots[0]||roots.find(m=>incoming.some(e=>e.to===m.id))||roots[0];
- if(incoming.some(l=>l.to!==first.id&&!modKey(l.port))||outgoing.some(l=>l.from!==last.id))return invalid('midCable');
+ const sources=leaves(list).filter(m=>m.type==='drums');
+ const fromDrums=l=>sources.length===1&&l.source?.startsWith('trig')&&
+  triggerOwner(list.find(m=>m.id===l.from))===sources[0];
+ if(incoming.some(l=>l.to!==first.id&&!modKey(l.port))||
+    outgoing.some(l=>l.from!==last.id&&!fromDrums(l)))return invalid('midCable');
  return {first,last,inner,incoming,outgoing,items:[first,...list.filter(m=>m!==first&&m!==last),last]};
 }
 function fold(){
@@ -61,6 +65,8 @@ function createRack(result,name,controls){
  state.items=state.items.filter(m=>!selection.has(m.id));
  state.items.push(composite);
  state.links=state.links.filter(l=>!inner.includes(l));
+ // A group boundary cannot own a physical contact between two separate pieces.
+ for(const l of [...incoming,...outgoing])delete l.dock;
  incoming.forEach(l=>{
   // A cable plugged into one voice before folding must keep that destination.
   if(l.port==='notes')l.noteReceiver??=l.to;
@@ -86,7 +92,11 @@ function unfold(m){
     if(l.noteReceiver===l.to)delete l.noteReceiver;
    }
   }
-  if(l.from===m.id)l.from=lastOf(m).id;
+  if(l.from===m.id){
+   const source=l.source?.startsWith('trig')&&triggerOwner(m);
+   const child=source&&m.items.find(part=>leaves([part]).includes(source));
+   l.from=(child||lastOf(m)).id;
+  }
  }
  state.items.splice(state.items.indexOf(m),1,...m.items);
  state.links.push(...m.links,...extra);

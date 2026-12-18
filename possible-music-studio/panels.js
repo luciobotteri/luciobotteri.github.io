@@ -175,7 +175,7 @@ function hasModJack(m,c){
 }
 function portLabel(m,k){
  const kind=signal(m,k);
- if(kind!=='audio')return tr(kind)+(kind==='trigger'?' '+(+k.slice(4)+1):'');
+ if(kind!=='audio')return tr(kind)+(kind==='trigger'&&k!=='fire'?' '+(+k.slice(4)+1):'');
  const c=m.controls?.find(c=>c.id===k);
  if(!c)return labels[k];
  const leaf=leaves(m.items).find(x=>x.id===c.targets[0].moduleId);

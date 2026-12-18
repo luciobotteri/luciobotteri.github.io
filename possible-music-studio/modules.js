@@ -86,6 +86,8 @@ function portMap(m){
    ports[k]=[0,100*y/height];previous=y;
   });
   const outputs=Object.keys(portMap(lastOf(m))).filter(outputPort);
+  const source=triggerOwner(m);
+  if(source.type==='drums'&&!outputs.includes('trig0'))outputs.push(...Object.keys(drumPorts()).filter(k=>k!=='send'));
   outputs.forEach(k=>ports[k]=k==='send'?[100,50]:[(Number(k.slice(4))+1)*100/9,100]);
   return ports;
  }

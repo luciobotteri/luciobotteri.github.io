@@ -45,7 +45,7 @@ function readPatch(raw){
  function decode(part,depth){
   if(depth>60||!Array.isArray(part.items)||!Array.isArray(part.links))throw Error('patch');
   const items=part.items.map(m=>{
-   if(typeof m.type!=='string'||!Object.hasOwn(types,m.type)||!Number.isSafeInteger(m.n)||m.n<1||
+   if(typeof m.type!=='string'||!Object.hasOwn(types,m.type)||types[m.type].assembly||!Number.isSafeInteger(m.n)||m.n<1||
       ![m.x,m.y,m.cx,m.cy].every(Number.isFinite)||typeof m.active!=='boolean')throw Error('module');
    const item=make(unique(m.id),m.type,m.n,m.x,m.y,m.cx,m.cy);
    item.active=m.active;
@@ -79,6 +79,8 @@ function readPatch(raw){
      typeof l.port!=='string'||!Object.hasOwn(portMap(map.get(l.to)),port))throw Error('link');
    const edge={id:unique(l.id),from:l.from,to:l.to,port};
    if(l.source)edge.source=l.source;
+   if(port==='kitIn'&&l.original===true)edge.original=true;
+   if(l.dock===true)edge.dock=true;
    if(port==='notes'&&l.noteReceiver){
     let target=map.get(l.to);
     while(target.type==='rack'){
@@ -90,9 +92,14 @@ function readPatch(raw){
    if(Number.isFinite(l.depth))edge.depth=clamp(l.depth,-100,100);
    return edge;
   });
-  validateEdges(items,links);return {items,links};
+  validateEdges(items,links);
+  const scope={items,links};
+  for(const l of links)if(l.dock&&(!mountable(scope,l)||occupiedMount(scope,l)))throw Error('dock');
+  alignMounts(scope);
+  return scope;
  }
  if(!Number.isSafeInteger(raw?.cash)||raw.cash<0||!Number.isSafeInteger(raw.next)||raw.next<=0)throw Error('state');
+ raw=upgradeDrums(raw);
  const result={bpm:readInt(raw.bpm??120,1,300),cash:raw.cash,next:raw.next,...decode(raw,0)};
  if(raw.view&&[raw.view.x,raw.view.y,raw.view.z].every(Number.isFinite)){
   const {x,y,z,small}=raw.view;result.view={x,y,z:clamp(z,.15,2.4),small:!!small};
@@ -111,7 +118,7 @@ function save(){
  sessionStore.saveCurrent();
 }
 const sound=new Sound(state,notice);
-const size=m=>dimensions(m,compact);
+const size=m=>m.type==='envelope'&&attached(patch(),m)?mountedSize(compact):dimensions(m,compact);
 const pos=m=>compact?[m.cx,m.cy]:[m.x,m.y];
 function move(m,x,y){
  if(m.type==='rack'){
@@ -190,7 +197,9 @@ function setTab(next,full=false){
  if(show){catalog();$('#catalog').scrollTop=0}else $('#catalog').replaceChildren();
  if(!$('#desk').hidden){renderDesk();fit()}
 }
-function removeLinks(id){state.links=state.links.filter(l=>l.from!==id&&l.to!==id)}
+function removeLinks(id){
+ for(const l of [...state.links])if(l.from===id&&l.dock)releasePart(byId(l.to),byId(id));
+ state.links=state.links.filter(l=>l.from!==id&&l.to!==id)}
 function place(m,drop=null){
  const reposition=!!drop&&m.active;
  const add=!!drop||!m.active;
@@ -320,7 +329,7 @@ function portPos(m,k){
  return portMap(m)[k];
 }
 function ports(m){
- return Object.keys(portMap(m)).map(k=>{
+ return mountWires(m,Object.keys(portMap(m))).map(k=>{
   const [x,y]=portPos(m,k),edge=patch().links.find(l=>l.to===m.id&&l.port===k);
   const c=edge?tone(byId(edge.from)):tone(m),mod=modKey(k);
   const label=portLabel(m,k)+(mod?' · '+tr('mod'):'');
@@ -347,15 +356,18 @@ function toggleMode(m,kind){
  save();
  const unit=$('#m'+m.id);
  unit.dataset.mode=m.mode||'';
- unit.querySelector('.quickMode').outerHTML=quickMode(m);
+ const quick=unit.querySelector('.quickMode');if(quick)quick.outerHTML=quickMode(m);
  if(modal.open)modal.close();
 }
 function renderDesk(){
+ alignMounts(patch());
  world.classList.toggle('compact',compact);
  $('#empty').hidden=active().length>0;
  rack.innerHTML=visibleItems().map(m=>{
   const [x,y]=pos(m),[w,h]=size(m);
-  return '<article class="unit" data-mode="'+(m.mode||'')+'" id="m'+m.id+'" data-id="'+m.id+'" aria-label="'+moduleName(m)+'" style="--tone:'+variable(tone(m))+';left:'+x+'px;top:'+y+'px;width:'+w+'px;height:'+h+'px"><div class="title"><span class="badge">'+icon(types[m.type].ic)+'</span><span class="caption" title="'+moduleName(m)+'">'+moduleName(m)+'</span>'+quickMode(m)+'<button class="square" title="'+tr("manage")+" "+moduleName(m)+'" aria-label="'+tr("manage")+" "+moduleName(m)+'" data-menu>'+icon('Ellipsis')+'</button></div>'+contents(m)+ports(m)+'</article>';
+  const mount=m.type==='envelope'&&attached(patch(),m);
+  const face=mount?dockedEnvelope(m,mount):'<div class="title"><span class="badge">'+icon(types[m.type].ic)+'</span><span class="caption" title="'+moduleName(m)+'">'+moduleName(m)+'</span>'+quickMode(m)+'<button class="square" title="'+tr("manage")+" "+moduleName(m)+'" aria-label="'+tr("manage")+" "+moduleName(m)+'" data-menu>'+icon('Ellipsis')+'</button></div>'+contents(m);
+  return '<article class="unit" data-mode="'+(m.mode||'')+'" id="m'+m.id+'" data-id="'+m.id+'" aria-label="'+moduleName(m)+'" style="--tone:'+variable(tone(m))+';left:'+x+'px;top:'+y+'px;width:'+w+'px;height:'+h+'px">' +face+ports(m)+'</article>';
  }).join('');
  selectionUI();
  focusTools();
@@ -385,11 +397,34 @@ function path([x,y],[u,v],from,to){
  }
  return 'M'+x+' '+y+' C'+(x+reach)+' '+y+' '+(u-reach)+' '+v+' '+u+' '+v;
 }
+function envelopePath([x,y],[u,v]){
+ if(v<y&&u>x+120){
+  // Take the cable under the row of attached cartridges, then up beside the filter.
+  return 'M'+x+' '+y+'q0 32 32 32H'+(u-94)+'q32 0 32 -32V'+(v+32)+'q0 -32 32 -32H'+u;
+ }
+ return 'M'+x+' '+y+' C'+x+' '+(y+66)+' '+(u-64)+' '+v+' '+u+' '+v;
+}
+function linkTitle(l){
+ return tr(modKey(l.port)?'mod':l.dock?'jointName':'link');
+}
+function linkAttributes(l,title){
+ return 'data-link="'+l.id+'" tabindex="0" role="button" aria-haspopup="dialog" aria-label="'+title+' · '+linkText(l)+'"';
+}
+function openLink(target){
+ editLink(patch().links.find(l=>l.id===+target.dataset.link));
+}
 function cables(tmp){
- svg.innerHTML=patch().links.map(l=>{
+ // A second cable from KIT OUT may cross the occupied contact. Paint contacts last.
+ const links=patch().links;
+ const ordered=[...links.filter(l=>!l.dock),...links.filter(l=>l.dock)];
+ svg.innerHTML=ordered.map(l=>{
   const from=byId(l.from),to=byId(l.to);
-  const d=path(point(from,l.source||'send'),point(to,l.port),from,to);
-  return '<path class="hit" data-link="'+l.id+'" d="'+d+'"/><path class="wire" '+(modKey(l.port)?'stroke-dasharray="6 5"':'')+' stroke="'+variable(tone(from))+'" d="'+d+'"/>';
+  const a=point(from,l.source||'send'),b=point(to,l.port);
+  if(l.dock)return mountContact(l,a,b,variable(tone(from)));
+  const vertical=l.source?.startsWith('trig')&&to.type==='envelope';
+  const d=from.type==='envelope'?envelopePath(a,b):vertical?'M'+a.join(' ')+' C'+a[0]+' '+(a[1]+58)+' '+b[0]+' '+(b[1]-58)+' '+b.join(' '):path(a,b,from,to);
+  const bus=l.port==='kitIn',title=linkTitle(l);
+  return '<path class="hit" '+linkAttributes(l,title)+' d="'+d+'"><title>'+title+'</title></path><path class="wire'+(bus?' kitCable':'')+'" '+(modKey(l.port)?'stroke-dasharray="6 5"':'')+' stroke="'+variable(tone(from))+'" d="'+d+'"/>';
  }).join('')+(tmp?'<path class="wire" stroke="var(--blue)" stroke-dasharray="5 6" d="'+tmp+'"/>':'');
 }
 function apply(){
@@ -401,9 +436,9 @@ function fit(){
  const a=Math.min(...items.map(m=>pos(m)[0])),b=Math.min(...items.map(m=>pos(m)[1]));
  const w=Math.max(...items.map(m=>pos(m)[0]+size(m)[0]))-a,h=Math.max(...items.map(m=>pos(m)[1]+size(m)[1]))-b;
  const head=inside()?68:0;
- const W=$field.clientWidth,H=$field.clientHeight-head,foot=compact?68:74;
+ const W=$field.clientWidth,H=$field.clientHeight-head,foot=items.some(m=>m.type==='envelope')?128:compact?68:74;
  const z=Math.max(.15,Math.min((W-(compact?34:88))/w,(H-foot-28)/h,compact?1.12:1.26));
- scene={x:(W-w*z)/2-a*z,y:head+(H-foot*.7-h*z)/2-b*z,z};apply();
+ scene={x:(W-w*z)/2-a*z,y:head+(H-foot*(foot===128?1:.7)-h*z)/2-b*z,z};apply();
 }
 function focusTools(){
  const tools=$('#pmFocus'),items=visibleItems();
@@ -417,8 +452,11 @@ function focusTools(){
 }
 function focusModule(m){
  const [x,y]=pos(m),[w,h]=size(m),W=$field.clientWidth,H=$field.clientHeight;
- const z=clamp(Math.min((W-36)/w,(H-(inside()?145:90))/h),.15,1.45);
- scene={x:W/2-(x+w/2)*z,y:(H-34)/2-(y+h/2)*z,z};apply();saveView();
+ // Leave room for the connection itself when zooming to either end on a phone.
+ const link=compact&&patch().links.find(l=>l.port==='kitIn'&&l.dock&&(l.from===m.id||l.to===m.id));
+ const extra=link?76:0,dx=link?.to===m.id?-extra:extra;
+ const z=clamp(Math.min((W-(link?16:36))/(w+extra),(H-(inside()?145:90))/h),.15,1.45);
+ scene={x:W/2-(x+(w+dx)/2)*z,y:(H-34)/2-(y+h/2)*z,z};apply();saveView();
 }
 rack.addEventListener('dblclick',e=>{if(e.target.closest('.caption'))focusModule(modOf(e.target))});
 function zoom(z,x=$field.clientWidth/2,y=$field.clientHeight/2){
@@ -452,7 +490,7 @@ function connect(a,b){
  const from=a.m.id,to=b.m.id,port=b.k;
  const existing=state.links.find(l=>l.from===from&&l.to===to&&l.port===port&&(l.source||"send")===a.k);
  if(existing)return editLink(existing);
- if((port==='phrases'||port==='notes')&&state.links.some(l=>l.to===to&&l.port===port))return notice(tr('occupied'));
+ if(exclusiveInput(port)&&state.links.some(l=>l.to===to&&l.port===port))return notice(tr('occupied'));
  const seen=new Set();
  function cycle(id){
   if(id===from)return true;
@@ -470,11 +508,21 @@ function connect(a,b){
 function pickJack(j){
  if(inside())return;
  const next=endpoint(j);
+ // The receiving plug still opens the connection editor when no cable is being drawn.
+ if(!selected&&['kitIn','fire'].includes(next.k)){
+  const l=state.links.find(l=>l.to===next.m.id&&l.port===next.k);
+  if(l)return editLink(l);
+ }
  if(selected?.el===j)choose(null);
  else if(selected)connect(selected,next);
  else choose(next);
 }
-function linkText(l){return moduleName(byId(l.from))+' → '+moduleName(byId(l.to))+' · '+portLabel(byId(l.to),l.port)}
+function linkText(l){
+ const from=byId(l.from),to=byId(l.to);
+ const channel=l.source?.startsWith('trig')?' · '+portLabel(from,l.source):'';
+ const input=l.port==='fire'&&channel?'':' · '+portLabel(to,l.port);
+ return moduleName(from)+channel+' → '+moduleName(to)+input;
+}
 function dialog(title,body){
  choose(null);
  modal.innerHTML='<div class="dialogHead"><h2 id="modalName">'+title+'</h2><button class="square" aria-label="'+tr("close")+'" data-close>'+icon('X')+'</button></div>'+body;
@@ -484,8 +532,20 @@ modal.onclick=e=>{if(e.target===modal){const r=modal.getBoundingClientRect();if(
 function editLink(l){
  if(!l)return;
  const mod=modKey(l.port);
- dialog(mod?tr('mod'):tr('link'),'<p>'+linkText(l)+'</p>'+(mod?'<div class="endpoints"><label for="depth">'+tr('depth')+'</label><b id="amount"></b></div><input id="depth" type="range" min="-100" max="100" step=".1" value="'+l.depth+'">':'')+'<div class="actions"><button class="danger secondary" data-cut="'+l.id+'">'+icon('Unplug') +tr('cut')+'</button><button data-close class="primary">'+tr('done')+'</button></div>');
- if(inside())modal.querySelector('[data-cut]').remove();
+ const depth=mod?'<div class="endpoints"><label for="depth">'+tr('depth')+'</label><b id="amount"></b></div><input id="depth" type="range" min="-100" max="100" step=".1" value="'+l.depth+'">':'';
+ const convert=canChangeMount(l)?'<button class="option secondary" data-convert="'+(l.dock?'wire':'attach')+'">'+
+  icon(l.dock?'Cable':'Link2')+tr(l.dock?'asWire':'attachPart')+'</button>':'';
+ const cut=inside()?'':'<button class="danger secondary" data-cut="'+l.id+'">'+icon('Unplug')+tr('cut')+'</button>';
+ dialog(linkTitle(l),'<p>'+linkText(l)+'</p>'+depth+convert+
+  '<div class="actions">'+cut+'<button data-close class="primary">'+tr('done')+'</button></div>');
+ if(convert){
+  const button=modal.querySelector('[data-convert]');
+  button.onclick=e=>{
+   modal.close();
+   applyMount(l.id,button.dataset.convert);
+   if(e.detail===0)svg.querySelector('[data-link="'+l.id+'"]')?.focus({preventScroll:true});
+  };
+ }
  if(mod){
   const show=()=>$('#amount').textContent=number(l.depth)+'%';
   $('#depth').oninput=e=>{l.depth=+e.target.value;show();sound.update(l.id,'depth',l.depth);save()};
@@ -519,7 +579,7 @@ function menu(m){
   return;
  }
  const links=state.links.filter(l=>l.from===m.id||l.to===m.id);
- const options=Object.keys(portMap(m)).map(k=>'<button class="secondary" data-terminal="'+m.id+'" data-k="'+k+'">'+portLabel(m,k)+(modKey(k)?' · '+tr('mod'):'')+'</button>').join('');
+ const options=mountWires(m,Object.keys(portMap(m))).map(k=>'<button class="secondary" data-terminal="'+m.id+'" data-k="'+k+'">'+portLabel(m,k)+(modKey(k)?' · '+tr('mod'):'')+'</button>').join('');
  dialog(moduleName(m),renameButton(m)+panelButton(m)+(canMute(m)?modeButton(m,'mute'):'')+(canBypass(m)?modeButton(m,'bypass'):'')+(m.type==='mix'?'<button class="option secondary" data-resize="'+m.id+'">'+icon('SlidersHorizontal')+tr('inputs')+' · '+inputs(m).length+'</button>':'')+'<p class="section">'+tr('ports')+'</p><div class="group">'+options+'</div>'+(links.length?'<hr><p class="section">'+tr('links')+'</p>'+links.map(l=>'<button class="option" data-link="'+l.id+'">'+icon('Cable')+linkText(l)+'</button>').join(''):'')+'<hr><button class="option" data-place="'+m.id+'">'+icon('Archive') +tr('put')+'</button><button class="option danger" data-sell="'+m.id+'">'+icon('ShoppingBag')+tr('sell')+' · '+formatCredits(price(m)/2)+'</button>');
 }
 function edit(m,k){
@@ -559,10 +619,11 @@ document.addEventListener('click',e=>{
  else if(d.sell)sell(byId(d.sell));
  else if(d.confirm){modal.close();confirmSale(byId(d.confirm))}
  else if('close' in d)modal.close();
- else if(d.link)editLink(patch().links.find(l=>l.id===+d.link));
+ else if(d.link)openLink(b);
  else if(d.cut){
   modal.close();
   const link=state.links.find(l=>l.id===+d.cut);
+  if(link?.dock)return applyMount(link.id,'undock');
   if(link){state.links=state.links.filter(l=>l!==link);sound.cable(link,false);save();refresh()}
  }
  else if('step' in d){
@@ -577,8 +638,19 @@ document.addEventListener('click',e=>{
  else if(d.port&&e.detail===0)pickJack(b);
 });
 rack.onchange=e=>{if(e.target.dataset.set){setParam(modOf(e.target),e.target.dataset.set,+e.target.value);save()}};
+svg.addEventListener('contextmenu',e=>{
+ const target=e.target.closest('[data-link]');if(!target)return;
+ e.preventDefault();openLink(target);
+});
 document.addEventListener('keydown',e=>{
  if(modal.open)return;
+ const target=e.target.closest('#cables [data-link]');
+ if(target&&['Enter',' ','Delete','Backspace'].includes(e.key)){
+  e.preventDefault();
+  if(e.repeat)return;
+  openLink(target);
+  return;
+ }
  if(e.key==='Escape'&&catalogDrag){cancelCatalogDrag();return}
  if(!inside()&&tab==='desk'&&(e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='g'&&selection.size){
   e.preventDefault();fold();return;
@@ -629,12 +701,12 @@ $field.addEventListener('pointerdown',e=>{
    d.kind='control';d.k=slider.dataset.key;d.rail=slider.classList.contains('fader');
    d.horizontal=!!slider.closest('.multi');d.rect=slider.getBoundingClientRect();d.start=ratio(d.k,m.p[d.k]);
    slider.focus({preventScroll:true});
- }else if(t.closest('.title')){
+ }else if(t.closest('.title,.mountedEnv')){
    d.toggle=multi;d.moved=false;
    if(!multi&&!selection.has(m.id))clearSelection();
    d.kind='move';
    const moving=selection.has(m.id)?visibleItems().filter(x=>selection.has(x.id)):[m];
-   d.targets=moving.map(item=>({item,start:pos(item),el:$('#m'+item.id)}));
+   d.targets=movingSet(moving).map(item=>({item,start:pos(item),el:$('#m'+item.id)}));
    for(const target of d.targets)target.el.style.zIndex=++topIndex;
  }else if(!m){
    d.kind='pan';d.start={...scene};choose(null);clearSelection();

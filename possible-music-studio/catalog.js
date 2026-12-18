@@ -51,6 +51,7 @@ function showProducts(){
 }
 function buy(type,drop=null){
  const cost=price({type,inputs:mixCount});if(state.cash<cost)return;
+ if(type==='drumMachine')return buyMachine(drop);
  const n=1+Math.max(0,...definitions(state.items).filter(i=>i.type===type).map(i=>i.n));
  const m=make(state.next++,type,n,0,0,0,0);
  if(type==='mix'){

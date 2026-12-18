@@ -5,7 +5,16 @@ const musicTypes=new Map();
 const outputPort=k=>k==='send'||/^trig\d+$/.test(k);
 const endLeaf=m=>m.type==='rack'?endLeaf(lastOf(m)):m;
 const startLeaf=m=>m.type==='rack'?startLeaf(firstOf(m)):m;
+// A grouped sequencer can still expose its numbered triggers beside the kit audio.
+function triggerOwner(m){
+ if(m.type!=='rack')return m;
+ const sources=leaves(m.items).filter(x=>x.type==='drums');
+ return sources.length===1?sources[0]:endLeaf(m);
+}
+const exclusiveInput=k=>['notes','phrases','kitIn','fire'].includes(k);
 function signal(m,k){
+ if(k==='fire')return 'trigger';
+ if(k==='kitIn')return 'kitBus';
  if(k==='notes'||k==='phrases')return k;
  if(/^trig\d+$/.test(k))return 'trigger';
  if(k==='send')return musicTypes.get(endLeaf(m).type)?.signal||'audio';
@@ -13,7 +22,8 @@ function signal(m,k){
 }
 function compatible(a,k,b,p){
  return outputPort(k)&&!outputPort(p)&&
-   (signal(a,k)===signal(b,p)||signal(a,k)==='trigger'&&p==='notes');
+   (signal(a,k)===signal(b,p)||signal(a,k)==='trigger'&&p==='notes'||
+    signal(a,k)==='envelope'&&(!!modKey(p)||p==='in'&&startLeaf(b).type==='scope'));
 }
 function readInt(v,min,max){
  if(!Number.isInteger(v)||v<min||v>max)throw Error('range');
@@ -22,7 +32,7 @@ function readInt(v,min,max){
 function validateEdges(items,links){
  const incoming=new Set(),degree=new Map(items.map(m=>[m.id,0])),next=new Map();
  for(const l of links){
-  if(l.port==='phrases'||l.port==='notes'){
+  if(exclusiveInput(l.port)){
    const key=l.to+':'+l.port;
    if(incoming.has(key))throw Error('input');incoming.add(key);
   }
@@ -99,6 +109,7 @@ function clockDisplay(){
  const beat=Math.floor(sound.position()),out=$('#position');
  const label=String(Math.floor(beat/4)+1).padStart(3,'0')+'.'+(beat%4+1);
  if(out.textContent!==label)out.textContent=label;
+ refreshKitViews();
  if(sound.graph)for(const [id,view] of sound.graph.clock.views){
   const m=byId(id);if(m)musicTypes.get(m.type)?.paint?.(m,view);
  }

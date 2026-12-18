@@ -52,20 +52,37 @@ function musicRouter(ctx,nodes,clock){
   env.setValueAtTime(velocity/127,end-Math.min(.025,duration*.4));
   env.linearRampToValueAtTime(0,end);
  }
- function fallback(event){
-  const useKit=event.kit&&!routes.notes.has(event.key)&&!routes.muted(event.item);
-  if(event.cancel&&!useKit){event.cancel();event.cancel=null}
-  if(useKit&&!event.cancel)event.cancel=event.kit(event.time);
+ // Reconcile only pending strikes. Other destinations share the same draw.
+ function distribute(event){
+  if(!event.drum)return;
+  const wanted=new Map();
+  if(!routes.muted(event.item))for(const {kit,original} of routes.kits.get(event.item.id)||[]){
+   if(original&&event.drum.silentKit)continue;
+   const key=kitKey(kit,event.drum.channel,event.drum.key);
+   wanted.set(kit.id,key);
+   const prior=event.voices.get(kit.id);
+   if(prior?.key===key)continue;
+   prior?.stop();
+   event.voices.set(kit.id,{key,stop:nodes.get(kit.id).strike(event,key)});
+  }
+  for(const [id,voice] of event.voices)if(!wanted.has(id)){
+   voice.stop();event.voices.delete(id);
+  }
  }
- function trigger(item,port,note,time,duration,velocity,kit){
+ function cancel(event){
+  for(const voice of event.voices?.values()||[])voice.stop();
+  event.voices?.clear();
+ }
+ function trigger(item,port,note,time,duration,velocity,drum){
   if(routes.muted(item))return;
   const key=item.id+':'+port,end=time+duration;
-  const event={item,key,note,time,end,velocity,kit,beat:clock.beatAt(time),until:clock.beatAt(end)};
+  const event={item,key,note,time,end,velocity,drum,voices:drum?new Map():null,beat:clock.beatAt(time),until:clock.beatAt(end)};
   if(!clock.offline){
    if(!queues.has(key))queues.set(key,[]);
    const queue=queues.get(key);prune(queue);queue.push(event);
   }
-  fallback(event);
+  distribute(event);
+  if(drum)for(const [id,route] of routes.pulses)if(route.key===key)nodes.get(id).fire(event);
   for(const {m} of routes.notes.get(key)||[])dispatch(nodes.get(m.id),event);
  }
  // On resume there is no previous queue. Recover the note covering the
@@ -89,7 +106,9 @@ function musicRouter(ctx,nodes,clock){
  function register(item){
   resumeMelody(item);
   const player=musicTypes.get(item.type).play;
-  clock.track(item.id,.125,null,(tick,time,seconds)=>{
+  const resolution=item.type==='drums'?2:1;
+  clock.track(item.id,.125/resolution,null,(i,time,seconds)=>{
+   const tick=i/resolution;
    const bank=item.music,gen=routes.recipes.get(item);
    const {index,pos}=locateLoop(bank,tick),clip=bank.loops[index];
    if(gen&&!clock.offline&&gen.music.auto&&!routes.muted(gen)&&!routes.muted(item)&&tick>0&&!pos&&
@@ -97,7 +116,7 @@ function musicRouter(ctx,nodes,clock){
     musicTypes.get('generator').vary(item,index,gen.music);
    const tickSize=32/clip.division;
    if(pos%tickSize!==0)return;
-   return player({item,clip,index,pos:pos/tickSize,time,step:seconds*tickSize,
+   return player({item,clip,index,pos:pos/tickSize,time,step:seconds*resolution*tickSize,
     trigger,ctx,n:nodes.get(item.id),clock,muted:routes.muted(item)});
   });
  }
@@ -110,15 +129,15 @@ function musicRouter(ctx,nodes,clock){
   for(const [key,queue] of queues){
    prune(queue);
    if(reset||!players.has(queue[0]?.item.id)){
-    for(const ev of queue)if(ev.time>ctx.currentTime)ev.cancel?.();
+    for(const ev of queue)if(ev.time>ctx.currentTime)cancel(ev);
     queues.delete(key);continue;
    }
    for(const ev of queue){
     if(tempo){
-     if(ev.time>ctx.currentTime){ev.cancel?.();ev.cancel=null;ev.time=clock.timeAt(ev.beat)}
+     if(ev.time>ctx.currentTime){cancel(ev);ev.time=clock.timeAt(ev.beat)}
      ev.end=clock.timeAt(ev.until);
     }
-    if(ev.time>ctx.currentTime)fallback(ev);
+    if(ev.time>ctx.currentTime)distribute(ev);
    }
   }
   const drivers=new Map();
@@ -127,6 +146,15 @@ function musicRouter(ctx,nodes,clock){
    for(const t of targets)drivers.set(t.m.id,{key,base:t.base,muted:routes.muted(source)});
   }
   for(const [id,n] of nodes){
+   if(n.fire){
+    const route=routes.pulses.get(id);
+    const key=route&&!routes.muted(route.src)?route.key:null;
+    if(!initial&&(reset||tempo||key!==n.driver)){
+     n.cancelPulses();
+     for(const ev of queues.get(key)||[])if(ev.time>ctx.currentTime)n.fire(ev);
+    }
+    n.driver=key;
+   }
    if(!n.gate)continue;
    const route=drivers.get(id),old=n.route;
    if(!route&&!old)continue;
@@ -138,7 +166,7 @@ function musicRouter(ctx,nodes,clock){
   }
  }
  function stop(){
-  for(const queue of queues.values())for(const ev of queue)if(ev.time>ctx.currentTime)ev.cancel?.();
+  for(const queue of queues.values())for(const ev of queue)if(ev.time>ctx.currentTime)cancel(ev);
   queues.clear();players.clear();
  }
  return {reconcile,retune,stop};

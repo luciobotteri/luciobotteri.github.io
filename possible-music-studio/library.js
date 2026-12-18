@@ -5,13 +5,14 @@ function canKeep(){
 }
 function downloadPM(title,documentData){
  if(!canKeep())return;
+ if(documentData.studio?.clip.kind==='drums')notice(tr('iosProjection'),6500);
  const url=URL.createObjectURL(new Blob([JSON.stringify(documentData,null,2)],{type:'application/json'}));
  const a=document.createElement('a');a.href=url;
  a.download=title.replace(/[^\p{L}\p{N} _.-]/gu,'_').slice(0,80)+'.json';
  document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);
 }
 function exportProject(){
- const row=sessionStore.current();if(row)downloadPM(row.title,{format:'pm-studio',version:1,name:row.title,patch:state});
+ const row=sessionStore.current();if(row)downloadPM(row.title,{format:'pm-studio',version:definitions(state.items).some(m=>['drums','envelope','drumKit'].includes(m.type))?2:1,name:row.title,patch:encodeRecord(state)});
 }
 // Single playable in the 2025 PMSessionDTO envelope. Studio-only details
 // (locks, subdivision, drum mix) live in a versioned extension.
@@ -26,20 +27,20 @@ function clipDocument(clip,name){
  }else player.sequence=musicTypes.get('drums').toPM(c);
  const type=c.kind==='seq'?'player':'drum';
  return {name,createdAt:Date.now()/1000-978307200,players:[{type,[type]:player}],
-  studio:{format:'pm-clip',version:1,clip:c}};
+  studio:{format:'pm-clip',version:c.kind==='drums'?2:1,clip:encodeClip(c)}};
 }
 function importDocument(doc){
  if(!doc||typeof doc!=='object')throw Error('file');
  const title=typeof doc.name==='string'&&doc.name.trim().slice(0,80)||tr('untitled');
  if(doc.format==='pm-studio'){
-  if(doc.version!==1||doc.patch.clip)throw Error('version');
+  if(![1,2].includes(doc.version)||doc.patch.clip)throw Error('version');
   const patch=readPatch(doc.patch);
   if(definitions(patch.items).length>300||patch.links.length>1200)throw Error('size');
   return {title,patch};
  }
  if(doc.studio){
   const c=doc.studio.clip;
-  if(doc.studio.format!=='pm-clip'||doc.studio.version!==1||!['seq','drums'].includes(c?.kind))throw Error('version');
+  if(doc.studio.format!=='pm-clip'||![1,2].includes(doc.studio.version)||!['seq','drums'].includes(c?.kind))throw Error('version');
   return {title,clip:readClip({...c,name:title},c.kind)};
  }
  if(!Array.isArray(doc.players)||doc.players.length!==1)throw Error('player');
@@ -133,16 +134,26 @@ function musicToolbar(){
 }
 function demoPatch(){
  const items=[make(1,'generator',1,0,0,0,0),make(2,'seq',1,425,0,415,0),
-  make(3,'osc',1,910,0,570,360,{freq:220,shape:'triangle',level:48}),
-  make(4,'drums',1,100,330,0,320),make(5,'out',1,865,424,420,820,{volume:52})];
+  make(3,'osc',1,910,0,890,0,{freq:220,shape:'triangle',level:48}),
+  make(4,'drums',1,100,330,0,320),make(5,'out',1,1270,440,1160,530,{volume:52}),
+  make(11,'drumKit',1,875,330,545,660)];
  const seq=bankLoop(items[1]);
  seq.notes=[48,55,60,63,58,55,53,51].map((v,i)=>noteAt(v,i===4));
  seq.name='Orbit';seq.recipe=structuredClone(items[0].music);
  bankLoop(items[3]).name='Pulse';
- return {next:10,cash:99999-items.reduce((s,m)=>s+price(m),0),bpm:108,items,
-  links:[[1,2,'phrases'],[2,3,'notes'],[3,5,'in'],[4,5,'in']].map(([from,to,port],i)=>{
-   const link={from,to,port,id:6+i};tuneCable(link,items[to-1]);return link;
+ const project={next:12,cash:99999-items.reduce((s,m)=>s+price(m),0),bpm:108,items,
+  links:[[1,2,'phrases'],[2,3,'notes'],[3,5,'in'],[11,5,'in'],[4,11,'kitIn']].map(([from,to,port],i)=>{
+   const link={from,to,port,id:6+i};tuneCable(link,items.find(m=>m.id===to));return link;
   })};
+ addStandardParts(project,items[3],items[5]);
+ const filter=make(project.next++,'filter',1,1280,0,1160,0,{cutoff:230,res:4});
+ project.items.push(filter);
+ const voice=project.links.find(l=>l.from===3);
+ voice.to=filter.id;
+ project.links.push({id:project.next++,from:filter.id,to:5,port:'in'},
+  {id:project.next++,from:project.links.find(l=>l.source==='trig0').to,to:filter.id,port:'cutoff',depth:28});
+ project.cash=99999-project.items.reduce((s,m)=>s+price(m),0);
+ return project;
 }
 function demoDialog(){
  const member=sessionStore.user();

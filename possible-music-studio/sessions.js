@@ -17,11 +17,11 @@ const sessionStore=(()=>{
  // makes legacy clients reject a clip instead of saving it as an empty desk.
  function decodeRow(raw){
   if(raw?.format!=='pm-clip')return readPatch(raw);
-  if(raw.version!==1||!['seq','drums'].includes(raw.clip?.kind))throw Error('version');
+  if(![1,2].includes(raw.version)||!['seq','drums'].includes(raw.clip?.kind))throw Error('version');
   return storedClip(readClip(raw.clip,raw.clip.kind));
  }
  function storedClip(clip){
-  return {format:'pm-clip',version:1,items:[{type:'pm-clip'}],links:[],cash:0,next:1,clip:structuredClone(clip)};
+  return {format:'pm-clip',version:clip.kind==='drums'?2:1,items:[{type:'pm-clip'}],links:[],cash:0,next:1,clip:structuredClone(clip)};
  }
  function addRecord(title,patch){
   if(!book.user)return;
@@ -88,7 +88,7 @@ const sessionStore=(()=>{
   if(!book.user)return paintHeader();
   const {current,rows,storage}=book;
   try{
-   localStorage.setItem(storage,JSON.stringify({current,rows}));
+   localStorage.setItem(storage,JSON.stringify({current,rows:rows.map(row=>({...row,patch:encodeRecord(row.patch)}))}));
    book.persisted=true;
   }catch{book.persisted=false;notice(tr('nostore'))}
   paintHeader();
@@ -211,7 +211,7 @@ const sessionStore=(()=>{
   }
   const owner=b.user.id,change=row.change,deleted=row.deleted;
   const table=client.from('music_sessions');
-  const payload={title:row.title,patch:structuredClone(row.patch)};
+  const payload={title:row.title,patch:structuredClone(encodeRecord(row.patch))};
   const request=row.revision?
    (deleted?table.delete():table.update(payload)).eq('owner_id',owner).eq('id',row.id).eq('revision',row.revision):
    table.insert({owner_id:owner,id:row.id,...payload});

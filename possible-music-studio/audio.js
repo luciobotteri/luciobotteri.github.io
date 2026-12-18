@@ -23,7 +23,7 @@ function audioHost(ctx,state,offline,offset){
   return {clock,gain,ramp,bus,silent,master,stop};
 }
 function cablePath(link,nodes){
-  if(link.port==='notes'||link.port==='phrases'||(link.source&&link.source!=='send'))return;
+  if(exclusiveInput(link.port)||(link.source&&link.source!=='send'))return;
   const from=nodes.get(link.from)?.out,to=nodes.get(link.to);
   if(!from||!to)return;
   const input=to.ins[link.port],targets=input?[input]:to.params[link.port];
@@ -172,7 +172,7 @@ class Sound {
   }
   cable(link,adding){
     if(!this.graph)return this.preview();
-    if(link.port==='notes'||link.port==='phrases')return this.graph.refreshRoutes();
+    if(exclusiveInput(link.port))return this.graph.refreshRoutes();
     const {cables,nodes}=this.graph;
     if(adding)cables.add(cablePath(link,nodes));
     else cables.remove(link.id);

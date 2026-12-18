@@ -34,7 +34,12 @@ main{flex:1;min-height:0;position:relative;background:radial-gradient(circle,var
 #cables{width:1px;height:1px;position:absolute;overflow:visible}
 .wire{fill:none;stroke-width:3.6;pointer-events:none}
 .hit{stroke:transparent;stroke-width:20;fill:none;pointer-events:stroke;cursor:pointer}
-.hit:hover+.wire{stroke-width:6}
+.hit:is(:hover,:focus-visible)+.wire{stroke-width:6}
+.hit.joint{stroke:none;fill:transparent;pointer-events:all}
+.jointBody{pointer-events:none;color:var(--contact)}
+.hit.joint:is(:hover,:focus-visible)+.jointBody{color:var(--blue)}
+.hit.joint:is(:hover,:focus-visible)+.jointBody rect{stroke:var(--face);stroke-width:2}
+@media (pointer:coarse){.hit:not(.joint){stroke-width:32px;vector-effect:non-scaling-stroke}}
 .unit,#tools,#help,.row,dialog,#empty{border:1px solid var(--line);border-radius:16px;background:var(--face);box-shadow:var(--shadow)}
 .unit{position:absolute;display:flex;flex-direction:column;justify-content:space-between;padding:18px 20px;gap:12px;--tone:var(--green);cursor:auto}
 .unit.moving{box-shadow:0 8px 26px #14233d1f;z-index:3}
@@ -544,7 +549,7 @@ main{--panel:clamp(355px,30vw,420px)}
 @media(max-width:450px){.pmPitches{grid-template-columns:repeat(6,1fr)}}
 
 .pmDrums{gap:7px}.pmDrumGrid{display:grid;gap:4px}
-.pmDrumRow{display:grid;gap:4px;grid-template-columns:94px 26px repeat(8,1fr)}
+.pmDrumRow{display:grid;gap:4px;grid-template-columns:94px 30px repeat(var(--cols),minmax(0,1fr))}
 .pmDrumRow button{padding:0;font:600 12px var(--mono);background:var(--well)}
 .pmDrumRow button:first-child{text-align:left;overflow:hidden;text-overflow:ellipsis;display:block;padding:0 4px;letter-spacing:-.4px}
 .pmDrumRow button[data-hit="1"],.pmDrumRow button[data-hit="3"]{background:var(--green);color:var(--face)}
@@ -563,3 +568,47 @@ main{--panel:clamp(355px,30vw,420px)}
  #pmFocus button{flex:none;padding-inline:9px;gap:5px;height:30px;font-size:.79rem;background:var(--well)}
  #pmFocus .ico{width:15px;height:15px}
 }
+
+.pmDrumRow [data-pos]:nth-child(4n+7){margin-left:3px}
+.pmDrumRow [data-hit]{min-width:0;font-size:11px}
+
+.jack.kitBus:before{border-radius:4px;width:13px;height:20px;border-width:2px;background:repeating-linear-gradient(0deg,var(--wire) 0 2px,var(--face) 2px 5px)}
+.pmKit{gap:4px}
+.pmVoice{display:grid;grid-template-columns:16px minmax(0,1fr) 54px 30px;gap:4px;align-items:center}
+.pmCh,.pmBusLabel{font:12px var(--mono);color:var(--dim)}
+.pmBusLabel{display:flex;justify-content:space-between}
+.pmVoice button{display:block;background:var(--well);padding:0 4px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pmVoice [data-music=assign]{text-align:left;padding-left:9px}
+.pmVoice [data-music=muteVoice][aria-pressed=true]{color:var(--danger)!important;background:color-mix(in srgb,var(--danger) 12%,var(--face))!important}
+
+.pmDrumHeading{display:flex;align-items:center;gap:12px}
+.pmDrumHeading .pmHeader{flex:1}
+.kitCable{stroke-width:7;stroke-linecap:round}
+.hit:is(:hover,:focus-visible)+.kitCable{stroke-width:9}
+.pmVoice .pmCh{font-weight:600}
+.pmVoice:has([data-music=muteVoice][aria-pressed=true]) [data-music=assign]{text-decoration:line-through;color:var(--dim)}
+
+.unit:has(.envFace){padding:12px 10px 14px;gap:3px}
+.unit:has(.envFace) .title{margin:-5px -5px 0;font-size:13px;gap:3px}
+.unit:has(.envFace) .badge{display:none}
+.unit:has(.envFace) .title button{width:24px;margin-left:0}
+.unit:has(.envFace) .title .quickMode{margin-left:auto}
+.envFace{display:grid;gap:3px;font:10px var(--mono);letter-spacing:.08em;text-align:center;color:var(--blue)}
+.envFace svg{height:28px;width:100%;background:var(--well);border-radius:5px}
+.jack.envelope:before{border-radius:3px;transform:rotate(45deg);border-width:3px;width:8px;height:8px}
+
+.unit:has(.mountedEnv){padding:6px 3px;border-radius:10px;justify-content:center}
+.mountedEnv{display:grid;justify-items:center;gap:4px;cursor:grab;min-width:0}
+.mountedEnv svg:not(.ico){width:38px;height:17px;color:var(--blue)}
+.unit:has(.envFace) .title .caption{flex:1}
+.unit:has(.envFace) .title button{margin:0}
+
+.pmBusLabel{align-items:center}
+.pmKit .pmBusLabel{height:22px}
+.mountedEnv button.caption{width:100%;padding:0 2px;height:24px;display:block;font:600 11px var(--mono);letter-spacing:0}
+.unit:has(.envFace) .title .caption{font-size:11px}
+.unit:has(.envFace) .title{padding-left:0}
+
+.deck #play:hover{color:var(--face);background:var(--blue)}
+.pmDrumRow [data-hit="1"]{color:var(--face)}
+.pmDrumRow [data-hit][aria-pressed=false]{color:var(--dim)}

@@ -12,7 +12,7 @@ const newBank=loop=>({loops:[loop],selected:0,chain:false});
 let clipClipboard=null;
 const pageIndex=new WeakMap(),undoSteps=new WeakMap();
 function readClip(raw,kind){
- if(!raw||raw.kind!==kind||![2,4,8,16,32].includes(raw.division)||typeof raw.name!=='string')throw Error('clip');
+ if(!raw||raw.kind!==kind||!([2,4,8,16,32].includes(raw.division)||kind==='drums'&&raw.grid===2&&raw.division===64)||typeof raw.name!=='string')throw Error('clip');
  const out={kind,name:raw.name.trim().slice(0,80),division:raw.division};
  if(kind==='seq'){
   if(!Array.isArray(raw.notes))throw Error('sequence');
@@ -51,12 +51,23 @@ function tuneCable(link,target,reference){
  if(hz)link.tuningHz=Number.isFinite(reference)&&reference>=spec.freq[1]&&reference<=spec.freq[2]?reference:hz;
 }
 function musicRoutes(items,links){
- const map=activeMusic(items),notes=new Map(),recipes=new Map(),parents=new Map();
+ const map=activeMusic(items),notes=new Map(),kits=new Map(),pulses=new Map(),recipes=new Map(),parents=new Map();
  for(const r of map.values())if(r.type==='rack')for(const c of r.items)parents.set(c.id,r);
  function muted(m){while(m){if(m.mode==='mute')return true;m=parents.get(m.id)}return false}
  for(const l of links){
+  if(l.port==='fire'){
+   const src=triggerOwner(map.get(l.from)),env=startLeaf(map.get(l.to));
+   pulses.set(env.id,{key:src.id+':'+l.source,src});
+   continue;
+  }
+  if(l.port==='kitIn'){
+   const src=endLeaf(map.get(l.from)),kit=startLeaf(map.get(l.to));
+   if(!kits.has(src.id))kits.set(src.id,[]);
+   kits.get(src.id).push({kit,original:l.original});
+   continue;
+  }
   if(l.port!=='phrases'&&l.port!=='notes')continue;
-  const from=endLeaf(map.get(l.from)),to=map.get(l.to);
+  const origin=map.get(l.from),from=l.source?.startsWith('trig')?triggerOwner(origin):endLeaf(origin),to=map.get(l.to);
   if(l.port==='phrases'){
    recipes.set(startLeaf(to),from);continue;
   }
@@ -64,7 +75,7 @@ function musicRoutes(items,links){
   const targets=noteTargets(to,l.noteReceiver);
   notes.set(key,[...(notes.get(key)||[]),...targets.map(m=>({m,base:l.tuningHz??targets[0].p.freq}))]);
  }
- return {notes,recipes,muted};
+ return {notes,kits,pulses,recipes,muted};
 }
 // Each clock pulse here is one 32nd. Integer arithmetic preserves phase for
 // unequal loop lengths, including when a graph is rebuilt mid-phrase.
@@ -106,10 +117,17 @@ function redrawMusic(m){
 }
 function changeMusic(m,rebuild=false){
  if(m.type==='drums'){
-  const el=$('#m'+m.id);if(el)el.style.height=size(m)[1]+'px';cables();
+  alignMounts(patch());
+  const el=$('#m'+m.id);if(el)el.style.height=size(m)[1]+'px';
+  for(const link of patch().links)if(link.dock&&link.from===m.id){
+   const peer=byId(link.to),node=$('#m'+peer.id);
+   if(node){const [x,y]=pos(peer);node.style.left=x+'px';node.style.top=y+'px'}
+  }
+  cables();
  }
  if(rebuild||!sound.graph)sound.sync();
  save();redrawMusic(m);
+ if(m.type==='drums')for(const kit of visibleItems().filter(x=>x.type==='drumKit'))redrawMusic(kit);
 }
 function rememberLoop(m,i=m.music.selected){
  const loop=m.music.loops[i];undoSteps.set(loop,structuredClone(loop));
@@ -123,7 +141,8 @@ function editButton(cmd,content,label,extra=''){
  return `<button type="button" data-music="${cmd}" title="${title}" aria-label="${title}" ${extra}>${content}</button>`;
 }
 const countClip=c=>c.kind==='seq'?c.notes.length:c.rows[0].hits.length;
-const getPage=c=>Math.min(Math.floor((countClip(c)-1)/8),pageIndex.get(c)||0);
+const pageSteps=c=>c.kind==='drums'&&!compact?16:8;
+const getPage=c=>Math.min(Math.floor((countClip(c)-1)/pageSteps(c)),pageIndex.get(c)||0);
 const btn=(k,name,label=k,attrs='')=>editButton(k,icon(name),tr(label),attrs);
 function loopBar(m){
  const b=m.music;
@@ -140,7 +159,7 @@ function loopHeader(m){
  ${btn('configure','SlidersHorizontal','loopSetup')}</div>`;
 }
 function loopFooter(m){
- const c=bankLoop(m),pages=Math.ceil(countClip(c)/8),page=getPage(c);
+ const c=bankLoop(m),pages=Math.ceil(countClip(c)/pageSteps(c)),page=getPage(c);
  return `<div class="pmFooter">
  ${pages>1?editButton('prev','‹',tr('back'))+(page+1)+'/'+pages+editButton('next','›',tr('more')):''}
  ${btn('undo','Undo2','undo',undoSteps.has(c)?'':'disabled')}
@@ -198,7 +217,7 @@ function configureLoop(m){
   editButton('clipPaste',tr('pasteLoop'),tr('pasteLoop'),clipClipboard?.kind===m.type?'':'disabled')+
   (bank.loops.length>1?btn('deleteLoop','Trash2','removeClip'):'');
  const form=musicForm(tr('loopSetup'),`<label class="pmWide">${tr('sequence')}<input type="text" name="name" maxlength="80" value="${escapeName(loopText(m))}"></label>`+
- numberField('count','steps',countClip(c),1,64)+selectField('division','speed',c.division,[2,4,8,16,32].map(v=>[v,'1/'+v]))+
+ numberField('count','steps',countClip(c),1,c.kind==='drums'?128:64)+selectField('division','speed',c.division,(c.kind==='drums'?[2,4,8,16,32,64]:[2,4,8,16,32]).map(v=>[v,'1/'+v]))+
  checkField('chain','chain',bank.chain),f=>{
   rememberLoop(m);c.name=f.get('name').trim();c.division=+f.get('division');bank.chain=f.has('chain');
   const count=+f.get('count');
@@ -219,7 +238,7 @@ function configureLoop(m){
 function musicClick(e){
  const b=e.target.closest('button[data-music]');if(!b)return;
  const m=modOf(b),d=b.dataset,action=d.music;
- if(m.type==='generator')return musicTypes.get(m.type).click(m,d);
+ if(m.type==='generator'||m.type==='drumKit')return musicTypes.get(m.type).click(m,d);
  const c=bankLoop(m);
  if(action==='loop'){m.music.selected=+d.loop;changeMusic(m)}
  else if(action==='addLoop')appendClip(m,musicTypes.get(m.type).empty(c));
@@ -227,7 +246,7 @@ function musicClick(e){
  else if(action==='configure')configureLoop(m);
  else if(action==='undo')restoreLoop(m);
  else if(action==='prev'||action==='next'){
-  const pages=Math.ceil(countClip(c)/8);pageIndex.set(c,(getPage(c)+pages+(action==='next'?1:-1))%pages);redrawMusic(m);
+  const pages=Math.ceil(countClip(c)/pageSteps(c));pageIndex.set(c,(getPage(c)+pages+(action==='next'?1:-1))%pages);redrawMusic(m);
  }
  else if(action==='note')editStep(m,+d.pos);
  else if(action==='saveClip')saveClipDialog(m);
