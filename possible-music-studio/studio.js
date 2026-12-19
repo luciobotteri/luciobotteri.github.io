@@ -399,17 +399,19 @@ function canBypass(m){
  const ports=portMap(m);
  return signal(m,'send')==='audio'&&'send' in ports&&Object.keys(ports).some(k=>!outputPort(k)&&!modKey(k)&&signal(m,k)==='audio');
 }
-function modeButton(m,kind,small=false){
- const on=m.mode===kind,label=tr(kind);
- const symbol=icon(kind==='mute'?(on?'VolumeX':'Volume2'):'Unplug');
- return '<button class="'+(small?'quickMode':'option modeOption')+'" data-mode="'+kind+'" data-for="'+m.id+'" aria-pressed="'+on+'" title="'+label+'" aria-label="'+label+' · '+moduleName(m)+'">'+symbol+(small?'':label+(on?icon('Check'):''))+'</button>';
+function modeIcon(mode){
+ return mode==='bypass'?'<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12h20m-6-6 6 6-6 6"/></svg>':icon(mode==='mute'?'VolumeX':'Volume2');
 }
+function modeLabel(mode){return tr(mode==='mute'?'modeMuted':mode||'modeActive')}
 function quickMode(m){
- return canMute(m)?modeButton(m,m.mode==='bypass'?'bypass':'mute',true):'';
+ if(!canMute(m))return '';
+ return '<button type="button" class="quickMode" aria-haspopup="listbox" aria-expanded="false" aria-label="'+modeLabel(m.mode)+' · '+moduleName(m)+'">'+modeIcon(m.mode)+'</button>';
 }
-function toggleMode(m,kind){
- if(kind==='bypass'?!canBypass(m):!canMute(m))return;
- if(m.mode===kind)delete m.mode;else m.mode=kind;
+function toggleMode(m,kind){setAudioMode(m,m.mode===kind?'':kind)}
+function setAudioMode(m,kind){
+ if((m.mode||'')===kind||!canMute(m))return;
+ if(kind&&kind!=='mute'&&(kind!=='bypass'||!canBypass(m)))return;
+ if(kind)m.mode=kind;else delete m.mode;
  sound.update(m.id,'mode',m.mode||'');
  save();
  const unit=$('#m'+m.id);
@@ -633,12 +635,12 @@ function renameButton(m,compactButton=false){
 }
 function menu(m){
  if(inside()){
-  dialog(moduleName(m),renameButton(m)+panelButton(m)+(canMute(m)?modeButton(m,'mute'):'')+(canBypass(m)?modeButton(m,'bypass'):''));
+  dialog(moduleName(m),renameButton(m)+panelButton(m));
   return;
  }
  const links=state.links.filter(l=>l.from===m.id||l.to===m.id);
  const options=mountWires(m,Object.keys(portMap(m))).map(k=>'<button class="secondary" data-terminal="'+m.id+'" data-k="'+k+'">'+portLabel(m,k)+(modKey(k)?' · '+tr('mod'):'')+'</button>').join('');
- dialog(moduleName(m),renameButton(m)+panelButton(m)+(canMute(m)?modeButton(m,'mute'):'')+(canBypass(m)?modeButton(m,'bypass'):'')+(m.type==='mix'?'<button class="option secondary" data-resize="'+m.id+'">'+icon('SlidersHorizontal')+tr('inputs')+' · '+inputs(m).length+'</button>':'')+'<p class="section">'+tr('ports')+'</p><div class="group">'+options+'</div>'+(links.length?'<hr><p class="section">'+tr('links')+'</p>'+links.map(l=>'<button class="option" data-link="'+l.id+'">'+icon('Cable')+linkText(l)+'</button>').join(''):'')+'<hr><button class="option" data-place="'+m.id+'">'+icon('Archive') +tr('put')+'</button><button class="option danger" data-sell="'+m.id+'">'+icon('ShoppingBag')+tr('sell')+' · '+formatCredits(price(m)/2)+'</button>');
+ dialog(moduleName(m),renameButton(m)+panelButton(m)+(m.type==='mix'?'<button class="option secondary" data-resize="'+m.id+'">'+icon('SlidersHorizontal')+tr('inputs')+' · '+inputs(m).length+'</button>':'')+'<p class="section">'+tr('ports')+'</p><div class="group">'+options+'</div>'+(links.length?'<hr><p class="section">'+tr('links')+'</p>'+links.map(l=>'<button class="option" data-link="'+l.id+'">'+icon('Cable')+linkText(l)+'</button>').join(''):'')+'<hr><button class="option" data-place="'+m.id+'">'+icon('Archive') +tr('put')+'</button><button class="option danger" data-sell="'+m.id+'">'+icon('ShoppingBag')+tr('sell')+' · '+formatCredits(price(m)/2)+'</button>');
 }
 function edit(m,k){
  const [label,a,b,unit]=spec[k];
@@ -670,7 +672,6 @@ document.addEventListener('click',e=>{
  else if(d.enter)enterRack(byId(d.enter));
  else if(d.unfold)unfold(inside()||byId(d.unfold));
  else if('expand' in d)setTab(tab,!$('main').classList.contains('full'));
- else if(d.mode)toggleMode(byId(d.for),d.mode);
  else if(d.rename)rename(byId(d.rename));
  else if(d.buy)buy(d.buy);
  else if(d.place){modal.close();place(byId(d.place))}

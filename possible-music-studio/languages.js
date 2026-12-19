@@ -224,6 +224,8 @@ nameHint|Lascia vuoto per usare il nome predefinito.|Leave blank to use the defa
 `);
 dictionary(`
 mute|Mute|Mute|Muet|Silenciar|静音|ミュート|음소거|Stummschalten
+modeActive|Attivo|Active|Actif|Activo|启用|有効|활성|Aktiv
+modeMuted|Muto|Muted|Muet|Silenciado|静音|ミュート|음소거|Stumm
 bypass|Bypass|Bypass|Contournement|Bypass|旁通|バイパス|바이패스|Bypass
 `);
 dictionary(`

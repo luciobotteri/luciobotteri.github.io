@@ -101,7 +101,7 @@ function mountWires(m,keys){
 }
 function dockedEnvelope(m,l){
  return '<div class="mountedEnv"><button data-menu class="caption" title="'+moduleName(m)+'">'+(m.alias?moduleName(m):'AD '+(+l.source.slice(4)+1))+
-  '</button><svg viewBox="0 0 42 17"><path d="M1 16L4 1Q9 15 41 16" stroke="currentColor" fill="none" stroke-width="2"/></svg></div>';
+  '</button><div class="envState"><svg viewBox="0 0 42 17"><path d="M1 16L4 1Q9 15 41 16" stroke="currentColor" fill="none" stroke-width="2"/></svg>'+quickMode(m)+'</div></div>';
 }
 function addStandardParts(project,drum,kit){
  let serial=1+Math.max(0,...definitions(project.items).filter(m=>m.type==='envelope').map(m=>m.n));
