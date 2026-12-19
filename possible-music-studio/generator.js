@@ -140,10 +140,12 @@ function cartridgeFields(m){
   editButton('otherLengths',tr('phraseOther'),tr('phraseOther'),'aria-expanded="'+extraLengths.has(m)+'"')+'</div>'+
   '<small role="alert"></small></div>';
 }
+const bassRecipe=()=>({...baseRecipe(),min:36,max:59});
 function cartridges(){
  const base=baseRecipe();
  return [
   ['morning','Mattino',base],
+  ['bass','Mattino basso',bassRecipe()],
   ['blue','Blu elettrico',{...base,root:2,scale:'blues',density:72,durations:[1,2]}],
   ['light','Luce',{...base,root:5,scale:'majorScale',min:60,max:83,density:96,variation:50}],
   ...sessionStore.presets().map(row=>[row.id,row.title,row.patch.preset])

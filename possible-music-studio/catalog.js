@@ -54,6 +54,8 @@ function buy(type,drop=null,wireId=null){
  if(type==='drumMachine')return buyMachine(drop);
  const n=1+Math.max(0,...definitions(state.items).filter(i=>i.type===type).map(i=>i.n));
  const m=make(state.next++,type,n,0,0,0,0);
+ // Only a completed purchase creates a proposal. Previews and restores never roll.
+ if(type==='generator')generateOutput(m.music);
  if(type==='mix'){
   m.inputs=mixCount;m.p=newMixParams(mixCount);
  }

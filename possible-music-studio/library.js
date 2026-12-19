@@ -139,6 +139,7 @@ function demoPatch(){
   make(11,'drumKit',1,875,330,545,660)];
  const seq=bankLoop(items[1]);
  seq.notes=[48,55,60,63,58,55,53,51].map((v,i)=>noteAt(v,i===4));
+ items[0].music.output=seq.notes.map(({value,isPause,length,velocity})=>({value,isPause,length,velocity}));
  seq.name='Orbit';seq.recipe=structuredClone(items[0].music.recipe);
  bankLoop(items[3]).name='Pulse';
  const project={next:12,cash:99999-items.reduce((s,m)=>s+price(m),0),bpm:108,items,

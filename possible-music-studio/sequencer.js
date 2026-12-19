@@ -7,7 +7,7 @@ const bankLoop=m=>m.music.loops[m.music.selected];
 const loopName=(clip,i)=>clip.name||'Loop '+String.fromCharCode(65+i);
 const loopText=m=>loopName(bankLoop(m),m.music.selected);
 const noteAt=(value=60,isPause=false)=>({value,length:1,velocity:100,isPause,locked:false});
-const newPhrase=()=>({kind:'seq',name:'',division:8,notes:[60,64,67,72,71,67,64,62].map(v=>noteAt(v))});
+const newPhrase=()=>({kind:'seq',name:'',division:8,notes:Array.from({length:8},()=>noteAt(48))});
 const newBank=loop=>({loops:[loop],selected:0,chain:false});
 let clipClipboard=null;
 const pageIndex=new WeakMap(),undoSteps=new WeakMap();

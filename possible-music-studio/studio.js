@@ -43,7 +43,11 @@ function initial(){
   const seq=make(project.next++,'seq',i+1,-495,y,-484,y);
   osc.y=y+38;osc.cy=y+38;
   // Complementary registers keep the two voices distinct at concert tuning.
-  if(i)for(const note of bankLoop(seq).notes)note.value-=12;
+  const device=generator.music,clip=bankLoop(seq);
+  if(i){device.recipe=bassRecipe();device.presetName='Mattino basso'}
+  // A fresh patch has no previous edit to undo and no live receivers yet.
+  clip.notes=generateOutput(device).map(n=>({...n,locked:false}));
+  clip.recipe=structuredClone(device.recipe);
   const notes={id:project.next++,from:seq.id,to:osc.id,port:'notes'};
   tuneCable(notes,osc);
   project.items.push(generator,seq);
