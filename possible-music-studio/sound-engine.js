@@ -8,7 +8,7 @@ const gmCartridges={
 const bankPools=new WeakMap(),bankDownloads=new Map(),bankStatus=new WeakMap();
 const bankBase=new URL('banks/',location.href);
 const embeddedBankFiles=globalThis.studioBankFiles;
-const processorURL=embeddedBankFiles?'data:text/javascript;base64,'+embeddedBankFiles['processor.js']:new URL('processor.js?v=studio1',bankBase);
+const processorURL=embeddedBankFiles?'data:text/javascript;base64,'+embeddedBankFiles['processor.js']:new URL('processor.js?v=shift1',bankBase);
 async function readBankFile(file){
  if(embeddedBankFiles)return Uint8Array.from(atob(embeddedBankFiles[file]),ch=>ch.charCodeAt(0)).buffer;
  const response=await fetch(new URL(file,bankBase),{signal:AbortSignal.timeout(60000)});
@@ -96,7 +96,7 @@ function buildSoundModule({ctx,item,n,gain,clock}){
  const pending=new Map(),tails=new Set();
  const setup=()=>voice?.send({program:item.music.program,cents:item.p.tune});
  function play(event){
-  const id=++serial,note=event.note??60;
+  const id=++serial,note=Math.round(event.note??60);
   const entry={id,note,event};
   pending.set(id,entry);
   for(const [k,p] of pending)if(p.event.end<=ctx.currentTime)pending.delete(k);
@@ -110,7 +110,8 @@ function buildSoundModule({ctx,item,n,gain,clock}){
   const {event,id,note}=entry;
   if(event.end<=ctx.currentTime)return;
   entry.owner=voice;
-  voice.send({id,on:true,time:event.time,note,velocity:Math.max(1,Math.round(event.velocity))});
+  const detune=Math.round(((event.note??note)-note)*100);
+  voice.send({id,on:true,time:event.time,note,detune,velocity:Math.max(1,Math.round(event.velocity))});
   if(Number.isFinite(event.end))voice.send({id,off:true,time:event.end,note});
  }
  async function load(){

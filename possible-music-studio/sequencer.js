@@ -51,7 +51,7 @@ function tuneCable(link,target,reference){
  if(hz)link.tuningHz=Number.isFinite(reference)&&reference>=spec.freq[1]&&reference<=spec.freq[2]?reference:hz;
 }
 function musicRoutes(items,links){
- const map=activeMusic(items),notes=new Map(),kits=new Map(),pulses=new Map(),recipes=new Map(),parents=new Map();
+ const map=activeMusic(items),incoming=new Map(),notes=new Map(),kits=new Map(),pulses=new Map(),recipes=new Map(),parents=new Map();
  for(const r of map.values())if(r.type==='rack')for(const c of r.items)parents.set(c.id,r);
  function muted(m){while(m){if(m.mode==='mute')return true;m=parents.get(m.id)}return false}
  for(const l of links){
@@ -73,7 +73,22 @@ function musicRoutes(items,links){
   }
   const key=from.id+':'+(l.source||'send');
   const targets=noteTargets(to,l.noteReceiver);
-  notes.set(key,[...(notes.get(key)||[]),...targets.map(m=>({m,base:l.tuningHz??targets.find(t=>t.p.freq)?.p.freq}))]);
+  const base=l.tuningHz??targets.find(t=>t.p.freq)?.p.freq;
+  for(const m of targets)incoming.set(m,{from,key,base});
+ }
+ // Resolve each exclusive note input back to its source, independent of cable order.
+ for(const [m,edge] of incoming){
+  if(m.type==='noteShift')continue;
+  let {key,from}=edge;
+  const shifts=[];
+  while(from.type==='noteShift'){
+   shifts.push(from);
+   const previous=incoming.get(from);
+   if(!previous)break;
+   ({key,from}=previous);
+  }
+  if(!notes.has(key))notes.set(key,[]);
+  notes.get(key).push({m,base:edge.base,shifts});
  }
  return {notes,kits,pulses,recipes,muted};
 }

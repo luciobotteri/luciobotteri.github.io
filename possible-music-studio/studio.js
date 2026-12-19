@@ -86,6 +86,7 @@ function readPatch(raw){
    for(const k of Object.keys(item.p)){
     const v=m.p[k];
     if(k==='shape'?!shapes.includes(v):!Number.isFinite(v))throw Error('value');
+    if(item.type==='noteShift'&&!Number.isInteger(v))throw Error('shift');
     if(spec[k]&&(v<spec[k][1]||v>spec[k][2]))throw Error('range');
     if((k==='scale'||k==='time')&&(v<=0||v>20))throw Error('scale');
     item.p[k]=v;
@@ -400,6 +401,7 @@ function ports(m){
 }
 function canMute(m){return 'send' in portMap(m)||m.type==='out'||(m.type==='rack'&&canMute(lastOf(m)))}
 function canBypass(m){
+ if(m.type==='noteShift')return true;
  const ports=portMap(m);
  return signal(m,'send')==='audio'&&'send' in ports&&Object.keys(ports).some(k=>!outputPort(k)&&!modKey(k)&&signal(m,k)==='audio');
 }
@@ -651,7 +653,7 @@ function edit(m,k){
  const form=liveForm(label,'<label class="pmWide" for="value">'+number(a)+' – '+number(b)+unit+
   '<input id="value" type="text" inputmode="decimal" autocomplete="off" required value="'+number(m.p[k])+'"></label>',()=>{
    const n=Number(input.value.trim().normalize('NFKC').replace(',','.'));
-   if(!input.value.trim()||!Number.isFinite(n)||n<a||n>b||k==='bits'&&!Number.isInteger(n)){
+   if(!input.value.trim()||!Number.isFinite(n)||n<a||n>b||(k==='bits'||m.type==='noteShift')&&!Number.isInteger(n)){
     input.setCustomValidity(tr('range',number(a),number(b)));return;
    }
    setParam(m,k,Math.round(n*100)/100);save();
@@ -724,7 +726,7 @@ document.addEventListener('keydown',e=>{
  const el=e.target,k=el.dataset.key;
  if(k&&['ArrowDown','ArrowUp','ArrowLeft','ArrowRight','Home','End'].includes(e.key)){
   e.preventDefault();
-  const m=modOf(el),[,a,b]=spec[k],step=k==='bits'?1:(e.shiftKey?.1:1)*(['rate','size','index'].includes(k)||k==='freq'&&m.p[k]<20?.1:1);
+  const m=modOf(el),[,a,b]=spec[k],step=(k==='bits'||m.type==='noteShift')?1:(e.shiftKey?.1:1)*(['rate','size','index'].includes(k)||k==='freq'&&m.p[k]<20?.1:1);
   const v=e.key==='Home'?a:e.key==='End'?b:m.p[k]+step*(['ArrowUp','ArrowRight'].includes(e.key)?1:-1);
   setParam(m,k,clamp(Math.round(v*100)/100,a,b));save();
  }else if(e.code==='Space'&&!e.repeat&&!el.closest('input,button,select')){

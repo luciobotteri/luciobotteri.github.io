@@ -27,19 +27,39 @@ function musicRouter(ctx,nodes,clock){
   const hz=n.item.p.freq;
   return Math.min(ctx.sampleRate*.46,note==null?hz:pitchHz(note)*hz/n.route.base);
  }
+ // Snapshot per destination, including when a queued event is replayed.
+ function shifted(n,event){
+  if(event.note==null)return event;
+  const path=n.route.shifts;
+  if(!path.length)return event;
+  const cache=event.transposed??=new Map();
+  if(cache.has(n))return cache.get(n);
+  let cents=event.note*100;
+  for(const m of path){
+   if(routes.muted(m)){cache.set(n,null);return null}
+   if(m.mode!=='bypass')cents+=1200*m.p.shiftOct+100*m.p.shiftSemi+m.p.shiftFine;
+  }
+  const result=cents<0||cents>12700?null:{...event,note:cents/100,transposed:undefined};
+  cache.set(n,result);
+  return result;
+ }
  function retune(n){
   const now=ctx.currentTime,events=queues.get(n.route.key)||[];
   for(const param of n.params.freq){
    hold(param);
+   if(n.keys?.length)param.setTargetAtTime(pitch(n,n.keys.at(-1).note),now,.009);
    for(const ev of events)if(ev.end>now){
-    const freq=pitch(n,ev.note);
+    const played=shifted(n,ev);if(!played)continue;
+    const freq=pitch(n,played.note);
     if(ev.time<=now)param.setTargetAtTime(freq,now,.009);
     else param.setValueAtTime(freq,ev.time);
    }
   }
   n.after.freq?.(n.item.p.freq);
  }
- function dispatch(n,event){
+ function dispatch(n,source){
+  const event=shifted(n,source);
+  if(!event)return;
   const {end,note,velocity}=event;
   const time=Math.max(ctx.currentTime,event.time),duration=end-time;
   if(duration<=0)return;
@@ -188,7 +208,7 @@ function musicRouter(ctx,nodes,clock){
   const drivers=new Map();
   for(const [key,targets] of routes.notes){
    const source=nodes.get(Number(key.split(':')[0]))?.item;
-   for(const t of targets)drivers.set(t.m.id,{key,base:t.base,muted:routes.muted(source)});
+   for(const t of targets)drivers.set(t.m.id,{key,base:t.base,shifts:t.shifts,muted:routes.muted(source)});
   }
   for(const [id,n] of nodes){
    if(n.fire){
@@ -203,7 +223,9 @@ function musicRouter(ctx,nodes,clock){
    if(!n.gate&&!n.playNote)continue;
    const route=drivers.get(id),old=n.route;
    if(!route&&!old)continue;
-   if(!reset&&!tempo&&route?.key===old?.key&&route?.muted===old?.muted)continue;
+   if(!reset&&!tempo&&route?.key===old?.key&&route?.muted===old?.muted){
+    n.route=route;continue;
+   }
    if(n.playNote){n.silence();n.route=route}
    else setVoice(n,route,initial);
    if(route&&!route.muted)for(const ev of queues.get(route.key)||[]){
@@ -220,19 +242,21 @@ function musicRouter(ctx,nodes,clock){
   const releases=[];
   for(const {m} of routes.notes.get(item.id+':send')||[]){
    const n=nodes.get(m.id),time=ctx.currentTime;
+   const played=shifted(n,{note,time,end:Infinity,velocity:100});
+   if(!played)continue;
    if(n.playNote){
-    releases.push(n.playNote({note,time,end:Infinity,velocity:100}));
+    releases.push(n.playNote(played));
     continue;
    }
    if(!n.gate||!n.route)continue;
    // Oscillator destinations are monophonic, with last-key priority.
    const keys=n.keys??=[];
-   const key={note};keys.push(key);
+   const key={note:played.note};keys.push(key);
    const soundKey=v=>{
     for(const param of n.params.freq)param.setTargetAtTime(pitch(n,v),ctx.currentTime,.001);
     n.gate.gain.setTargetAtTime(.78,ctx.currentTime,.003);
    };
-   soundKey(note);
+   soundKey(key.note);
    releases.push(()=>{
     const i=keys.indexOf(key);if(i<0||n.keys!==keys)return;
     keys.splice(i,1);

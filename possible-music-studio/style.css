@@ -789,3 +789,7 @@ button.termHelp:is(:hover,:focus-visible){color:var(--blue);background:var(--wel
  #cartridgeEditor .phraseField:has(output) output{position:static;grid-row:2}
  #cartridgeEditor :is(select,input){font-size:16px}
 }
+
+.shiftParams{justify-content:space-around;gap:3px}
+.shiftParams .param{flex-direction:column;gap:6px;flex:1;min-width:0}
+.shiftParams .value{align-items:center;text-align:center;font-size:12px}

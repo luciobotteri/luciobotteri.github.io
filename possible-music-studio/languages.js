@@ -224,6 +224,11 @@ nameHint|Lascia vuoto per usare il nome predefinito.|Leave blank to use the defa
 `);
 dictionary(`
 mute|Mute|Mute|Muet|Silenciar|静音|ミュート|음소거|Stummschalten
+noteShift|Note Shifter|Note Shifter|Transposeur|Transpositor|音符移调器|ノートシフター|노트 시프터|Notentransposer
+shiftOct|Ottave|Octaves|Octaves|Octavas|八度|オクターブ|옥타브|Oktaven
+shiftSemi|Semitoni|Semitones|Demi-tons|Semitonos|半音|半音|반음|Halbtöne
+shiftFine|Detune|Detune|Désaccord|Afinación|微调|微調整|미세 조정|Feinstimmung
+desc_noteShift|Traspone le nuove note. Quelle già in corso mantengono l’altezza.|Transposes new notes. Held notes keep their pitch.|Transpose les nouvelles notes sans changer les notes tenues.|Transporta las notas nuevas sin cambiar las sostenidas.|仅移调新音符，保持已按下的音高。|新しい音だけを移調します。|새 음만 조옮김합니다.|Transponiert neue Noten. Gehaltene Töne bleiben unverändert.
 modeActive|Attivo|Active|Actif|Activo|启用|有効|활성|Aktiv
 modeMuted|Muto|Muted|Muet|Silenciado|静音|ミュート|음소거|Stumm
 bypass|Bypass|Bypass|Contournement|Bypass|旁通|バイパス|바이패스|Bypass

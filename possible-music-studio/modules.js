@@ -10,6 +10,7 @@ const spec={},labels={},types={};
 // A custom instrument is an inventory item, never a product in the shop.
 Object.defineProperty(types,'rack',{value:{tone:'violet',ic:'Boxes',p:{},get label(){return tr('rack')}}});
 const ranges={
+ shiftOct:[-4,4,''],shiftSemi:[-12,12,''],shiftFine:[-100,100,' ct'],
  tune:[-50,50,' ct'],freq:[.05,20000,' Hz',true],level:[0,100,'%'],volume:[0,100,'%'],cutoff:[20,20000,' Hz',true],
  res:[-10,22,' dB'],rate:[.05,20,' Hz',true],spread:[0,70,' ct'],index:[0,12,''],tempo:[40,240,' BPM'],
  center:[20,18000,' Hz',true],boost:[-24,24,' dB'],wet:[0,100,'%'],delay:[5,1100,' ms',true],
@@ -25,6 +26,10 @@ function module(type,group,price,ic,p,options={}){
  types[type]={group,price,ic,p,ports,tone,w:310,h:158,...options};
 }
 module('soundModule','source',48,'Radio',{level:70,tune:0},{tone:'green',ports:{notes:[0,54],send:[100,54],level:[0,81]}});
+module('noteShift','phrases',16,'Music',{shiftOct:0,shiftSemi:0,shiftFine:0},{tone:'violet',ports:{notes:[0,54],send:[100,54]}});
+musicTypes.set('noteShift',{signal:'notes',create:()=>({}),read:()=>({}),
+ size:(_,compact)=>[compact?288:320,190],
+ face:m=>'<div class="params shiftParams">'+Object.keys(m.p).map(k=>knob(m,k)).join('')+'</div>'});
 module('miniKeys','phrases',12,'KeyboardMusic',{},{tone:'violet',ports:{send:[100,56]}});
 module('mix','utility',16,'SlidersVertical',{a:78,b:56},{w:222,h:282});
 module('osc','source',24,'AudioWaveform',{freq:220,shape:'sine',level:70},{h:204});

@@ -22,7 +22,7 @@ function signal(m,k){
 }
 function compatible(a,k,b,p){
  return outputPort(k)&&!outputPort(p)&&
-   (signal(a,k)===signal(b,p)||signal(a,k)==='trigger'&&p==='notes'||
+   (signal(a,k)===signal(b,p)||signal(a,k)==='trigger'&&p==='notes'&&startLeaf(b).type!=='noteShift'||
     signal(a,k)==='envelope'&&(!!modKey(p)||p==='in'&&startLeaf(b).type==='scope'));
 }
 function readInt(v,min,max){
