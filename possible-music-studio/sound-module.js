@@ -38,11 +38,32 @@ function soundFace(m){
  const {bank,program}=m.music;
  const options=gmGroups[lang].split('|').map((family,i)=>'<optgroup label="'+family+'">'+
   gmPrograms.slice(8*i,8*i+8).map((name,j)=>'<option value="'+(8*i+j)+'" '+(8*i+j===program?'selected':'')+'>'+name+'</option>').join('')+'</optgroup>').join('');
- return '<div class="pmFace soundFace"><label class="cartridge"><b>'+tr('gmBank')+'</b><select data-bank>'+
-  Object.entries(gmCartridges).map(([id,c])=>'<option value="'+id+'" '+(id===bank?'selected':'')+'>'+c.title+'</option>').join('')+
-  '</select></label><div class="gmInfo"><small>'+gmCaption(program)+'</small><span class="bankState" role="status">'+bankMessage(m)+'</span></div>'+
+ return '<div class="pmFace soundFace">'+cartridgeFace('bank',tr('gmBank'),gmCartridges[bank].title)+
+  '<div class="gmInfo"><small>'+gmCaption(program)+'</small><span class="bankState" role="status">'+bankMessage(m)+'</span></div>'+
   '<div class="gmSelect"><button data-gm="-1" aria-label="'+tr('gmVoice')+' −1">‹</button><select data-program aria-label="'+tr('gmVoice')+'">'+options+
   '</select><button data-gm="1" aria-label="'+tr('gmVoice')+' +1">›</button></div><div class="params">'+knob(m,'level')+knob(m,'tune')+'</div></div>';
+}
+function editSoundBank(m){
+ const box=openCartridge(m,item=>'<div class="cartridgeBody"><select data-bank aria-label="'+tr('gmBank')+'">'+
+  Object.entries(gmCartridges).map(([id,c])=>'<option value="'+id+'" '+(id===item.music.bank?'selected':'')+'>'+c.title+'</option>').join('')+
+  '</select><span class="bankState" role="status">'+bankMessage(item)+'</span></div>');
+ box.onchange=e=>{
+  if(!e.target.matches('[data-bank]'))return;
+  m.music.bank=e.target.value;
+  bankRetries.delete(m);
+  redrawMusic(m);
+  updateBank(m);
+ };
+ box.onclick=e=>{if(e.target.closest('[data-reload]'))retryBank(m)};
+}
+function updateBank(m){
+ if(!sound.graph&&!keyboardGraph)primeBank(m);
+ sound.update(m.id,'bank',m.music.bank);save();
+}
+function retryBank(m){
+ const id=bankRetries.get(m);
+ if(id){m.music.bank=id;redrawMusic(m)}
+ updateBank(m);
 }
 function setProgram(m,p){
  m.music.program=(p+128)%128;
@@ -57,7 +78,7 @@ musicTypes.set('soundModule',{
   if(typeof v.bank!=='string'||!Object.hasOwn(gmCartridges,v.bank))throw Error('bank');
   return {bank:v.bank,program:readInt(v.program,0,127)};
  },
- face:soundFace,size:()=>[384,298],build:buildSoundModule
+ cartridge:editSoundBank,face:soundFace,size:()=>[384,298],build:buildSoundModule
 });
 function keysFace(m){
  const oct=m.music.octave,base=(oct+1)*12;
@@ -99,22 +120,12 @@ async function pressKey(id,button){
 function initPlayableKeys(){
  rack.addEventListener('change',e=>{
   if(e.target.matches('[data-program]'))setProgram(modOf(e.target),+e.target.value);
-  if(e.target.matches('[data-bank]')){
-   const m=modOf(e.target);m.music.bank=e.target.value;
-   if(!sound.graph&&!keyboardGraph)primeBank(m);
-   sound.update(m.id,'bank',m.music.bank);save();
-  }
  });
  rack.addEventListener('click',e=>{
   const b=e.target.closest('button');if(!b)return;
   const d=b.dataset;
   if(d.gm)setProgram(modOf(b),modOf(b).music.program+(+d.gm));
-  if('reload' in d){
-   const m=modOf(b),id=bankRetries.get(m);
-   if(id){m.music.bank=id;redrawMusic(m);save()}
-   if(!sound.graph&&!keyboardGraph)primeBank(m);
-   sound.update(m.id,'bank',m.music.bank);
-  }
+  if('reload' in d)retryBank(modOf(b));
   if(d.oct){
    const m=modOf(b);endKeyboardAudio();m.music.octave=clamp(m.music.octave+(+d.oct),-1,8);
    redrawMusic(m);save();

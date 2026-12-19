@@ -84,7 +84,7 @@ function cycleTicks(device){
 function automaticPhrase(g,receivers){
  const output=generateOutput(g.music);
  for(const [item,index] of receivers)receivePhrase(item,index,output,g.music.recipe,true);
- const chart=$('#m'+g.id+' .phraseGraphs')||($('#rackRecipe')?.source===g&&$('#rackRecipe .phraseGraphs'));
+ const chart=$('#m'+g.id+' .phraseGraphs');
  if(chart)chart.innerHTML=graphs(g);
  save();
 }
@@ -102,7 +102,7 @@ function generateNow(g){
 function recipeName(r){
  return (r.scale==='customScale'?'':tones[r.root]+' ')+tr(r.scale);
 }
-const openRecipes=new WeakSet(),extraLengths=new WeakSet();
+const extraLengths=new WeakSet();
 const tracksUI=[
  ['notes','notes','blue',n=>n.value],
  ['pauses','phrasePauses','orange',n=>+!n.isPause],
@@ -167,34 +167,23 @@ function keepPreset(m){
  const snapshot=readRecipe(m.music.recipe);
  askTitle(tr('phraseSave'),m.music.presetName||'Mattino',title=>{
   sessionStore.addRecord(title,sessionStore.storedPreset(snapshot));
-  m.music.presetName=title;modal.close();changeMusic(m);
+  m.music.presetName=title;changeMusic(m);editRecipe(m);
  });
 }
 function recipeCaption(m){return escapeName(recipeName(m.music.recipe))+' · '+m.music.recipe.density+'%'}
 function genFace(m){
- const open=openRecipes.has(m);
- return '<div class="pmFace pmGen"><section class="cartridge">'+
-  '<div class="pmLine">'+editButton('recipe','<b>'+escapeName(m.music.presetName||'Mattino')+'</b><small>'+recipeCaption(m)+'</small>'+icon('ChevronDown'),tr('recipe'),'class="pmRecipe" aria-expanded="'+open+'"')+termHelp('density')+'</div>'+
-  (open?cartridgeFields(m):'')+'</section>'+
+ return '<div class="pmFace pmGen">'+cartridgeFace('recipe',m.music.presetName||'Mattino',recipeCaption(m),termHelp('density'))+
   '<div class="phraseGraphs">'+graphs(m)+'</div><div class="pmLine">'+
   editButton('auto','↻ '+tr('autoLoop'),tr('autoLoop'),'aria-pressed="'+m.music.auto+'"')+termHelp('autoLoop')+
   editButton('generate',tr('generate'),tr('generate'),'class="primary"')+'</div></div>';
 }
 function editRecipe(m){
- if(!$('#m'+m.id+' .pmGen')){
-  // The exposed cartridge on a closed rack uses the same controls.
-  openRecipes.add(m);
-  dialog(tr('recipe'),'<div id="rackRecipe">'+genFace(m)+'</div>');
-  const box=$('#rackRecipe');box.source=m;
-  box.onclick=e=>{
-   const b=e.target.closest('[data-music]');if(!b)return;
-   if(b.dataset.music==='recipe')modal.close();else generatorClick(m,b.dataset);
-  };
-  box.oninput=e=>recipeInput(m,e.target);
-  return;
- }
- if(openRecipes.has(m))openRecipes.delete(m);else openRecipes.add(m);
- redrawMusic(m);
+ const box=openCartridge(m,cartridgeFields);
+ box.onclick=e=>{
+  const b=e.target.closest('button[data-music]');if(!b)return;
+  generatorClick(m,b.dataset);
+ };
+ box.oninput=e=>recipeInput(m,e.target);
 }
 function recipeInput(m,field){
  const box=field.closest('.cartridgeBody');if(!box||!field.name)return;
@@ -214,17 +203,19 @@ function recipeInput(m,field){
  }catch{alert.textContent=tr('badRecipe');return}
  alert.textContent='';save();
  box.querySelector('.presetShelf').outerHTML=presetShelf(m);
- box.parentNode.querySelector('.pmRecipe small').innerHTML=recipeCaption(m);
+ const summary=$('#m'+m.id+' .pmRecipe small');
+ if(summary){
+  summary.innerHTML=recipeCaption(m);
+  const button=summary.closest('button');
+  button.title=tr('recipe')+' · '+button.querySelector('b').textContent+' · '+summary.textContent;
+  button.setAttribute('aria-label',button.title);
+ }
  box.querySelectorAll('[data-tone]').forEach(b=>b.setAttribute('aria-pressed',scaleNotes(r).includes(+b.dataset.tone)));
  box.querySelector('[name=root]').disabled=r.scale==='customScale';
 }
-document.addEventListener('input',e=>{
- if(e.target.closest('.unit .cartridgeBody'))recipeInput(modOf(e.target),e.target);
-});
 function generatorClick(m,d){
  const device=m.music,r=device.recipe;
  switch(d.music){
-  case 'recipe':return editRecipe(m);
   case 'generate':return generateNow(m);
   case 'keepPreset':return keepPreset(m);
   case 'auto':device.auto=!device.auto;break;
@@ -247,4 +238,4 @@ function generatorClick(m,d){
  changeMusic(m);
 }
 musicTypes.set('generator',{signal:'phrases',create:newGenerator,read:readGenerator,readRecipe,toPM:recipePM,fromPM:recipeFromPM,
- size:m=>[396,290+(openRecipes.has(m)?383+((extraLengths.has(m)||m.music.recipe.durations.length>4)?144:0):0)],face:genFace,click:generatorClick});
+ cartridge:editRecipe,size:()=>[396,290],face:genFace,click:generatorClick});

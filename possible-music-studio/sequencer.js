@@ -115,8 +115,8 @@ function redrawMusic(m){
    unit.style.height=h+'px';unit.style.zIndex=++topIndex;cables();
   }
  }
- const box=$('#rackRecipe');
- if(box?.source===m)box.innerHTML=genFace(m);
+ const box=$('#cartridgeEditor');
+ if(modal.open&&box?.source===m)box.refresh();
  if(m.type==='generator')for(const button of all('[data-source="'+m.id+'"] [data-music=auto]'))button.setAttribute('aria-pressed',String(m.music.auto));
 }
 function changeMusic(m,rebuild=false){
@@ -350,6 +350,7 @@ function configureLoop(m){
 function musicClick(e){
  const b=e.target.closest('button[data-music]');if(!b)return;
  const m=modOf(b),d=b.dataset,action=d.music;
+ if(action==='recipe'||action==='bank')return musicTypes.get(m.type).cartridge(m);
  if(m.type==='generator'||m.type==='drumKit')return musicTypes.get(m.type).click(m,d);
  const c=bankLoop(m);
  if(action==='loop'){m.music.selected=+d.loop;changeMusic(m)}

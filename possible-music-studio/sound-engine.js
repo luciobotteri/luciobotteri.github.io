@@ -31,6 +31,8 @@ function reportBank(item,status){
  bankStatus.set(item,status);
  const el=document.querySelector('#m'+item.id+' .bankState');
  if(el)el.innerHTML=bankMessage(item);
+ const editor=document.querySelector('#cartridgeEditor');
+ if(editor?.source===item)editor.querySelector('.bankState').innerHTML=bankMessage(item);
 }
 // Prime downloads while the musician wires the module on a stopped desk.
 const bankRetries=new WeakMap();
