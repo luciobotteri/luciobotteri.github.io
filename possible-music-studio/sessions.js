@@ -9,13 +9,21 @@ const sessionStore=(()=>{
  const prefix='possibleMusicStudio.library.v1.';
  const uid=()=>crypto.randomUUID?.()||'10000000-1000-4000-8000-100000000000'.replace(/[018]/g,c=>
    (+c^crypto.getRandomValues(new Uint8Array(1))[0]&(15>>+c/4)).toString(16));
- const isSong=r=>!r.deleted&&!r.patch.clip;
+ const isSong=r=>!r.deleted&&!r.patch.clip&&!r.patch.preset;
  const current=()=>book.rows.find(row=>row.id===book.current&&isSong(row));
  const available=()=>book.rows.filter(isSong);
  const clips=()=>book.rows.filter(r=>!r.deleted&&r.patch.clip);
  // Same private owner/revision rules, distinct record type. The sentinel also
  // makes legacy clients reject a clip instead of saving it as an empty desk.
+ const presets=()=>book.rows.filter(r=>!r.deleted&&r.patch.preset);
+ function storedPreset(recipe){
+  return {format:'pm-recipe',version:1,items:[{type:'pm-recipe'}],links:[],cash:0,next:1,preset:readRecipe(recipe)};
+ }
  function decodeRow(raw){
+  if(raw?.format==='pm-recipe'){
+   if(raw.version!==1)throw Error('version');
+   return storedPreset(raw.preset);
+  }
   if(raw?.format!=='pm-clip')return readPatch(raw);
   if(![1,2].includes(raw.version)||!['seq','drums'].includes(raw.clip?.kind))throw Error('version');
   return storedClip(readClip(raw.clip,raw.clip.kind));
@@ -26,7 +34,7 @@ const sessionStore=(()=>{
  function addRecord(title,patch){
   if(!book.user)return;
   const row=rowFor(title,patch);book.rows.push(row);changed(row);
-  if(!patch.clip)activate(row);
+  if(!patch.clip&&!patch.preset)activate(row);
   return row;
  }
  function editClip(row,title){
@@ -261,7 +269,7 @@ const sessionStore=(()=>{
     if(r===current()&&(drag||sound.graph||inside()||modal.open&&!$('#sessionPanel'))){invalid=true;return true}
     return false;
   });
-  if(b.rows.some(r=>r.revision&&isSong(r)))b.rows=b.rows.filter(r=>r.revision||r.dirty||r.patch.clip);
+  if(b.rows.some(r=>r.revision&&isSong(r)))b.rows=b.rows.filter(r=>r.revision||r.dirty||r.patch.clip||r.patch.preset);
   if(!available().length)b.rows.push(rowFor(tr('untitled'),initial(),false));
   if(!current())b.current=available().sort((x,y)=>y.stamp-x.stamp)[0].id;
   if(current()!==before)activate(current());
@@ -295,6 +303,6 @@ const sessionStore=(()=>{
  // Back/forward cache can resurrect a previous visit, even after sign-out in another tab.
  window.addEventListener('pageshow',e=>{if(e.persisted)location.reload()});
  paintHeader();
- return {current,clips,editClip,addRecord,storedClip,saveCurrent,savePreferences,switchUser,paintHeader,library,sync,
+ return {current,presets,storedPreset,clips,editClip,addRecord,storedClip,saveCurrent,savePreferences,switchUser,paintHeader,library,sync,
   user:()=>book.user,unsaved:()=>book.rows.some(r=>r.dirty),status:()=>book.phase};
 })();

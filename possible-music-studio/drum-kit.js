@@ -84,25 +84,69 @@ function kitFace(m){
     editButton('muteVoice','M',tr('mute')+' · '+name,'data-ch="'+channel+'" aria-pressed="'+!!voice?.mute+'" '+(key===null?'disabled':''))+'</div>';
   }).join('')+'</div>';
 }
+// Preview the dry voice only while stopped. Never emit a trigger or start the clock.
+let auditionId=0,stopVoice=null;
+function endAudition(){
+ auditionId++;
+ stopVoice?.();
+ stopVoice=null;
+}
+async function auditionKit(m,key){
+ endAudition();
+ if(key===null||sound.graph||m.mode==='mute')return;
+ const mix=m.music.voices[key]||defaultKitMix(),id=auditionId;
+ if(mix.mute||!mix.volume)return;
+ try{
+  const ctx=sound.ctx ||= new (window.AudioContext||window.webkitAudioContext)();
+  await ctx.resume();
+  if(sound.graph||id!==auditionId)return;
+  const source=ctx.createBufferSource(),amp=ctx.createGain(),pan=ctx.createStereoPanner();
+  source.buffer=drumBuffer(ctx,key);
+  amp.gain.value=.26*mix.volume/100;
+  pan.pan.value=mix.pan/100;
+  source.connect(amp).connect(pan).connect(ctx.destination);
+  source.onended=()=>{
+   source.disconnect();amp.disconnect();pan.disconnect();
+   if(id===auditionId)stopVoice=null;
+  };
+  stopVoice=()=>{
+   amp.gain.setTargetAtTime(0,ctx.currentTime,.003);
+   source.stop(ctx.currentTime+.02);
+  };
+  source.start();
+ }catch{notice(tr('noaudio'))}
+}
 function changeKit(m,d){
  const channel=+d.ch;
  const {key}=kitRows(m)[channel-1];
  function commit(){
-  sound.update(m.id,'mix');sound.graph?.refreshRoutes();save();redrawMusic(m);
+  if(d.music==='assign'&&sound.graph)sound.graph.refreshRoutes();
+  else sound.update(m.id,'mix');
+  save();redrawMusic(m);
  }
  if(d.music==='assign'){
   const opts=[['',tr('followDrum')],...kitNames.map((name,i)=>[i+27,(i+27)+' · '+name])];
   const mapping=m.music.mapping[channel-1];
   if(mapping!==null&&!kitNames[mapping-27])opts.push([mapping,kitName(mapping)]);
-  musicForm(tr('channel')+' '+channel,selectField('key','voice',mapping??'',opts),form=>{
-   m.music.mapping[channel-1]=form.get('key')===''?null:+form.get('key');commit();
-  });
+  const choices=opts.map(([id,label])=>`<label><input type="radio" name="key" value="${id}" ${id===(mapping??'')?'checked':''}><span>${escapeName(label)}</span></label>`).join('');
+  const form=liveForm(tr('channel')+' '+channel+' · '+tr('voice'),
+   '<div class="pmWide voiceChoices">'+choices+'</div>',f=>{
+    m.music.mapping[channel-1]=f.get('key')===''?null:+f.get('key');
+    commit();
+    if(!sound.graph)auditionKit(m,kitRows(m)[channel-1].key);
+   });
+  const selected=form.querySelector(':checked');
+  selected.focus({preventScroll:true});
+  selected.scrollIntoView({block:'nearest'});
  }else if(key!==null){
   const v=m.music.voices[key]||defaultKitMix();
   if(d.music==='muteVoice'){
    m.music.voices[key]={...v,mute:!v.mute};commit();
   }else if(d.music==='voiceMix'){
-   musicForm(kitName(key),numberField('volume','volume',v.volume,0,100)+numberField('pan','pan',v.pan,-100,100),form=>{
+   const slider=(k,min)=>`<div class="pmWide mixSlider"><div class="fieldTitle"><label for="field-${k}">${tr(k)}</label>${termHelp(k)}</div><output>${v[k]}%</output>
+    <input type="range" id="field-${k}" name="${k}" min="${min}" max="100" value="${v[k]}"></div>`;
+   liveForm(kitName(key),slider('volume',0)+slider('pan',-100),(form,target)=>{
+    target.parentElement.querySelector('output').textContent=target.value+'%';
     m.music.voices[key]={...v,volume:+form.get('volume'),pan:+form.get('pan')};commit();
    });
   }

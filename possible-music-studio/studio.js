@@ -29,11 +29,28 @@ function make(id,type,n,x,y,cx,cy,params={}){
   if(musicTypes.has(type))m.music=musicTypes.get(type).create();
   return m;
 }
-function initial(){
+function instrumentBase(){
   return {bpm:120,cash:99999,next:10,items:[
    make(1,'osc',1,0,0,0,0),make(2,'osc',2,0,252,0,230,{freq:330,level:60,shape:'triangle'}),
    make(3,'mix',1,405,87,242,0),make(4,'scope',1,735,0,0,485),make(5,'out',1,735,306,242,230)
   ],links:[[1,3,'a'],[2,3,'b'],[3,4,'in'],[3,5,'in']].map(([from,to,port],j)=>({id:6+j,from,to,port}))};
+}
+function initial(){
+ const project=instrumentBase();
+ for(let i=0;i<2;i++){
+  const y=i*(phone()?620:434),osc=project.items[i];
+  const generator=make(project.next++,'generator',i+1,-930,y,-906,y);
+  const seq=make(project.next++,'seq',i+1,-495,y,-484,y);
+  osc.y=y+38;osc.cy=y+38;
+  // Complementary registers keep the two voices distinct at concert tuning.
+  if(i)for(const note of bankLoop(seq).notes)note.value-=12;
+  const notes={id:project.next++,from:seq.id,to:osc.id,port:'notes'};
+  tuneCable(notes,osc);
+  project.items.push(generator,seq);
+  project.links.push({id:project.next++,from:generator.id,to:seq.id,port:'phrases'},notes);
+ }
+ project.items[3].cy=618;
+ return project;
 }
 function readPatch(raw){
  // Rebuild only supported fields. A synced patch is data, never UI markup.
@@ -153,7 +170,7 @@ async function toggleAudio(pause=false){
  try{
   if(sound.graph){sound.stop(pause===true);resetPlayheads();paint()}
   else{
-   await sound.start();
+   endAudition();await sound.start();
    if(!hasConnectedOutput())notice(tr('noout'));
    requestAnimationFrame(animate);
   }
@@ -200,7 +217,44 @@ function setTab(next,full=false){
 function removeLinks(id){
  for(const l of [...state.links])if(l.from===id&&l.dock)releasePart(byId(l.to),byId(id));
  state.links=state.links.filter(l=>l.from!==id&&l.to!==id)}
-function place(m,drop=null){
+// Preview is purely visual. Resolve the ports again on release.
+function insertionPlan(m,link){
+ if(!link||inside()||link.dock||link.from===m.id||link.to===m.id)return;
+ const from=byId(link.from),to=byId(link.to),source=link.source||'send';
+ const ports=Object.keys(portMap(m));
+ const inputs=ports.filter(k=>!outputPort(k)&&!modKey(k)&&compatible(from,source,m,k)&&
+  !state.links.some(l=>l.to===m.id&&l.port===k));
+ const outputs=ports.filter(k=>outputPort(k)&&compatible(m,k,to,link.port));
+ if(inputs.length!==1||outputs.length!==1)return;
+ // Don't feed the new signal into other, already audible destinations.
+ if(state.links.some(l=>l.from===m.id&&(l.source||'send')===outputs[0]))return;
+ const first={id:state.next,from:link.from,to:m.id,port:inputs[0]};
+ if(link.source)first.source=link.source;
+ const last={...link,from:m.id};
+ delete last.source;
+ if(outputs[0]!=='send')last.source=outputs[0];
+ tuneCable(first,m);
+ try{validateEdges(m.active?active():[...active(),m],[...state.links.filter(l=>l!==link),first,last])}
+ catch{return}
+ return {first,last};
+}
+function previewInsertion(m,e){
+ const old=svg.querySelector('.insertHere');
+ const hits=m?document.elementsFromPoint(e.clientX,e.clientY).filter(el=>el.matches('#cables path.hit')):[];
+ const options=hits.filter(el=>insertionPlan(m,state.links.find(l=>l.id===+el.dataset.link)));
+ const hit=options.length===1?options[0]:null;
+ if(old!==hit){old?.classList.remove('insertHere');hit?.classList.add('insertHere')}
+ return hit?+hit.dataset.link:null;
+}
+function insertOnCable(m,id){
+ const index=state.links.findIndex(l=>l.id===id);
+ const plan=insertionPlan(m,state.links[index]);
+ if(!plan)return;
+ state.next++;
+ state.links.splice(index,1,plan.first,plan.last);
+ return plan.first.id;
+}
+function place(m,drop=null,wireId=null){
  const reposition=!!drop&&m.active;
  const add=!!drop||!m.active;
  if(!add){removeLinks(m.id);m.active=false}
@@ -231,7 +285,9 @@ function place(m,drop=null){
   }
   compact=layout;m.active=true;
  }
- save();if(!reposition)sound.sync();
+ const feed=wireId&&insertOnCable(m,wireId);
+ if(!reposition||feed)sound.sync(false,feed);
+ save();
  if(add){
   if(drop){
    refresh();
@@ -533,11 +589,11 @@ function editLink(l){
  if(!l)return;
  const mod=modKey(l.port);
  const depth=mod?'<div class="endpoints"><label for="depth">'+tr('depth')+'</label><b id="amount"></b></div><input id="depth" type="range" min="-100" max="100" step=".1" value="'+l.depth+'">':'';
- const convert=canChangeMount(l)?'<button class="option secondary" data-convert="'+(l.dock?'wire':'attach')+'">'+
+ const convert=canChangeMount(l)?'<button class="secondary" data-convert="'+(l.dock?'wire':'attach')+'">'+
   icon(l.dock?'Cable':'Link2')+tr(l.dock?'asWire':'attachPart')+'</button>':'';
  const cut=inside()?'':'<button class="danger secondary" data-cut="'+l.id+'">'+icon('Unplug')+tr('cut')+'</button>';
- dialog(linkTitle(l),'<p>'+linkText(l)+'</p>'+depth+convert+
-  '<div class="actions">'+cut+'<button data-close class="primary">'+tr('done')+'</button></div>');
+ dialog(linkTitle(l),'<p>'+linkText(l)+'</p>'+depth+
+  '<div class="linkOptions">'+convert+cut+'</div><div class="actions"><button data-close class="primary">'+tr('done')+'</button></div>');
  if(convert){
   const button=modal.querySelector('[data-convert]');
   button.onclick=e=>{
@@ -584,16 +640,16 @@ function menu(m){
 }
 function edit(m,k){
  const [label,a,b,unit]=spec[k];
- dialog(label,'<form><label for="value">'+number(a)+' – '+number(b)+unit+'</label><input id="value" type="text" inputmode="decimal" autocomplete="off" required value="'+number(m.p[k])+'"><div class="actions"><button type="button" class="secondary" data-close>'+tr('cancel')+'</button><button class="primary" type="submit">'+tr('apply')+'</button></div></form>');
- const input=$('#value');input.select();
+ const form=liveForm(label,'<label class="pmWide" for="value">'+number(a)+' – '+number(b)+unit+
+  '<input id="value" type="text" inputmode="decimal" autocomplete="off" required value="'+number(m.p[k])+'"></label>',()=>{
+   const n=Number(input.value.trim().normalize('NFKC').replace(',','.'));
+   if(!input.value.trim()||!Number.isFinite(n)||n<a||n>b||k==='bits'&&!Number.isInteger(n)){
+    input.setCustomValidity(tr('range',number(a),number(b)));return;
+   }
+   setParam(m,k,Math.round(n*100)/100);save();
+  });
+ const input=form.querySelector('#value');input.select();
  input.oninput=()=>input.setCustomValidity('');
- modal.querySelector('form').onsubmit=e=>{
-  e.preventDefault();const n=Number(input.value.trim().normalize('NFKC').replace(',','.'));
-  if(!input.value.trim()||!Number.isFinite(n)||n<a||n>b||k==='bits'&&!Number.isInteger(n)){
-   input.setCustomValidity(tr('range',number(a),number(b)));input.reportValidity();return;
-  }
-  setParam(m,k,Math.round(n*100)/100);save();modal.close();
- };
 }
 $('#help').onclick=()=>dialog(tr('help'),[8,9,1,2,3,4,5,6,7].map(i=>'<p>'+tr('h'+i)+'</p>').join('')+'<div class="actions"><button class="primary" data-close>'+tr('close')+'</button></div>');
 function modOf(el){
@@ -643,7 +699,7 @@ svg.addEventListener('contextmenu',e=>{
  e.preventDefault();openLink(target);
 });
 document.addEventListener('keydown',e=>{
- if(modal.open)return;
+ if(modal.open||termDialog.open)return;
  const target=e.target.closest('#cables [data-link]');
  if(target&&['Enter',' ','Delete','Backspace'].includes(e.key)){
   e.preventDefault();
@@ -682,10 +738,11 @@ $field.addEventListener('pointerdown',e=>{
  if(e.button!==0)return;
  const t=e.target,j=t.closest('.jack'),m=modOf(t),slider=t.closest('[data-key]');
  if(j&&inside())return;
- if(!j&&t.closest('button,select,.hit'))return;
+ if(!j&&t.closest('button,select,input,textarea,.hit'))return;
  pointers.set(e.pointerId,[e.clientX,e.clientY]);
  if(pointers.size===2){
-   for(const target of drag?.targets||[])target.el.classList.remove('moving');
+   for(const target of drag?.targets||[])target.el.classList.remove('moving','inserting');
+   previewInsertion(null);
    $('#marquee').hidden=true;
    drag={kind:'pinch',distance:pinch(),z:scene.z};
    $field.setPointerCapture(e.pointerId);return;
@@ -733,7 +790,11 @@ function handleMove(e){
     const x=start[0]+dx/scene.z,y=start[1]+dy/scene.z;
     move(item,x,y);el.classList.add('moving');el.style.left=x+'px';el.style.top=y+'px';
    }
-   cables();
+   if(d.targets.some(t=>state.links.some(l=>l.to===t.item.id||l.from===t.item.id)))cables();
+   if(d.targets.length===1&&!d.toggle){
+    d.wireId=previewInsertion(d.m,e);
+    d.unit.classList.toggle('inserting',!!d.wireId);
+   }
  }else if(d.kind==='control'){
    const f=d.rail?(d.horizontal?(e.clientX-d.rect.left)/d.rect.width:(d.rect.bottom-e.clientY)/d.rect.height):d.start+(dx-dy)/(e.shiftKey?1350:180);
    setParam(d.m,d.k,fromRatio(d.k,clamp(f,0,1)));
@@ -753,7 +814,10 @@ function finish(e){
  drag=null;
  if(d.kind==='box')$('#marquee').hidden=true;
  if(d.kind==='move'){
-  for(const target of d.targets)target.el.classList.remove('moving');
+  for(const target of d.targets)target.el.classList.remove('moving','inserting');
+  const accepted=d.wireId&&e.type==='pointerup'&&previewInsertion(d.m,e)===d.wireId;
+  previewInsertion(null);
+  if(accepted)return place(d.m,canvasPoint(e),d.wireId);
   if(!d.moved&&d.toggle&&e.type==='pointerup')togglePicked(d.m.id);
  }
  if(d.kind==='wire'){

@@ -63,7 +63,7 @@ function timeline(ctx,project,offline,offset){
   views.clear();
  }
  rebase(offset,offline?0:.035);
- function track(id,step,duration,event){
+ function track(id,step,duration,event,priority=1){
   let i;
   const pending=[];
   function seek(beat){i=Math.max(0,Math.ceil(beat/step-1e-6));pending.length=0}
@@ -78,11 +78,16 @@ function timeline(ctx,project,offline,offset){
    }
    while(pending.length&&timeAt(pending[0].beat)<=ctx.currentTime)views.set(id,pending.shift().cursor);
   }
-  seek(now());tracks.set(id,{schedule,seek});
+  seek(now());tracks.set(id,{schedule,seek,priority});
  }
  function tick(){
   const until=offline?ctx.length/ctx.sampleRate/period:now()+.085/period;
-  for(const entry of tracks.values())entry.schedule(until);
+  // Interleave the lookahead by 32nd, so a later generation cannot
+  // overwrite a phrase before earlier attacks have been scheduled.
+  const entries=[...tracks.values()].sort((a,b)=>a.priority-b.priority);
+  if(!offline)for(let edge=Math.floor(now()*8)/8;edge<until;edge+=.125)
+   for(const entry of entries)entry.schedule(edge);
+  for(const entry of entries)entry.schedule(until);
  }
  function start(){
   tick();

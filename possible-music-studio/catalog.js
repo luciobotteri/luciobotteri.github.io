@@ -49,7 +49,7 @@ function showProducts(){
   const b=$('[data-buy=mix]');b.textContent=tr('buy')+' · '+formatCredits(mixPrice(mixCount));b.disabled=state.cash<mixPrice(mixCount);
  };
 }
-function buy(type,drop=null){
+function buy(type,drop=null,wireId=null){
  const cost=price({type,inputs:mixCount});if(state.cash<cost)return;
  if(type==='drumMachine')return buyMachine(drop);
  const n=1+Math.max(0,...definitions(state.items).filter(i=>i.type===type).map(i=>i.n));
@@ -58,7 +58,7 @@ function buy(type,drop=null){
   m.inputs=mixCount;m.p=newMixParams(mixCount);
  }
  m.active=false;state.items.push(m);state.cash-=cost;
- if(drop){place(m,drop);notice(displayName(m) +' · −'+formatCredits(cost));return}
+ if(drop){place(m,drop,wireId);notice(displayName(m) +' · −'+formatCredits(cost));return}
  save();catalog();
  dialog(moduleName(m),'<p>'+tr('bought',formatCredits(cost))+'</p><div class="actions"><button data-close class="secondary">'+tr('stay')+'</button><button class="primary" data-place="'+m.id+'">'+tr('add')+'</button></div>');
 }
@@ -117,6 +117,7 @@ let catalogDrag=null;
 function cancelCatalogDrag(){
  const d=catalogDrag;
  catalogDrag=null;
+ previewInsertion(null);
  if(d?.card.hasPointerCapture(d.id))d.card.releasePointerCapture(d.id);
  $('#dropGhost').hidden=true;
  $('#field').classList.remove('dropping');
@@ -145,10 +146,18 @@ function initCatalogDrag(){
    d.started=true;
    ghost.textContent=d.type?types[d.type].label+' · '+formatCredits(price({type:d.type,inputs:mixCount})):displayName(d.existing);
    ghost.hidden=false;
+   if(d.existing)d.preview=d.existing;
+   else if(!types[d.type].assembly){
+    d.preview=make(state.next,d.type,1,0,0,0,0);
+    d.preview.active=false;
+    if(d.type==='mix')d.preview.inputs=mixCount;
+   }
   }
   ghost.style.left=clamp(e.clientX+10,4,innerWidth-ghost.offsetWidth-6)+'px';
   ghost.style.top=clamp(e.clientY-52,4,innerHeight-ghost.offsetHeight-6)+'px';
   const ok=overDesk(e);
+  d.wireId=previewInsertion(ok&&d.preview,e);
+  ghost.classList.toggle('inserting',!!d.wireId);
   ghost.classList.toggle('valid',ok);
   $('#field').classList.toggle('dropping',ok);
  });
@@ -156,12 +165,13 @@ function initCatalogDrag(){
   const d=catalogDrag;
   if(!d||d.id!==e.pointerId)return;
   const accepted=d.started&&overDesk(e)&&d.card.isConnected;
+  const wireId=accepted&&d.wireId&&previewInsertion(d.preview,e)===d.wireId?d.wireId:null;
   cancelCatalogDrag();
   if(!accepted)return;
   const point=canvasPoint(e);
   clearSelection();choose(null);
-  if(d.type)buy(d.type,point);
-  else place(d.existing,point);
+  if(d.type)buy(d.type,point,wireId);
+  else place(d.existing,point,wireId);
  });
  for(const event of ['pointercancel','lostpointercapture'])panel.addEventListener(event,e=>{
   if(catalogDrag?.id===e.pointerId)cancelCatalogDrag();

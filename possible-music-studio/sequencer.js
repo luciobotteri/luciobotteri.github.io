@@ -21,7 +21,7 @@ function readClip(raw,kind){
    value:readInt(n.value,0,127),length:readInt(n.length,1,32),velocity:readInt(n.velocity,1,127),
    isPause:!!n.isPause,locked:!!n.locked
   }));
-  if(raw.recipe)out.recipe=musicTypes.get('generator').read(raw.recipe);
+  if(raw.recipe)out.recipe=musicTypes.get('generator').readRecipe(raw.recipe);
  }else Object.assign(out,musicTypes.get(kind).decode(raw));
  return out;
 }
@@ -89,14 +89,10 @@ function locateLoop(bank,tick){
  while(pos>=lengths[i])pos-=lengths[i++];
  return {index:bank.chain?i:bank.selected,pos};
 }
-function playMelody({item,clip,index,pos,time,step,trigger}){
- for(const [i,n] of clip.notes.entries()){
-  if(pos===0){
-   if(!n.isPause)trigger(item,'send',n.value,time,step*n.length*.97,n.velocity);
-   return {index,i};
-  }
-  pos-=n.length;if(pos<0)break;
- }
+function playMelody({item,clip,index,i,time,step,trigger}){
+ const n=clip.notes[i];
+ if(!n.isPause)trigger(item,'send',n.value,time,step*n.length*.97,n.velocity);
+ return {index,i};
 }
 function resetPlayheads(){
  for(const el of all('.pmPlaying'))el.classList.remove('pmPlaying');
@@ -112,7 +108,15 @@ function markPlayhead(m,{index,i}){
 }
 function redrawMusic(m){
  const el=$('#m'+m.id+' .pmFace');
- if(el)el.outerHTML=musicTypes.get(m.type).face(m);
+ if(el){
+  const unit=el.closest('.unit'),h=size(m)[1];
+  el.outerHTML=musicTypes.get(m.type).face(m);
+  if(unit.style.height!==h+'px'){
+   unit.style.height=h+'px';unit.style.zIndex=++topIndex;cables();
+  }
+ }
+ const box=$('#rackRecipe');
+ if(box?.source===m)box.innerHTML=genFace(m);
  if(m.type==='generator')for(const button of all('[data-source="'+m.id+'"] [data-music=auto]'))button.setAttribute('aria-pressed',String(m.music.auto));
 }
 function changeMusic(m,rebuild=false){
@@ -128,6 +132,39 @@ function changeMusic(m,rebuild=false){
  if(rebuild||!sound.graph)sound.sync();
  save();redrawMusic(m);
  if(m.type==='drums')for(const kit of visibleItems().filter(x=>x.type==='drumKit'))redrawMusic(kit);
+}
+// D32: the generator sends a complete value. Only a local step lock
+// can protect an edit in the overlap. Never share mutable notes with the source.
+function receivePhrase(m,index,output,recipe,automatic=false){
+ const clip=m.music.loops[index];
+ const count=Math.min(clip.notes.length,output.length);
+ const changes=[];
+ for(let i=0;i<count;i++){
+  const n=clip.notes[i],incoming=output[i];
+  if(n.locked)continue;
+  if(n.value!==incoming.value||n.velocity!==incoming.velocity||
+     n.length!==incoming.length||n.isPause!==incoming.isPause)changes.push(i);
+ }
+ // A resend that changes nothing must not consume the last undo.
+ if(!changes.length)return false;
+ if(automatic)undoSteps.delete(clip);else rememberLoop(m,index);
+ for(const i of changes)clip.notes[i]={...output[i],locked:false};
+ clip.recipe=structuredClone(recipe);
+ if(index===m.music.selected){
+  const face=$('#m'+m.id+' .melody');
+  if(automatic&&face?.querySelector('.stepStrip:focus-within')){
+   // Keep the live slider under the pointer while the phrase changes.
+   const copy=document.createElement('div');copy.innerHTML=seqFace(m);
+   for(const selector of ['.pmHeader','.pmNotes','.pitchShift','.pmFooter','.stepStrip strong'])
+    face.querySelector(selector).replaceWith(copy.querySelector(selector));
+   for(const field of face.querySelectorAll('.stepStrip input')){
+    const next=copy.querySelector('[name="'+field.name+'"]');
+    field.value=next.value;delete field.dataset.editing;
+   }
+   face.querySelector('output').textContent=copy.querySelector('output').textContent;
+  }else redrawMusic(m);
+ }
+ return true;
 }
 function rememberLoop(m,i=m.music.selected){
  const loop=m.music.loops[i];undoSteps.set(loop,structuredClone(loop));
@@ -155,7 +192,7 @@ function loopBar(m){
 function loopHeader(m){
  const c=bankLoop(m),name=loopText(m);
  return `<div class="pmHeader">${editButton('configure',escapeName(name),name+' · '+tr('edit'),'class="pmName"')}
- ${editButton('configure',countClip(c)+' × 1/'+c.division,tr('loopSetup'))}
+ ${editButton('configure',(c.kind==='seq'?countClip(c)+' · '+c.notes.reduce((sum,n)=>sum+n.length,0)+' × ':countClip(c)+' × ')+'1/'+c.division,tr('loopSetup'))}
  ${btn('configure','SlidersHorizontal','loopSetup')}</div>`;
 }
 function loopFooter(m){
@@ -167,24 +204,56 @@ function loopFooter(m){
  ${btn('saveClip','Cloud','saveClip')}
  </div>`;
 }
+function canShift(clip,delta){
+ return clip.notes.every(n=>n.value+delta>=0&&n.value+delta<=127);
+}
+function transposeLoop(m,delta){
+ const clip=bankLoop(m);
+ if(!canShift(clip,delta))return;
+ rememberLoop(m);
+ for(const note of clip.notes)note.value+=delta;
+ changeMusic(m);
+}
 function seqFace(m){
  const clip=bankLoop(m),start=getPage(clip)*8;
- return `<div class="pmFace">${loopHeader(m)}
+ const shifts=[-12,-1,1,12].map(delta=>{
+  const label=(delta>0?'+':'')+delta;
+  return editButton('shift',label,tr('transpose')+' '+label,'data-delta="'+delta+'" '+(canShift(clip,delta)?'':'disabled'));
+ }).join('');
+ return `<div class="pmFace melody">${loopHeader(m)}
+ <div class="pitchShift"><span>${tr('transpose')}</span>${shifts}</div>
  <div class="pmNotes">${clip.notes.slice(start,start+8).map((n,j)=>{
-  const i=start+j,pitch=n.isPause?'—':pitchName(n.value);
-  return editButton('note',`<small>${i+1}${n.locked?' ◆':''}</small><b>${pitch}</b><i style="width:${n.velocity/1.27}%"></i>${n.length>1?'<small>×'+n.length+'</small>':''}`,
-    tr('step')+' '+(i+1)+' · '+pitch,'data-pos="'+i+'"');
- }).join('')}</div>
- <div class="pmLine">${loopBar(m)}${loopFooter(m)}</div></div>`;
+  const i=start+j,label=tr('step')+' '+(i+1);
+  const open=expandedStep.get(clip)===i;
+  return '<div class="noteSlot" data-pos="'+i+'">'+lockButton(i,n.locked,label)+
+   '<button class="pitchButton '+(n.isPause?'restPitch':'')+'" data-pitch="'+i+'" aria-label="'+label+' · '+pitchName(n.value)+'">'+pitchName(n.value)+'</button>'+
+   editButton('soundStep',icon(n.isPause?'VolumeX':'Volume2'),label+' · '+tr('rest'),'data-step="'+i+'" aria-pressed="'+!n.isPause+'"')+
+   '<i style="width:'+n.velocity/1.27+'%"></i>'+
+   editButton('note',open?icon('ChevronDown'):'…',label+' · '+tr('edit'),'data-index="'+i+'" aria-expanded="'+open+'"')+'</div>';
+ }).join('')}</div>`+stepStrip(clip)+
+ '<div class="pmLine">'+loopBar(m)+loopFooter(m)+'</div></div>';
+}
+const expandedStep=new WeakMap();
+function stepStrip(c){
+ const i=expandedStep.get(c),n=c.notes[i];
+ if(!n||Math.floor(i/8)!==getPage(c))return '';
+ return '<div class="stepStrip" data-index="'+i+'"><strong>'+tr('step')+' '+(i+1)+' · '+pitchName(n.value)+'</strong>'+
+  '<label>'+tr('velocity')+' <output>'+n.velocity+'</output><input type="range" min="1" max="127" name="velocity" value="'+n.velocity+'"></label>'+
+  '<label>'+tr('duration')+'<input type="number" min="1" max="32" required name="length" value="'+n.length+'"></label></div>';
+}
+function musicField(key,label,control,check=false){
+ const title='<label for="field-'+key+'">'+tr(label)+'</label>'+termHelp(label);
+ return check?'<div class="pmCheck">'+control+title+'</div>':
+  '<div class="musicField"><div class="fieldTitle">'+title+'</div>'+control+'</div>';
 }
 function numberField(key,label,v,min,max){
- return `<label>${tr(label)}<input name="${key}" type="number" min="${min}" max="${max}" required value="${v}"></label>`;
+ return musicField(key,label,`<input id="field-${key}" name="${key}" type="number" min="${min}" max="${max}" required value="${v}">`);
 }
-function selectField(key,label,value,options){
- return `<label>${tr(label)}<select name="${key}">${options.map(([v,t])=>`<option value="${v}" ${value===v?'selected':''}>${escapeName(t)}</option>`).join('')}</select></label>`;
+function selectField(key,label,value,options,rows=0){
+ return musicField(key,label,`<select id="field-${key}" name="${key}" ${rows?'size="'+rows+'"':''}>${options.map(([v,t])=>`<option value="${v}" ${value===v?'selected':''}>${escapeName(t)}</option>`).join('')}</select>`);
 }
 function checkField(key,label,on){
- return `<label class="pmCheck"><input type="checkbox" name="${key}" ${on?'checked':''}>${tr(label)}</label>`;
+ return musicField(key,label,`<input id="field-${key}" type="checkbox" name="${key}" ${on?'checked':''}>`,true);
 }
 function musicForm(title,fields,onSave,actions=''){
  dialog(title,`<form id="pmForm"><div class="pmFields">${fields}</div><div class="pmOps">${actions}</div>
@@ -193,17 +262,53 @@ function musicForm(title,fields,onSave,actions=''){
  form.onsubmit=e=>{e.preventDefault();if(onSave(new FormData(form))!==false)modal.close()};
  return form;
 }
+// Performance controls commit each valid gesture. Closing never plays it twice.
+function liveForm(title,fields,onEdit,actions='',owner=null){
+ dialog(title,`<form id="pmForm"><div class="pmFields">${fields}</div><div class="pmOps">${actions}</div>
+ <div class="actions"><button type="submit" class="primary">${tr('done')}</button></div></form>`);
+ modal.querySelector('.dialogHead button').remove();
+ const form=$('#pmForm');
+ let remembered=false;
+ if(owner)form.dataset.clip=owner.id;
+ form.remember=()=>{
+  if(owner&&!remembered){rememberLoop(owner);remembered=true}
+ };
+ form.updateLive=target=>{
+  if(!form.checkValidity())return;
+  form.remember();
+  onEdit(new FormData(form),target);
+ };
+ form.oninput=e=>form.updateLive(e.target);
+ form.onsubmit=e=>{e.preventDefault();modal.close()};
+ return form;
+}
 const pitchList=()=>Array.from({length:128},(_,i)=>[i,pitchName(i)]);
 function editStep(m,i){
- const n=bankLoop(m).notes[i];
- const form=musicForm(tr('step')+' '+(i+1),selectField('value','notes',n.value,pitchList())+
-  numberField('length','duration',n.length,1,32)+numberField('velocity','velocity',n.velocity,1,127)+
-  checkField('rest','rest',n.isPause)+checkField('lock','lockNote',n.locked),f=>{
-   rememberLoop(m);
-   Object.assign(n,{value:+f.get('value'),length:+f.get('length'),velocity:+f.get('velocity'),isPause:f.has('rest'),locked:f.has('lock')});
-   changeMusic(m);
-  });
- form.dataset.clip=m.id;
+ const c=bankLoop(m);
+ if(expandedStep.get(c)===i)expandedStep.delete(c);else expandedStep.set(c,i);
+ redrawMusic(m);
+ $('#m'+m.id+' button[data-index="'+i+'"]')?.focus({preventScroll:true});
+}
+function initStepControls(){
+rack.addEventListener('input',e=>{
+ const field=e.target,strip=field.closest('.stepStrip');
+ if(!strip||!field.validity.valid)return;
+ const m=modOf(field),c=bankLoop(m),i=+strip.dataset.index,n=c.notes[i];
+ if(!field.dataset.editing){rememberLoop(m);field.dataset.editing='1'}
+ n[field.name]=+field.value;
+ const face=strip.closest('.melody');
+ strip.querySelector('output').textContent=n.velocity;
+ face.querySelector('[data-pos="'+i+'"] i').style.width=n.velocity/1.27+'%';
+ face.querySelector('.pmHeader').outerHTML=loopHeader(m);
+ face.querySelector('[data-music=undo]').disabled=false;
+ save();
+});
+rack.addEventListener('change',e=>{
+ if(e.target.closest('.stepStrip'))delete e.target.dataset.editing;
+});
+rack.addEventListener('focusout',e=>{
+ if(e.target.closest('.stepStrip')&&e.target.validity&&!e.target.validity.valid)redrawMusic(modOf(e.target));
+});
 }
 function appendClip(m,c){
  if(m.music.loops.length>=16)return notice(tr('limitLoops'));
@@ -216,15 +321,22 @@ function configureLoop(m){
   editButton('clipCopy',tr('copyLoop'),tr('copyLoop'))+
   editButton('clipPaste',tr('pasteLoop'),tr('pasteLoop'),clipClipboard?.kind===m.type?'':'disabled')+
   (bank.loops.length>1?btn('deleteLoop','Trash2','removeClip'):'');
- const form=musicForm(tr('loopSetup'),`<label class="pmWide">${tr('sequence')}<input type="text" name="name" maxlength="80" value="${escapeName(loopText(m))}"></label>`+
+ // Recover the original tail when typing a multi-digit length, e.g. 16 → 1 → 12.
+ const original=structuredClone(c);
+ const form=liveForm(tr('loopSetup'),`<label class="pmWide">${tr('sequence')}<input type="text" name="name" maxlength="80" value="${escapeName(loopText(m))}"></label>`+
  numberField('count','steps',countClip(c),1,c.kind==='drums'?128:64)+selectField('division','speed',c.division,(c.kind==='drums'?[2,4,8,16,32,64]:[2,4,8,16,32]).map(v=>[v,'1/'+v]))+
  checkField('chain','chain',bank.chain),f=>{
-  rememberLoop(m);c.name=f.get('name').trim();c.division=+f.get('division');bank.chain=f.has('chain');
+  c.name=f.get('name').trim();c.division=+f.get('division');bank.chain=f.has('chain');
   const count=+f.get('count');
-  if(c.kind==='seq')c.notes=Array.from({length:count},(_,i)=>c.notes[i]||noteAt(60,true));
-  else musicTypes.get(c.kind).resize(c,count);
+  if(count!==countClip(c)){
+   if(c.kind==='seq')c.notes=Array.from({length:count},(_,i)=>original.notes[i]||noteAt(60,true));
+   else{
+    c.rows=structuredClone(original.rows);
+    musicTypes.get(c.kind).resize(c,count);
+   }
+  }
   changeMusic(m);
- },ops);
+ },ops,m);
  form.querySelector('[data-music=duplicate]').onclick=()=>appendClip(m,{...c,name:(loopText(m)+' · '+tr('copyName')).slice(0,80)});
  form.querySelector('[data-music=clipCopy]').onclick=()=>{clipClipboard=structuredClone(c);modal.close();notice(tr('copyLoop')+' ✓')};
  form.querySelector('[data-music=clipPaste]').onclick=()=>appendClip(m,clipClipboard);
@@ -248,11 +360,18 @@ function musicClick(e){
  else if(action==='prev'||action==='next'){
   const pages=Math.ceil(countClip(c)/pageSteps(c));pageIndex.set(c,(getPage(c)+pages+(action==='next'?1:-1))%pages);redrawMusic(m);
  }
- else if(action==='note')editStep(m,+d.pos);
+ else if(action==='protect'||action==='soundStep'){
+  const n=c.notes[+(d.key??d.step)];
+  rememberLoop(m);
+  if(action==='protect')n.locked=!n.locked;else n.isPause=!n.isPause;
+  changeMusic(m);
+ }
+ else if(action==='note')editStep(m,+d.index);
+ else if(action==='shift')transposeLoop(m,+d.delta);
  else if(action==='saveClip')saveClipDialog(m);
  else if(action==='files')phraseLibrary(m);
  else musicTypes.get(m.type).click?.(m,d,e);
 }
 musicTypes.set('seq',{signal:'notes',create:()=>newBank(newPhrase()),read:r=>readBank(r,'seq'),
- size:()=>[408,252],face:seqFace,paint:markPlayhead,play:playMelody,
+ size:m=>[420,(compact?504:356)+(stepStrip(bankLoop(m))?76:0)],face:seqFace,paint:markPlayhead,play:playMelody,
  empty:c=>({...newPhrase(),division:c.division,notes:c.notes.map(()=>noteAt(60,true))})});

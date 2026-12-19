@@ -117,7 +117,7 @@ function drumFace(m){
  <div class="pmDrumGrid">${clip.rows.map((r,j)=>`<div class="pmDrumRow" style="--cols:${span}">
  ${editButton('row',r.channel+(r.label?' '+escapeName(r.label):'  ·  '+kitName(r.key)),channelName(r)+' · '+tr('edit'),'data-rowkey="'+j+'"')}
  ${editButton('muteRow',r.mute?'▶':r.solo?'S':'Ⅱ',tr(r.mute?'runClock':'pauseClock'),'data-rowkey="'+j+'" aria-pressed="'+r.mute+'"')}
- ${r.hits.slice(start,start+span).map((h,i)=>editButton('hit',(h.on?'●':'·')+(h.locked?'◆':''),channelName(r)+' · '+(start+i+1)+' · '+tr(h.on?'hitOn':'hit0'),
+ ${r.hits.slice(start,start+span).map((h,i)=>editButton('hit',(h.on?'●':'·')+(h.locked?'<span style="color:#473408;background:#ffda64;border-radius:4px">'+lockGlyph(true)+'</span>':''),channelName(r)+' · '+(start+i+1)+' · '+tr(h.on?'hitOn':'hit0'),
   'data-hit="'+Number(h.on)+'" aria-pressed="'+h.on+'" data-rowkey="'+j+'" data-pos="'+(start+i)+'"')).join('')}</div>`).join('')}</div>
  <div class="pmLine">${loopBar(m)}${loopFooter(m)}</div>
  <div class="pmLine">${editButton('kit',tr('kit'),tr('kit'))}${clip.rows.length<8?btn('addRow','Plus','addRow'):''}${editButton('editHit',icon('Pencil')+' '+tr('detail'),tr('detail'),'aria-pressed="'+hitEditing.has(m)+'"')}</div>
@@ -146,31 +146,31 @@ function editDrumRow(m,j){
  if(!kitNames[r.key-27])opts.unshift([r.key,kitName(r.key)]);
  const label='<label>'+tr('rename')+'<input name="label" maxlength="40" value="'+escapeName(r.label)+'" placeholder="'+tr('channel')+' '+r.channel+'"></label>';
  const moves=editButton('up','↑',tr('moveUp'),j===0?'disabled':'')+editButton('down','↓',tr('moveDown'),j===c.rows.length-1?'disabled':'');
- const form=musicForm(tr('channel')+' '+r.channel,label+
+ const form=liveForm(tr('channel')+' '+r.channel,label+
   selectField('channel','channel',r.channel,availableChannels(c,r).map(v=>[v,String(v)]))+
-  selectField('key','midiHint',r.key,opts)+
+  selectField('key','midiHint',r.key,opts,5)+
   (r.compat?'<strong class="pmWide">'+tr('oldMix')+'</strong>'+numberField('vol','volume',r.compat.volume,0,100)+numberField('pan','pan',r.compat.pan,-100,100)+checkField('silentKit','silentKit',r.compat.silentKit):'')+checkField('mute','pauseClock',r.mute)+checkField('solo','soloRow',r.solo),f=>{
-   rememberLoop(m);Object.assign(r,{channel:+f.get('channel'),label:f.get('label').trim(),key:+f.get('key'),mute:f.has('mute'),solo:f.has('solo')});
+   Object.assign(r,{channel:+f.get('channel'),label:f.get('label').trim(),key:+f.get('key'),mute:f.has('mute'),solo:f.has('solo')});
    if(r.compat)r.compat={volume:+f.get('vol'),pan:+f.get('pan'),silentKit:f.has('silentKit')};
    changeMusic(m);
-  },c.rows.length>1?moves+btn('deleteRow','Trash2','removeRow'):'');
+  },c.rows.length>1?moves+btn('deleteRow','Trash2','removeRow'):'',m);
  for(const b of form.querySelectorAll('[data-music=up],[data-music=down]'))b.onclick=()=>{
-  form.requestSubmit(form.querySelector('.primary'));
-  if(modal.open)return;
+  if(!form.reportValidity())return;
+  form.remember();modal.close();
   c.rows.splice(j,1);c.rows.splice(j+(b.dataset.music==='up'?-1:1),0,r);kitChange(m);
  };
  const del=form.querySelector('[data-music=deleteRow]');
  if(del)del.onclick=()=>{
   if(!confirm(tr('removeRow')+'?'))return;
-  rememberLoop(m);c.rows.splice(j,1);modal.close();kitChange(m);
+  form.remember();c.rows.splice(j,1);modal.close();kitChange(m);
  };
 }
 function editHit(m,j,i){
  const r=bankLoop(m).rows[j],h=r.hits[i];
- musicForm(channelName(r)+' · '+(i+1),checkField('hit','hitOn',h.on)+checkField('lock','lockHit',h.locked)+
+ liveForm(escapeName(channelName(r))+' · '+(i+1),checkField('hit','hitOn',h.on)+checkField('lock','lockHit',h.locked)+
   numberField('vel','velocity',h.velocity,1,127)+numberField('chance','chance',h.chance,0,100),f=>{
-   rememberLoop(m);Object.assign(h,{on:f.has('hit'),locked:f.has('lock'),velocity:+f.get('vel'),chance:+f.get('chance')});changeMusic(m);
-  });
+   Object.assign(h,{on:f.has('hit'),locked:f.has('lock'),velocity:+f.get('vel'),chance:+f.get('chance')});changeMusic(m);
+  },'',m);
 }
 function kitClick(m,d,e){
  if(modal.open)return;

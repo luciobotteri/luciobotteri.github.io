@@ -103,17 +103,61 @@ function musicRouter(ctx,nodes,clock){
    return;
   }
  }
+ const heads=new WeakMap();
+ function registerGenerator(g){
+  let start=0,last=-1;
+  clock.track(g.id,.125,null,tick=>{
+   const size=cycleTicks(g.music);
+   if(tick<=last||tick>last+1)start=tick-tick%size;
+   last=tick;
+   if(tick-start<size)return;
+   start=tick;
+   if(!g.music.auto||routes.muted(g))return;
+   const receivers=[];
+   for(const [item,source] of routes.recipes)if(source===g){
+    const head=heads.get(item);
+    const bank=item.music;
+    let index=head?.tick===tick-1&&bank.loops[head.index]?head.index:locateLoop(bank,tick).index;
+    if(!bank.chain)index=bank.selected;
+    else if(head?.due===tick&&head.i>=bank.loops[index].notes.length)index=(index+1)%bank.loops.length;
+    receivers.push([item,index]);
+   }
+   automaticPhrase(g,receivers);
+  },0);
+ }
+ // Carry the next onset across phrase replacements. A sounding step
+ // retains its release, even if its stored duration changes mid-note.
+ function melodyTick(item,tick,time,seconds){
+  const bank=item.music;
+  let head=heads.get(item);
+  if(!head||head.tick+1!==tick||!bank.loops[head.index]||(!bank.chain&&head.index!==bank.selected)){
+   const {index,pos}=locateLoop(bank,tick),clip=bank.loops[index];
+   let elapsed=pos,i=0;
+   while(elapsed>0){
+    elapsed-=clip.notes[i++].length*32/clip.division;
+   }
+   head={index,i,due:tick-elapsed};heads.set(item,head);
+  }
+  head.tick=tick;
+  if(tick<head.due)return;
+  if(head.i>=bank.loops[head.index].notes.length){
+   head.index=bank.chain?(head.index+1)%bank.loops.length:bank.selected;
+   head.i=0;
+  }
+  const {index,i}=head,clip=bank.loops[index],note=clip.notes[i];
+  const length=note.length*32/clip.division;
+  head.i++;head.due=tick+length;
+  return playMelody({item,clip,index,i,time,step:seconds*32/clip.division,trigger});
+ }
  function register(item){
+  if(item.type==='generator')return registerGenerator(item);
   resumeMelody(item);
   const player=musicTypes.get(item.type).play;
   const resolution=item.type==='drums'?2:1;
   clock.track(item.id,.125/resolution,null,(i,time,seconds)=>{
-   const tick=i/resolution;
-   const bank=item.music,gen=routes.recipes.get(item);
-   const {index,pos}=locateLoop(bank,tick),clip=bank.loops[index];
-   if(gen&&!clock.offline&&gen.music.auto&&!routes.muted(gen)&&!routes.muted(item)&&tick>0&&!pos&&
-    !(modal.open&&$('#pmForm')?.dataset.clip===String(item.id)))
-    musicTypes.get('generator').vary(item,index,gen.music);
+   if(item.type==='seq')return melodyTick(item,i,time,seconds);
+   const bank=item.music;
+   const {index,pos}=locateLoop(bank,i/resolution),clip=bank.loops[index];
    const tickSize=32/clip.division;
    if(pos%tickSize!==0)return;
    return player({item,clip,index,pos:pos/tickSize,time,step:seconds*resolution*tickSize,
@@ -122,7 +166,7 @@ function musicRouter(ctx,nodes,clock){
  }
  function reconcile(items,links,initial,reset,tempo){
   routes=musicRoutes(items,links);
-  const next=new Map(leaves(items).filter(m=>musicTypes.get(m.type)?.play).map(m=>[m.id,m]));
+  const next=new Map(leaves(items).filter(m=>musicTypes.get(m.type)?.play||(!clock.offline&&m.type==="generator")).map(m=>[m.id,m]));
   for(const id of players.keys())if(!next.has(id))clock.untrack(id);
   for(const [id,item] of next)if(!players.has(id))register(item);
   players=next;

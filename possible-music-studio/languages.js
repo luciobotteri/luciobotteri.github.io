@@ -367,7 +367,6 @@ minVel|Intensità minima|Min velocity|Vélocité min.|Intensidad mínima|最小�
 maxVel|Intensità massima|Max velocity|Vélocité max.|Intensidad máxima|最大力度|最大ベロシティ|최대 세기|Max. Anschlag
 variation|Variazione %|Variation %|Variation %|Variación %|变化 %|変化 %|변화 %|Variation %
 autoLoop|Ogni giro|Each loop|À chaque tour|Cada vuelta|每次循环|毎ループ|루프마다|Jeder Loop
-autoTip|Ogni giro varia le note a tempo mantenendo durate e blocchi. Genera applica anche la lunghezza.|Each loop varies notes while keeping durations and locks. Generate applies length too.|Les variations gardent durées et verrous. Générer applique aussi la longueur.|Las variaciones conservan duraciones y bloqueos. Generar aplica también la longitud.|循环变化保留时值和锁定，点击生成也会应用长度。|自動生成は長さとロックを保持。生成ボタンでステップ数も反映。|반복 시 길이와 잠금 유지. 생성 버튼으로 스텝 수도 적용.|Automatik erhält Notendauer und Sperren. Erzeugen übernimmt auch die Länge.
 badRecipe|Verifica intervallo, scala e intensità. Serve almeno una nota valida.|Check range, scale and velocity. At least one note must be allowed.|Vérifiez la plage, la gamme et la vélocité.|Revisa rango, escala e intensidad.|请检查音域、音阶和力度。|音域、音階、強弱を確認してください。|음역, 음계, 세기를 확인하세요.|Tonumfang, Tonleiter und Anschlag prüfen.
 `);
 
@@ -413,4 +412,23 @@ h9|La nuvola salva una copia del loop. La cartella importa, esporta e recupera l
 dictionary(`
 copyLoop|Copia|Copy|Copier|Copiar|复制|コピー|복사|Kopieren
 pasteLoop|Incolla come loop|Paste as loop|Coller en boucle|Pegar como bucle|粘贴为循环|ループとして貼付|루프로 붙여넣기|Als Loop einfügen
+`);
+
+dictionary(`
+transpose|Trasponi|Transpose|Transposer|Transponer|移调|移調|조옮김|Transponieren
+`);
+
+dictionary(`
+explainTerm|Che cosa significa «@0»?|What does “@0” mean?|Que signifie « @0 » ?|¿Qué significa «@0»?|“@0”是什么意思？|「@0」とは？|‘@0’이란?|Was bedeutet „@0“?
+tip_density|Al 50% ogni nuovo passo ha una possibilità su due di suonare.|At 50%, each new step has a one-in-two chance of sounding.|À 50 %, chaque nouveau pas a une chance sur deux de sonner.|Al 50 %, cada paso nuevo tiene una posibilidad entre dos de sonar.|50% 时，每个新生成的步有一半的概率发声。|50% なら、新しいステップごとに半分の確率で音が鳴ります。|50%면 새 스텝마다 소리가 날 확률이 절반이에요.|Bei 50 % erklingt jeder neue Schritt mit 50 % Wahrscheinlichkeit.
+tip_variation|Probabilità di riscrivere ogni passo libero.|Chance of rewriting each unlocked step.|Probabilité de réécrire chaque pas libre.|Probabilidad de reescribir cada paso libre.|每个未锁定的步被重写的概率。|各ステップを作り直す確率。ロックした位置はそのまま。|잠그지 않은 각 스텝을 다시 만들 확률입니다.|Wahrscheinlichkeit, einen freien Schritt neu zu erzeugen.
+tip_rootKey|La nota da cui parte la scala.|The starting note of the scale.|La note de départ de la gamme.|La nota de partida de la escala.|音阶的起始音。|音階の基準になる音です。|음계의 기준이 되는 음입니다.|Der Grundton der Tonleiter.
+tip_scaleName|Le note disponibili. Tocca i tasti per sceglierle.|Available notes. Tap keys to choose them.|Notes disponibles. Touche les notes pour les choisir.|Notas disponibles. Toca las teclas para elegirlas.|点按琴键选择可用音。|使う音をキーで選べます。|건반을 눌러 사용할 음을 고르세요.|Tippe auf die Tasten, um die verfügbaren Töne zu wählen.
+tip_register|Dal suono più grave al più acuto.|From the lowest to the highest note.|De la note la plus grave à la plus aiguë.|De la nota más grave a la más aguda.|从最低音到最高音。|一番低い音から一番高い音まで。|가장 낮은 음부터 가장 높은 음까지.|Vom tiefsten bis zum höchsten Ton.
+tip_steps|Conta anche le pause.|Rests count as steps too.|Les silences comptent aussi.|Los silencios también cuentan.|休止符也占一步。|休符も 1 ステップです。|쉼표도 한 스텝이에요.|Auch Pausen zählen mit.
+tip_velocity|Quanto forte suoni. Limiti uguali danno colpi uniformi.|How hard you play. Equal limits give even hits.|Force de frappe. Limites égales, force constante.|Fuerza del toque. Límites iguales dan golpes uniformes.|演奏力度。上下限相同，力度就固定。|音の強さ。上下限が同じなら一定です。|연주 세기입니다. 두 값이 같으면 일정해요.|Anschlagstärke. Gleiche Grenzen ergeben gleich starke Töne.
+tip_autoLoop|A ogni giro varia la frase precedente. I blocchi restano.|Each loop varies the last phrase. Locks stay in place.|Chaque tour fait varier la phrase précédente en gardant les verrous.|Cada vuelta varía la frase anterior y respeta los bloqueos.|每次循环都变化上一乐句，保留锁定的步。|毎周、ロックした音を残して前のフレーズを変化させます。|매번 잠근 음은 그대로 두고 이전 프레이즈를 바꿔요.|Jeder Durchlauf variiert die vorige Phrase. Sperren bleiben erhalten.
+tip_chance|A ogni giro si decide se suonare questo colpo.|Each loop decides whether this hit plays.|À chaque tour, le hasard décide si ce coup sonne.|En cada vuelta se decide si suena este golpe.|每轮重新决定是否敲响这一拍。|毎周、この打音を鳴らすか決まります。|이 타격을 울릴지 매번 결정해요.|Jede Runde entscheidet der Zufall über diesen Schlag.
+tip_pan|Sposta il suono. A zero è al centro.|Move the sound. Zero is center.|Déplace le son. Zéro le centre.|Mueve el sonido. Cero lo centra.|调整声像。零为居中。|音の位置を調整。0 が中央です。|소리의 위치를 조절해요. 0이 중앙입니다.|Verschiebt den Klang. Null ist die Mitte.
+tip_midiHint|Il kit usa questa percussione se scegli «Segui la sequenza».|The kit uses this drum when set to follow the sequence.|Le kit utilise ce son quand il suit la séquence.|El kit usa este sonido al seguir la secuencia.|鼓组跟随序列时使用此音色。|シーケンスに従うときに使う打楽器です。|시퀀스를 따를 때 키트가 쓸 소리입니다.|Folgt das Kit der Sequenz, nutzt es diesen Klang.
 `);

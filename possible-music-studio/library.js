@@ -135,11 +135,11 @@ function musicToolbar(){
 function demoPatch(){
  const items=[make(1,'generator',1,0,0,0,0),make(2,'seq',1,425,0,415,0),
   make(3,'osc',1,910,0,890,0,{freq:220,shape:'triangle',level:48}),
-  make(4,'drums',1,100,330,0,320),make(5,'out',1,1270,440,1160,530,{volume:52}),
+  make(4,'drums',1,100,455,0,620),make(5,'out',1,1270,440,1160,530,{volume:52}),
   make(11,'drumKit',1,875,330,545,660)];
  const seq=bankLoop(items[1]);
  seq.notes=[48,55,60,63,58,55,53,51].map((v,i)=>noteAt(v,i===4));
- seq.name='Orbit';seq.recipe=structuredClone(items[0].music);
+ seq.name='Orbit';seq.recipe=structuredClone(items[0].music.recipe);
  bankLoop(items[3]).name='Pulse';
  const project={next:12,cash:99999-items.reduce((s,m)=>s+price(m),0),bpm:108,items,
   links:[[1,2,'phrases'],[2,3,'notes'],[3,5,'in'],[11,5,'in'],[4,11,'kitIn']].map(([from,to,port],i)=>{
@@ -170,6 +170,7 @@ function demoDialog(){
  };
 }
 function initMusicTools(){
+ initStepControls();
  symbols.Download='<path d="M12 3v12m-5-5 5 5 5-5M4 16v5h16v-5"/>';
  initDrumGestures();rack.addEventListener('click',musicClick);
  document.addEventListener('click',e=>{

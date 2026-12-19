@@ -48,17 +48,16 @@ function audioCables(ctx,host){
     edge.from.disconnect(edge.amp);edge.amp.disconnect();
     clearTimeout(edge.timer);retiring.delete(edge);
   }
-  function fade(param,value){
-    const time=ctx.currentTime;
+  function fade(param,value,time=ctx.currentTime){
     const start=param.value;
     param.cancelScheduledValues(time);
     param.setValueAtTime(start,time);
     param.linearRampToValueAtTime(value,time+.008);
   }
-  function remove(id){
+  function remove(id,time){
     const edge=edges.get(id);if(!edge)return;
     edges.delete(id);retiring.add(edge);
-    fade(edge.amp.gain,0);
+    fade(edge.amp.gain,0,time);
     // Each callback owns the old edge, even if its ID is reused on the next edit.
     edge.timer=setTimeout(()=>detach(edge),24);
   }
@@ -68,13 +67,21 @@ function audioCables(ctx,host){
     const old=edges.get(id);
     if(old&&old.from===from&&old.targets.length===targets.length&&
        targets.every((t,i)=>t===old.targets[i]))return;
-    if(old)remove(id);
     const amp=gain(initial?level(path):0);
     from.connect(amp);for(const target of targets)amp.connect(target);
-    if(!initial)fade(amp.gain,level(path));
+    // Connect first, then schedule both sides on the same audio frame.
+    const time=ctx.currentTime;
+    if(old)remove(id,time);
+    if(!initial)fade(amp.gain,level(path),time);
     edges.set(id,{...path,amp});
   }
-  function reconcile(paths,initial){
+  function reconcile(paths,initial,feed){
+    // Prime the processor at unity before crossfading its output against the
+    // old path. Ramping both new edges would multiply the ramps and dip.
+    if(feed){
+      const input=paths.find(p=>p.id===feed);
+      if(input)add(input,true);
+    }
     const keep=new Set(paths.map(p=>p.id));
     for(const id of edges.keys())if(!keep.has(id))remove(id);
     for(const path of paths)add(path,initial);
@@ -106,7 +113,7 @@ function circuit(ctx,state,offline=false,offset=0){
     const links=[...state.links,...definitions(enabled).flatMap(m=>m.links||[])];
     music.reconcile(enabled,links);
   }
-  function reconcile(rewind=false){
+  function reconcile(rewind=false,feed){
     const enabled=state.items.filter(m=>m.active);
     const links=[...state.links,...definitions(enabled).flatMap(m=>m.links||[])];
     const added=registry.reconcile(enabled);
@@ -123,7 +130,7 @@ function circuit(ctx,state,offline=false,offset=0){
       bpm=state.bpm;
     }
     music.reconcile(enabled,links,first,rewind,tempo);
-    cables.reconcile(audioPaths(enabled,links,nodes,bus),first);
+    cables.reconcile(audioPaths(enabled,links,nodes,bus),first,feed);
     if(offline&&first&&scopes.length){
       const merge=ctx.createChannelMerger(scopes.length);
       scopes.forEach((id,i)=>nodes.get(id).an.connect(merge,0,i));
@@ -166,9 +173,9 @@ class Sound {
     this.graph?.fade();this.graph=null;
     this.preview();
   }
-  sync(rewind=false){
+  sync(rewind=false,feed){
     if(!this.graph)return this.preview();
-    this.graph.reconcile(rewind);
+    this.graph.reconcile(rewind,feed);
   }
   cable(link,adding){
     if(!this.graph)return this.preview();
