@@ -47,7 +47,7 @@ function noteTargets(m,receiver){
 // Older patches use the frequency that was current when they were opened.
 function tuneCable(link,target,reference){
  if(link.port!=='notes'||link.source?.startsWith('trig'))return;
- const hz=noteTargets(target,link.noteReceiver)[0]?.p.freq;
+ const hz=noteTargets(target,link.noteReceiver).find(m=>m.p.freq)?.p.freq;
  if(hz)link.tuningHz=Number.isFinite(reference)&&reference>=spec.freq[1]&&reference<=spec.freq[2]?reference:hz;
 }
 function musicRoutes(items,links){
@@ -73,7 +73,7 @@ function musicRoutes(items,links){
   }
   const key=from.id+':'+(l.source||'send');
   const targets=noteTargets(to,l.noteReceiver);
-  notes.set(key,[...(notes.get(key)||[]),...targets.map(m=>({m,base:l.tuningHz??targets[0].p.freq}))]);
+  notes.set(key,[...(notes.get(key)||[]),...targets.map(m=>({m,base:l.tuningHz??targets.find(t=>t.p.freq)?.p.freq}))]);
  }
  return {notes,kits,pulses,recipes,muted};
 }

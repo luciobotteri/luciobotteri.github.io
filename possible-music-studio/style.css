@@ -739,3 +739,20 @@ button.termHelp:is(:hover,:focus-visible){color:var(--blue);background:var(--wel
 .pmRecipe b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:42%}
 
 .unit:has(.cartridgeBody),.unit:has(.stepStrip){z-index:3}
+
+/* Sound Module and separate note controller */
+.soundFace .cartridge{display:flex;align-items:center;gap:8px}
+.soundFace .cartridge b{font-size:12px;padding-left:9px;border-left:5px double var(--orange)}
+.soundFace .cartridge select{flex:1;background-color:transparent;border:0;text-align:right;font-weight:600}
+.gmSelect,.gmInfo,.octave{display:flex;gap:7px;align-items:center;justify-content:space-between}
+.gmInfo{font:12px var(--mono);color:var(--dim);min-height:18px}
+.gmInfo small{font-size:12px}
+.gmSelect select[data-program]{text-align:center;flex:1;font-size:15px;height:42px;font-weight:600;color:var(--tone);background-color:color-mix(in srgb,var(--tone) 10%,var(--face))}
+.gmSelect button,.octave button{background:var(--well);width:38px;height:40px;font-size:23px}
+.soundFace .bankState button{color:var(--red);font-size:11px;height:24px;padding:0 3px}
+.octave{justify-content:center;gap:16px;font-size:13px}
+.piano{height:96px;position:relative;touch-action:none;user-select:none;-webkit-touch-callout:none}
+.piano button{position:absolute;top:0;padding:0;touch-action:none;display:flex;justify-content:center;align-items:flex-end}
+.piano .natural{width:calc(12.5% - 2px);height:100%;background:#fafbfc;color:#51596a;border:1px solid #bfc5ce;border-bottom-width:4px;padding-bottom:7px;font:11px var(--mono)}
+.piano .sharp{width:7.6%;height:61%;background:#262a35;border:1px solid #111622;border-bottom:5px solid #111622;border-radius:4px 4px 6px 6px}
+.piano button.held{background:var(--tone);border-color:var(--tone);color:var(--face);transform:translateY(2px)}

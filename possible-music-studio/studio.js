@@ -135,6 +135,7 @@ function save(){
  sessionStore.saveCurrent();
 }
 const sound=new Sound(state,notice);
+initPlayableKeys();
 const size=m=>m.type==='envelope'&&attached(patch(),m)?mountedSize(compact):dimensions(m,compact);
 const pos=m=>compact?[m.cx,m.cy]:[m.x,m.y];
 function move(m,x,y){
@@ -284,6 +285,7 @@ function place(m,drop=null,wireId=null){
    }
   }
   compact=layout;m.active=true;
+  if(m.type==='soundModule'&&!sound.graph&&!reposition)primeBank(m);
  }
  const feed=wireId&&insertOnCable(m,wireId);
  if(!reposition||feed)sound.sync(false,feed);

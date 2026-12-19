@@ -13,7 +13,7 @@ function musicRouter(ctx,nodes,clock){
   else {param.cancelScheduledValues(time);param.setValueAtTime(value,time)}
  }
  function setVoice(n,route,initial){
-  n.route=route;
+  n.keys=[];n.route=route;
   const time=ctx.currentTime,env=n.gate.gain;
   hold(env);
   if(initial)env.setValueAtTime(route?0:1,time);
@@ -43,6 +43,7 @@ function musicRouter(ctx,nodes,clock){
   const {end,note,velocity}=event;
   const time=Math.max(ctx.currentTime,event.time),duration=end-time;
   if(duration<=0)return;
+  if(n.playNote)return n.playNote(event);
   for(const param of n.params.freq)param.setValueAtTime(pitch(n,note),time);
   const env=n.gate.gain;
   const held=event.time<time?env.value:0;
@@ -186,7 +187,7 @@ function musicRouter(ctx,nodes,clock){
   }
   const drivers=new Map();
   for(const [key,targets] of routes.notes){
-   const source=players.get(Number(key.split(':')[0]));
+   const source=nodes.get(Number(key.split(':')[0]))?.item;
    for(const t of targets)drivers.set(t.m.id,{key,base:t.base,muted:routes.muted(source)});
   }
   for(const [id,n] of nodes){
@@ -199,11 +200,12 @@ function musicRouter(ctx,nodes,clock){
     }
     n.driver=key;
    }
-   if(!n.gate)continue;
+   if(!n.gate&&!n.playNote)continue;
    const route=drivers.get(id),old=n.route;
    if(!route&&!old)continue;
    if(!reset&&!tempo&&route?.key===old?.key&&route?.muted===old?.muted)continue;
-   setVoice(n,route,initial);
+   if(n.playNote){n.silence();n.route=route}
+   else setVoice(n,route,initial);
    if(route&&!route.muted)for(const ev of queues.get(route.key)||[]){
     if(ev.end>ctx.currentTime)dispatch(n,ev);
    }
@@ -213,5 +215,33 @@ function musicRouter(ctx,nodes,clock){
   for(const queue of queues.values())for(const ev of queue)if(ev.time>ctx.currentTime)cancel(ev);
   queues.clear();players.clear();
  }
- return {reconcile,retune,stop};
+ function keyDown(item,note){
+  if(routes.muted(item))return ()=>{};
+  const releases=[];
+  for(const {m} of routes.notes.get(item.id+':send')||[]){
+   const n=nodes.get(m.id),time=ctx.currentTime;
+   if(n.playNote){
+    releases.push(n.playNote({note,time,end:Infinity,velocity:100}));
+    continue;
+   }
+   if(!n.gate||!n.route)continue;
+   // Oscillator destinations are monophonic, with last-key priority.
+   const keys=n.keys??=[];
+   const key={note};keys.push(key);
+   const soundKey=v=>{
+    for(const param of n.params.freq)param.setTargetAtTime(pitch(n,v),ctx.currentTime,.001);
+    n.gate.gain.setTargetAtTime(.78,ctx.currentTime,.003);
+   };
+   soundKey(note);
+   releases.push(()=>{
+    const i=keys.indexOf(key);if(i<0||n.keys!==keys)return;
+    keys.splice(i,1);
+    if(i!==keys.length)return;
+    if(keys.length)soundKey(keys.at(-1).note);
+    else n.gate.gain.setTargetAtTime(0,ctx.currentTime,.008);
+   });
+  }
+  return ()=>releases.forEach(fn=>fn());
+ }
+ return {reconcile,retune,stop,keyDown};
 }

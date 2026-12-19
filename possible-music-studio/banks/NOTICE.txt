@@ -1,0 +1,20 @@
+Possible Music Studio • Sound Module
+
+FluidR3Mono_GM.sf3 • 2.312 • Frank Wen, Michael Cowgill and contributors.
+Unaltered SoundFont. Source file FluidR3Mono_GM.sf3.wasm, renamed as .sf3.
+https://github.com/LibreScore/sf3/tree/3a6eda823dac2ec3e134d38544ca839217358f08
+See FluidR3Mono_License.md for credits and MIT license.
+
+GeneralUser GS 2.0.3 • S. Christian Collins
+https://www.schristiancollins.com/generaluser.php
+https://github.com/mrbumpy409/GeneralUser-GS/tree/684543d5e5efaef08d02be50dcda8d552478fa60
+Original bank, hosted locally. See GeneralUser-LICENSE.txt including the
+author's note about the origins of third-party samples.
+
+SpessaSynth Core 4.4.16 • Spessasus • Apache-2.0
+https://github.com/spessasus/spessasynth_core
+stb-vorbis 0.0.8 • Apache-2.0 • includes public domain stb_vorbis by Sean Barrett.
+https://www.npmjs.com/package/stb-vorbis
+See SpessaSynth-LICENSE.txt and stb-vorbis-LICENSE.txt.
+processor.js bundles and minifies these libraries with the Studio adapter.
+The adapter in processor.mjs routes each instrument to a separate stereo output.

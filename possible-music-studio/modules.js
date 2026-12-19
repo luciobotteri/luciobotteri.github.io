@@ -10,7 +10,7 @@ const spec={},labels={},types={};
 // A custom instrument is an inventory item, never a product in the shop.
 Object.defineProperty(types,'rack',{value:{tone:'violet',ic:'Boxes',p:{},get label(){return tr('rack')}}});
 const ranges={
- freq:[.05,20000,' Hz',true],level:[0,100,'%'],volume:[0,100,'%'],cutoff:[20,20000,' Hz',true],
+ tune:[-50,50,' ct'],freq:[.05,20000,' Hz',true],level:[0,100,'%'],volume:[0,100,'%'],cutoff:[20,20000,' Hz',true],
  res:[-10,22,' dB'],rate:[.05,20,' Hz',true],spread:[0,70,' ct'],index:[0,12,''],tempo:[40,240,' BPM'],
  center:[20,18000,' Hz',true],boost:[-24,24,' dB'],wet:[0,100,'%'],delay:[5,1100,' ms',true],
  size:[.2,5,' s'],depth:[0,100,'%'],drive:[1,100,'%'],bits:[2,12,' bit'],threshold:[-60,0,' dB'],
@@ -24,6 +24,8 @@ function module(type,group,price,ic,p,options={}){
  if('cutoff' in p)ports.cutoff=[0,80];
  types[type]={group,price,ic,p,ports,tone,w:310,h:158,...options};
 }
+module('soundModule','source',48,'Radio',{level:70,tune:0},{tone:'green',ports:{notes:[0,54],send:[100,54],level:[0,81]}});
+module('miniKeys','phrases',12,'KeyboardMusic',{},{tone:'violet',ports:{send:[100,56]}});
 module('mix','utility',16,'SlidersVertical',{a:78,b:56},{w:222,h:282});
 module('osc','source',24,'AudioWaveform',{freq:220,shape:'sine',level:70},{h:204});
 module('filter','filters',20,'ListFilter',{cutoff:800,res:2},{h:210});

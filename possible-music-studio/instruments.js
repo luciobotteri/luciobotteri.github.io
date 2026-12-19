@@ -74,7 +74,7 @@ function instrumentRegistry(ctx,host,state){
           }
         };
       }
-      if(types[item.type].ports.notes){
+      if(types[item.type].ports.notes&&!n.playNote){
         n.gate=gain();n.out.connect(n.gate);n.out=n.gate;
       }
     }
@@ -86,7 +86,7 @@ function instrumentRegistry(ctx,host,state){
       }
     };
     n.release=()=>{
-      clearTimeout(n.timer);
+      n.dispose?.();clearTimeout(n.timer);
       for(const src of sources)src.stop(ctx.currentTime+.065);
       if(n.an&&!n.sink)n.an.disconnect();
     };

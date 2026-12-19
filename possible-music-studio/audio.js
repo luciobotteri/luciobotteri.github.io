@@ -101,7 +101,7 @@ function audioCables(ctx,host){
   }
   return {edges,depth,reconcile,clear,add,remove,retiring};
 }
-function circuit(ctx,state,offline=false,offset=0){
+function circuit(ctx,state,offline=false,offset=0,manual=false){
   const host=audioHost(ctx,state,offline,offset);
   const {clock,bus}=host;
   const registry=instrumentRegistry(ctx,host,state),{nodes}=registry;
@@ -136,12 +136,17 @@ function circuit(ctx,state,offline=false,offset=0){
       scopes.forEach((id,i)=>nodes.get(id).an.connect(merge,0,i));
       merge.connect(ctx.destination);
     }
-    for(const n of added)n.start();
-    clock.start();first=false;
+    for(const n of added){
+      if(manual&&n.gate&&!n.route)n.gate.gain.value=0;
+      if(manual&&(patterns[n.item.type]||['white','pink','brown','lfo'].includes(n.item.type)))n.custom.mode('mute');
+      n.start();
+    }
+    if(!manual)clock.start();
+    first=false;
   }
   reconcile();
   return {
-    scopes,nodes,clock,host,cables,reconcile,refreshRoutes,
+    scopes,nodes,clock,host,cables,reconcile,refreshRoutes,keyDown:music.keyDown,
     update(id,k,v){
       const n=nodes.get(id);
       if(!n){if(k==='depth')cables.depth(id,v);return}
@@ -163,22 +168,24 @@ class Sound {
   }
   position(){return this.graph?.clock.now()??this.offset}
   async start(){
+    endKeyboardAudio();
     this.ctx ||= new (window.AudioContext||window.webkitAudioContext)();
     await this.ctx.resume();
     this.graph=circuit(this.ctx,this.state,false,this.offset);
     this.generation++;
   }
   stop(pause=false){
+    endKeyboardAudio();
     this.offset=pause?this.position():0;
     this.graph?.fade();this.graph=null;
     this.preview();
   }
   sync(rewind=false,feed){
-    if(!this.graph)return this.preview();
+    if(!this.graph){endKeyboardAudio();return this.preview()}
     this.graph.reconcile(rewind,feed);
   }
   cable(link,adding){
-    if(!this.graph)return this.preview();
+    if(!this.graph){endKeyboardAudio();return this.preview()}
     if(exclusiveInput(link.port))return this.graph.refreshRoutes();
     const {cables,nodes}=this.graph;
     if(adding)cables.add(cablePath(link,nodes));
@@ -186,6 +193,7 @@ class Sound {
   }
   update(id,k,v){
     if(this.graph)this.graph.update(id,k,v);
+    else if(keyboardGraph)keyboardGraph.update(id,k,v);
     else this.preview();
   }
   preview(){
@@ -196,7 +204,9 @@ class Sound {
       if(!count||this.graph)return;
       try{
         const ctx=new OfflineAudioContext(count,48000,48000);
-        const {scopes}=circuit(ctx,this.state,true);
+        const {scopes,nodes}=circuit(ctx,this.state,true);
+        await Promise.all([...nodes.values()].map(n=>n.prepared));
+        if(generation!==this.generation||this.graph)return;
         const buf=await ctx.startRendering();
         if(generation!==this.generation)return;
         this.frozen=new Map(scopes.map((id,i)=>[id,buf.getChannelData(i).slice(-16384)]));

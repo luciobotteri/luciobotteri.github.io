@@ -121,7 +121,7 @@ function clockDisplay(){
 }
 function initClock(){
  $('#play').onclick=()=>toggleAudio(true);
- $('#halt').onclick=()=>{if(sound.graph)toggleAudio();else{sound.offset=0;transportView()}};
+ $('#halt').onclick=()=>{endKeyboardAudio();if(sound.graph)toggleAudio();else{sound.offset=0;transportView()}};
  $('#rewind').onclick=()=>{sound.offset=0;sound.sync(true);clockDisplay()};
  $('#bpm').onchange=e=>{
   const bpm=clamp(Math.round(+e.target.value||state.bpm),1,300);

@@ -30,7 +30,7 @@ function catalog(){
 function showProducts(){
  const shop=tab==='store',items=shop?Object.keys(types)
   .filter(key=>group==='all'||group===types[key].group)
-  .filter(key=>normalize(types[key].label+' '+types[key].desc+' '+tr(types[key].group)+' '+words[key][1]).includes(normalize(query.trim())))
+  .filter(key=>normalize(types[key].label+' '+types[key].desc+' '+tr(types[key].group)+' '+words[key][1]+(key==='soundModule'?' midi soundfont piano guitar strings sampler gm':key==='miniKeys'?' tastiera keyboard piano':'')).includes(normalize(query.trim())))
   .map(type=>({type,inputs:mixCount})):state.items.slice().sort((a,b)=>a.active-b.active);
  $('.count').textContent=items.length;
  $('.products').innerHTML=items.map(m=>{

@@ -432,3 +432,16 @@ tip_chance|A ogni giro si decide se suonare questo colpo.|Each loop decides whet
 tip_pan|Sposta il suono. A zero è al centro.|Move the sound. Zero is center.|Déplace le son. Zéro le centre.|Mueve el sonido. Cero lo centra.|调整声像。零为居中。|音の位置を調整。0 が中央です。|소리의 위치를 조절해요. 0이 중앙입니다.|Verschiebt den Klang. Null ist die Mitte.
 tip_midiHint|Il kit usa questa percussione se scegli «Segui la sequenza».|The kit uses this drum when set to follow the sequence.|Le kit utilise ce son quand il suit la séquence.|El kit usa este sonido al seguir la secuencia.|鼓组跟随序列时使用此音色。|シーケンスに従うときに使う打楽器です。|시퀀스를 따를 때 키트가 쓸 소리입니다.|Folgt das Kit der Sequenz, nutzt es diesen Klang.
 `);
+
+dictionary(`
+soundModule|Sound Module|Sound Module|Module sonore|Módulo de sonido|音源模块|音源モジュール|사운드 모듈|Klangmodul
+miniKeys|Tastierina|Mini keyboard|Mini-clavier|Miniteclado|迷你键盘|ミニ鍵盤|미니 건반|Mini-Keyboard
+desc_soundModule|128 timbri GM per sequencer e tastierina.|128 GM sounds for sequencers and keyboards.|128 sons GM pour séquenceur et clavier.|128 sonidos GM para secuenciador y teclado.|适用于音序器和键盘的 128 种 GM 音色。|シーケンサーと鍵盤用のGM音色128種。|시퀀서와 건반용 GM 음색 128개.|128 GM-Klänge für Sequenzer und Keyboard.
+desc_miniKeys|Suona un modulo o un oscillatore con i tasti.|Play a module or oscillator with the keys.|Jouez d’un module ou oscillateur au clavier.|Toca un módulo u oscilador con las teclas.|用琴键演奏音源或振荡器。|鍵盤で音源やオシレーターを演奏。|모듈이나 오실레이터를 연주하세요.|Modul oder Oszillator mit Tasten spielen.
+tune|Accordatura|Tuning|Accordage|Afinación|调音|調律|조율|Stimmung
+gmBank|Cartuccia|Cartridge|Cartouche|Cartucho|音色库|カートリッジ|카트리지|Modulbank
+gmVoice|Timbro|Sound|Son|Timbre|音色|音色|음색|Klang
+keyOctave|Ottava|Octave|Octave|Octava|八度|オクターブ|옥타브|Oktave
+bankLoading|Caricamento…|Loading…|Chargement…|Cargando…|加载中…|読み込み中…|불러오는 중…|Lädt…
+bankError|Caricamento fallito · Riprova|Load failed · Retry|Échec · Réessayer|Error · Reintentar|加载失败 · 重试|読込失敗 · 再試行|로드 실패 · 재시도|Ladefehler · Erneut versuchen
+`)
