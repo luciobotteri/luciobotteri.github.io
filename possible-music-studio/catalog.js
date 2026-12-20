@@ -28,10 +28,10 @@ function catalog(){
  showProducts();
 }
 function showProducts(){
- const shop=tab==='store',items=shop?Object.keys(types)
-  .filter(key=>group==='all'||group===types[key].group)
-  .filter(key=>normalize(types[key].label+' '+types[key].desc+' '+tr(types[key].group)+' '+words[key][1]+(key==='soundModule'?' midi soundfont piano guitar strings sampler gm':key==='miniKeys'?' tastiera keyboard piano':'')).includes(normalize(query.trim())))
-  .map(type=>({type,inputs:mixCount})):state.items.slice().sort((a,b)=>a.active-b.active);
+ const shop=tab==='store',items=shop?instrumentCatalog.getAll()
+  .filter(t=>group==='all'||group===t.group)
+  .filter(({id,name,description,category})=>normalize(name+' '+description+' '+category+' '+words[id][1]+(id==='soundModule'?' midi soundfont piano guitar strings sampler gm':id==='miniKeys'?' tastiera keyboard piano':'')).includes(normalize(query.trim())))
+  .map(({id})=>({type:id,inputs:mixCount})):state.items.slice().sort((a,b)=>a.active-b.active);
  $('.count').textContent=items.length;
  $('.products').innerHTML=items.map(m=>{
   const t=types[m.type],id=m.id,cost=price(m);
@@ -53,24 +53,19 @@ function buy(type,drop=null,wireId=null){
  const cost=price({type,inputs:mixCount});if(state.cash<cost)return;
  if(type==='drumMachine')return buyMachine(drop);
  const n=1+Math.max(0,...definitions(state.items).filter(i=>i.type===type).map(i=>i.n));
- const m=make(state.next++,type,n,0,0,0,0);
- // Only a completed purchase creates a proposal. Previews and restores never roll.
- if(type==='generator')generateOutput(m.music);
- if(type==='mix'){
-  m.inputs=mixCount;m.p=newMixParams(mixCount);
- }
+ const m=factory.purchase(state.next++,type,n,mixCount);
  m.active=false;state.items.push(m);state.cash-=cost;
  if(drop){place(m,drop,wireId);notice(displayName(m) +' · −'+formatCredits(cost));return}
  save();catalog();
  dialog(moduleName(m),'<p>'+tr('bought',formatCredits(cost))+'</p><div class="actions"><button data-close class="secondary">'+tr('stay')+'</button><button class="primary" data-place="'+m.id+'">'+tr('add')+'</button></div>');
 }
 function sell(m){
- const refund=price(m)/2;
+ const refund=pricing.resale(m);
  dialog(tr('sale',moduleName(m)), '<p>'+tr('refund',formatCredits(refund),formatCredits(state.cash+refund))+(m.active?' '+tr('disconnect'):'')+'</p><div class="actions"><button data-close class="secondary">'+tr('cancel')+'</button><button class="primary" data-confirm="'+m.id+'">'+tr('sell')+' · '+formatCredits(refund)+'</button></div>');
 }
 function confirmSale(m){
  if(!m)return;
- state.cash+=price(m)/2;removeLinks(m.id);state.items=state.items.filter(i=>i!==m);
+ state.cash+=pricing.resale(m);removeLinks(m.id);state.items=state.items.filter(i=>i!==m);
  save();sound.sync();refresh();notice(tr('sold',formatCredits(state.cash)));
 }
 function configure(m){
@@ -79,7 +74,7 @@ function configure(m){
  const pick=$('#resizeMixer'),ok=$('#resizeOK');
  function update(){
   const n=Number(pick.value);
-  const delta=mixPrice(n)-price(m),charge=delta<0?delta/2:delta;
+  const charge=pricing.resize(m,n);
   const removed=state.links.filter(l=>l.to===m.id&&channels.indexOf(l.port)>=n);
   $('#cost').textContent=tr('cash')+' · '+formatCredits(state.cash)+' → '+formatCredits(state.cash-charge);
   $('#loss').textContent=removed.length?tr('disconnect')+' '+removed.map(l=>l.port.toUpperCase()).join(', '):'';
@@ -150,9 +145,8 @@ function initCatalogDrag(){
    ghost.hidden=false;
    if(d.existing)d.preview=d.existing;
    else if(!types[d.type].assembly){
-    d.preview=make(state.next,d.type,1,0,0,0,0);
+    d.preview=factory.configured(state.next,d.type,1,mixCount);
     d.preview.active=false;
-    if(d.type==='mix')d.preview.inputs=mixCount;
    }
   }
   ghost.style.left=clamp(e.clientX+10,4,innerWidth-ghost.offsetWidth-6)+'px';

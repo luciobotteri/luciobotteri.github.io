@@ -1,4 +1,5 @@
 'use strict';
+const registry=PMCore.createRegistry(types);
 const $=q=>document.querySelector(q);
 const all=q=>[...document.querySelectorAll(q)];
 const icon=(name)=>'<svg class="ico" viewBox="0 0 24 24" aria-hidden="true">'+symbols[name]+'</svg>';
@@ -24,11 +25,12 @@ function defaultName(m){
   const suffix=m.n<=26?String.fromCharCode(64+m.n):m.n;
   return base+(m.type==='rack'||m.type==='osc'||m.n>1?' '+suffix:'')+(m.type==='mix'&&m.inputs>2?' · '+m.inputs:'');
 }
-function make(id,type,n,x,y,cx,cy,params={}){
-  const m={id,type,n,active:true,x,y,cx,cy,p:{...types[type].p,...params}};
-  if(musicTypes.has(type))m.music=musicTypes.get(type).create();
-  return m;
-}
+const factory=createInstrumentFactory(registry,musicTypes);
+const make=factory.create;
+const instrumentCatalog=PMCore.createCatalog({
+ registry,pricing,build:(type,n)=>factory.configured(1,type,1,n),parts:assemblyParts,
+ dimensions,ports:portDetails,labels:parameterName,translate:tr
+});
 function instrumentBase(){
   return {bpm:120,cash:99999,next:10,items:[
    make(1,'osc',1,0,0,0,0),make(2,'osc',2,0,252,0,230,{freq:330,level:60,shape:'triangle'}),
@@ -68,9 +70,8 @@ function readPatch(raw){
   const items=part.items.map(m=>{
    if(typeof m.type!=='string'||!Object.hasOwn(types,m.type)||types[m.type].assembly||!Number.isSafeInteger(m.n)||m.n<1||
       ![m.x,m.y,m.cx,m.cy].every(Number.isFinite)||typeof m.active!=='boolean')throw Error('module');
-   const item=make(unique(m.id),m.type,m.n,m.x,m.y,m.cx,m.cy);
+   const item=factory.restore(unique(m.id),m);
    item.active=m.active;
-   if(musicTypes.has(m.type))item.music=musicTypes.get(m.type).read(m.music);
    if(typeof m.alias==='string')item.alias=m.alias.slice(0,60);
    if(m.mode==='mute'||m.mode==='bypass')item.mode=m.mode;
    if(m.type==='rack'){
@@ -86,7 +87,7 @@ function readPatch(raw){
    for(const k of Object.keys(item.p)){
     const v=m.p[k];
     if(k==='shape'?!shapes.includes(v):!Number.isFinite(v))throw Error('value');
-    if(item.type==='noteShift'&&!Number.isInteger(v))throw Error('shift');
+    if(integerParam(k)&&!Number.isInteger(v))throw Error('integer');
     if(spec[k]&&(v<spec[k][1]||v>spec[k][2]))throw Error('range');
     if((k==='scale'||k==='time')&&(v<=0||v>20))throw Error('scale');
     item.p[k]=v;
@@ -347,7 +348,7 @@ function contents(m){
  case 'scope':case 'spectrum':{
   const sources=patch().links.filter(l=>l.to===m.id).map(l=>byId(l.from));
   const source=sources.length===0?tr('free'):sources.length>1?tr('sum'):moduleName(sources[0]);
-  return '<div class="screen"><canvas data-id="'+m.id+'" aria-label="'+tr(m.type==='spectrum'?'spectrum':'wave')+' · '+source+'"></canvas></div><div class="scales">'+(m.type==='spectrum'?'<span>20 Hz</span>'+pick(m,'scale',[.25,.5,1,2,4,8])+'<span>20 kHz</span>':pick(m,'time',[.1,.2,.5,1,2,5,10,20])+pick(m,'scale',[.25,.5,1,1.5,2,4,8])+'<span class="source" title="'+source+'">'+source+'</span>')+'</div>';
+  return '<div class="screen"><canvas data-id="'+m.id+'" aria-label="'+tr(m.type==='spectrum'?'spectrum':'wave')+' · '+source+'"></canvas></div><div class="scales">'+(m.type==='spectrum'?'<span>20 Hz</span>'+pick(m,'scale',parameterOptions(m.type,'scale'))+'<span>20 kHz</span>':pick(m,'time',parameterOptions(m.type,'time'))+pick(m,'scale',parameterOptions(m.type,'scale'))+'<span class="source" title="'+source+'">'+source+'</span>')+'</div>';
  }
  case 'out':return '<div class="vol">'+knob(m,'volume')+'<div class="meter" data-id="'+m.id+'"><i></i><i></i></div></div>';
  default:{
@@ -399,9 +400,9 @@ function ports(m){
   return '<button class="jack '+signal(m,k)+(mod?' mod':'')+(edge?' wired':'')+'" data-port="'+k+'" data-label="'+label+'" aria-label="'+label+' · '+moduleName(m)+'" style="--wire:'+variable(c)+';--x:'+x+'%;--y:'+y+'%"></button>';
  }).join('');
 }
-function canMute(m){return 'send' in portMap(m)||m.type==='out'||(m.type==='rack'&&canMute(lastOf(m)))}
+function canMute(m){return registry.get(endLeaf(m).type).capabilities.mute}
 function canBypass(m){
- if(m.type==='noteShift')return true;
+ if(m.type!=='rack')return registry.get(m.type).capabilities.bypass;
  const ports=portMap(m);
  return signal(m,'send')==='audio'&&'send' in ports&&Object.keys(ports).some(k=>!outputPort(k)&&!modKey(k)&&signal(m,k)==='audio');
 }
@@ -646,14 +647,14 @@ function menu(m){
  }
  const links=state.links.filter(l=>l.from===m.id||l.to===m.id);
  const options=mountWires(m,Object.keys(portMap(m))).map(k=>'<button class="secondary" data-terminal="'+m.id+'" data-k="'+k+'">'+portLabel(m,k)+(modKey(k)?' · '+tr('mod'):'')+'</button>').join('');
- dialog(moduleName(m),renameButton(m)+panelButton(m)+(m.type==='mix'?'<button class="option secondary" data-resize="'+m.id+'">'+icon('SlidersHorizontal')+tr('inputs')+' · '+inputs(m).length+'</button>':'')+'<p class="section">'+tr('ports')+'</p><div class="group">'+options+'</div>'+(links.length?'<hr><p class="section">'+tr('links')+'</p>'+links.map(l=>'<button class="option" data-link="'+l.id+'">'+icon('Cable')+linkText(l)+'</button>').join(''):'')+'<hr><button class="option" data-place="'+m.id+'">'+icon('Archive') +tr('put')+'</button><button class="option danger" data-sell="'+m.id+'">'+icon('ShoppingBag')+tr('sell')+' · '+formatCredits(price(m)/2)+'</button>');
+ dialog(moduleName(m),renameButton(m)+panelButton(m)+(m.type==='mix'?'<button class="option secondary" data-resize="'+m.id+'">'+icon('SlidersHorizontal')+tr('inputs')+' · '+inputs(m).length+'</button>':'')+'<p class="section">'+tr('ports')+'</p><div class="group">'+options+'</div>'+(links.length?'<hr><p class="section">'+tr('links')+'</p>'+links.map(l=>'<button class="option" data-link="'+l.id+'">'+icon('Cable')+linkText(l)+'</button>').join(''):'')+'<hr><button class="option" data-place="'+m.id+'">'+icon('Archive') +tr('put')+'</button><button class="option danger" data-sell="'+m.id+'">'+icon('ShoppingBag')+tr('sell')+' · '+formatCredits(pricing.resale(m))+'</button>');
 }
 function edit(m,k){
  const [label,a,b,unit]=spec[k];
  const form=liveForm(label,'<label class="pmWide" for="value">'+number(a)+' – '+number(b)+unit+
   '<input id="value" type="text" inputmode="decimal" autocomplete="off" required value="'+number(m.p[k])+'"></label>',()=>{
    const n=Number(input.value.trim().normalize('NFKC').replace(',','.'));
-   if(!input.value.trim()||!Number.isFinite(n)||n<a||n>b||(k==='bits'||m.type==='noteShift')&&!Number.isInteger(n)){
+   if(!input.value.trim()||!Number.isFinite(n)||n<a||n>b||integerParam(k)&&!Number.isInteger(n)){
     input.setCustomValidity(tr('range',number(a),number(b)));return;
    }
    setParam(m,k,Math.round(n*100)/100);save();
@@ -726,7 +727,7 @@ document.addEventListener('keydown',e=>{
  const el=e.target,k=el.dataset.key;
  if(k&&['ArrowDown','ArrowUp','ArrowLeft','ArrowRight','Home','End'].includes(e.key)){
   e.preventDefault();
-  const m=modOf(el),[,a,b]=spec[k],step=(k==='bits'||m.type==='noteShift')?1:(e.shiftKey?.1:1)*(['rate','size','index'].includes(k)||k==='freq'&&m.p[k]<20?.1:1);
+  const m=modOf(el),[,a,b]=spec[k],step=integerParam(k)?1:(e.shiftKey?.1:1)*(['rate','size','index'].includes(k)||k==='freq'&&m.p[k]<20?.1:1);
   const v=e.key==='Home'?a:e.key==='End'?b:m.p[k]+step*(['ArrowUp','ArrowRight'].includes(e.key)?1:-1);
   setParam(m,k,clamp(Math.round(v*100)/100,a,b));save();
  }else if(e.code==='Space'&&!e.repeat&&!el.closest('input,button,select')){

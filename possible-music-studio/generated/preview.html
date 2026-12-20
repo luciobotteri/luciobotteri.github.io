@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="it">
+<head><base href="../"><meta name="robots" content="noindex">
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Possible Music Studio · Sintetizzatore modulare</title>
+<meta name="description" content="Crea suoni nel browser con Possible Music Studio. Collega oscillatori, filtri ed effetti, osserva la forma d’onda in tempo reale e salva le tue sessioni.">
+<link rel="canonical" href="https://luciobotteri.github.io/possible-music-studio/">
+<meta property="og:url" content="https://luciobotteri.github.io/possible-music-studio/">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Possible Music Studio · Sintetizzatore modulare">
+<meta property="og:description" content="Crea suoni nel browser con Possible Music Studio. Collega oscillatori, filtri ed effetti, osserva la forma d’onda in tempo reale e salva le tue sessioni.">
+<link rel="icon" type="image/png" sizes="32x32" href="studio-32.png">
+<link rel="icon" type="image/svg+xml" sizes="any" href="studio.svg?v=work1">
+<link rel="apple-touch-icon" sizes="180x180" href="studio-180.png">
+<meta property="og:image" content="https://luciobotteri.github.io/possible-music-studio/studio-512.png">
+<link rel="stylesheet" href="style.css?v=work1">
+<script>document.documentElement.dataset.theme=matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light'</script>
+<script defer src="generated/core.js?v=work1"></script>
+<script defer src="icons.js"></script>
+<script defer src="languages.js?v=work1"></script>
+<script defer src="term-help.js?v=work1"></script>
+<script defer src="music.js?v=work1"></script>
+<script defer src="modules.js?v=work1"></script>
+<script defer src="panels.js?v=work1"></script>
+<script defer src="groups.js?v=work1"></script>
+<script defer src="processors.js?v=work1"></script>
+<script defer src="instruments.js?v=work1"></script>
+<script defer src="audio.js?v=work1"></script>
+<script defer src="catalog.js?v=work1"></script>
+
+<script defer src="phrase-controls.js?v=work1"></script>
+<script defer src="sequencer.js?v=work1"></script>
+<script defer src="routing.js?v=work1"></script>
+<script defer src="generator.js?v=work1"></script>
+<script defer src="drums.js?v=work1"></script>
+<script defer src="envelope.js?v=work1"></script>
+<script defer src="drum-kit.js?v=work1"></script>
+<script defer src="rhythm-format.js?v=work1"></script>
+<script defer src="mounts.js?v=work1"></script>
+<script defer src="library.js?v=work1"></script>
+<script defer src="sound-engine.js?v=work1"></script>
+<script defer src="sound-module.js?v=work1"></script>
+<script defer src="factory.js?v=work1"></script>
+<script defer src="studio.js?v=work1"></script>
+<script defer src="pitch-wheel.js?v=work1"></script>
+<script defer src="mode-wheel.js?v=work1"></script>
+
+
+<style>
+ body>header,#transport,#tools,#help,#selectionBar,[data-menu],[data-music="saveClip"],[data-music="files"],[data-music="keepPreset"]{display:none!important}
+ .jack,.hit{pointer-events:none}
+ #desk{inset:0!important}
+ .unit .title,#field{cursor:default}
+ main{background-color:var(--paper)}
+ </style>
+ <script defer src="workshop/preview.js?v=work1"></script></head>
+<body>
+<header>
+ <div class="brand"><img src="studio.svg?v=work1" width="45" alt=""><div><h1 class="brandText">Possible Music Studio</h1><button id="library"><span></span><i data-i="ChevronDown"></i></button></div></div>
+ <nav aria-label="Studio"><button data-tab="desk" aria-pressed="true"><i data-i="Cable"></i>Banco</button><button data-tab="store"><i data-i="ShoppingBag"></i>Shop</button><button data-tab="shelf"><i data-i="Archive"></i>Armadio</button></nav>
+ <div class="status">
+ <span id="cash" title="Saldo virtuale"></span><label class="locale"><i data-i="Globe"></i><span id="langCode"></span><select id="lang"></select></label><button id="theme" class="square"></button>
+ <button id="audio" aria-pressed="false"></button>
+ <button id="account"></button>
+ </div>
+</header>
+<div id="transport">
+ <div class="deck">
+  <button id="rewind"><svg class="ico" viewBox="0 0 24 24"><path d="M5 5v14M19 5 8 12l11 7z"/></svg></button>
+  <button id="play"></button>
+  <button id="halt"><svg class="ico" viewBox="0 0 24 24"><rect x="5" y="5" width="14" height="14" fill="currentColor" rx="2"/></svg></button>
+  <output id="position">001.1</output>
+  <label><input id="bpm" min="1" max="300" step="1" type="number" inputmode="numeric" aria-label="BPM">BPM</label>
+ </div>
+ <div id="musicTools"></div>
+ <div id="pmFocus" hidden></div>
+</div>
+<main>
+ <section id="desk" aria-label="Banco modulare">
+  <div id="field"><div id="world"><svg id="cables" xmlns="http://www.w3.org/2000/svg"></svg><div id="rack"></div><div id="marquee" hidden></div></div></div>
+  <div id="selectionBar" hidden></div>
+  <div id="tools">
+   <button id="selectMode"><i data-i="MousePointer2"></i></button>
+   <button id="less" aria-label="Riduci" title="Riduci"><i data-i="Minus"></i></button>
+   <button id="zoom" title="Scala al 100%"></button>
+   <button id="more" aria-label="Ingrandisci" title="Ingrandisci"><i data-i="Plus"></i></button>
+   <button id="fit" title="Inquadra tutti i moduli" aria-label="Inquadra tutti i moduli"><i data-i="Maximize"></i></button>
+  </div>
+  <button id="help" class="square" title="Come si usa" aria-label="Come si usa"><i data-i="CircleHelp"></i></button>
+  <div id="empty" hidden><h1>Il banco è libero</h1><p>Scegli uno strumento dall’armadio o dallo shop.</p><button class="primary" data-go="shelf">Apri armadio</button></div>
+ </section>
+ <aside id="catalog" hidden></aside><div id="dropGhost" hidden></div>
+</main>
+<dialog id="termHelp" aria-labelledby="termTitle" aria-describedby="termBody">
+ <h2 id="termTitle"></h2><div id="termExample" aria-hidden="true"></div><p id="termBody"></p>
+ <div class="actions"><button type="button" class="primary" autofocus></button></div>
+</dialog>
+<dialog id="modal" aria-labelledby="modalName"></dialog>
+<div id="message" role="status" hidden></div>
+</body></html>

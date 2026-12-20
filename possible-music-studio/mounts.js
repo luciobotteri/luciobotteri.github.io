@@ -114,7 +114,7 @@ function addStandardParts(project,drum,kit){
  alignMounts(project);
 }
 function buyMachine(drop){
- const cost=types.drumMachine.price;
+ const cost=pricing.getPrice('drumMachine');
  const nextN=type=>1+Math.max(0,...definitions(state.items).filter(m=>m.type===type).map(m=>m.n));
  const drum=make(state.next++,'drums',nextN('drums'),0,0,0,0);
  const kit=make(state.next++,'drumKit',nextN('drumKit'),0,0,0,0);
@@ -135,4 +135,4 @@ function buyMachine(drop){
  clearSelection();sound.sync();setTab('desk');fit();save();
 }
 // A catalogue assembly is never serialized as a synthetic item.
-module('drumMachine','phrases',types.drums.price+types.drumKit.price+4*types.envelope.price,'Drum',{}, {tone:'green',assembly:true});
+module('drumMachine','phrases','Drum',{}, {tone:'green',assembly:true});

@@ -1,0 +1,390 @@
+var PMCore = (function(exports) {
+	Object.defineProperty(exports, Symbol.toStringTag, { value: "Module" });
+	// core/immutable.ts
+	function freeze(value) {
+		if (value && typeof value === "object" && !Object.isFrozen(value)) {
+			for (const descriptor of Object.values(Object.getOwnPropertyDescriptors(value))) freeze(descriptor.value);
+			Object.freeze(value);
+		}
+		return value;
+	}
+	// core/registry.ts
+	function createRegistry(definitions) {
+		const ids = Object.keys(definitions);
+		for (const id of ids) {
+			const d = definitions[id];
+			if (!d.ic || !d.group || !d.assembly && !Object.keys(d.ports).length) throw Error("Incomplete definition " + id);
+		}
+		freeze(definitions);
+		function get(id) {
+			if (!Object.hasOwn(definitions, id)) throw Error("Unknown instrument " + id);
+			return definitions[id];
+		}
+		return freeze({
+			ids,
+			get
+		});
+	}
+	// core/parameters.ts
+	var ranges = {
+		shiftOct: [
+			-4,
+			4,
+			""
+		],
+		shiftSemi: [
+			-12,
+			12,
+			""
+		],
+		shiftFine: [
+			-100,
+			100,
+			" ct"
+		],
+		tune: [
+			-50,
+			50,
+			" ct"
+		],
+		freq: [
+			.05,
+			2e4,
+			" Hz",
+			true
+		],
+		level: [
+			0,
+			100,
+			"%"
+		],
+		volume: [
+			0,
+			100,
+			"%"
+		],
+		cutoff: [
+			20,
+			2e4,
+			" Hz",
+			true
+		],
+		res: [
+			-10,
+			22,
+			" dB"
+		],
+		rate: [
+			.05,
+			20,
+			" Hz",
+			true
+		],
+		spread: [
+			0,
+			70,
+			" ct"
+		],
+		index: [
+			0,
+			12,
+			""
+		],
+		tempo: [
+			40,
+			240,
+			" BPM"
+		],
+		center: [
+			20,
+			18e3,
+			" Hz",
+			true
+		],
+		boost: [
+			-24,
+			24,
+			" dB"
+		],
+		wet: [
+			0,
+			100,
+			"%"
+		],
+		delay: [
+			5,
+			1100,
+			" ms",
+			true
+		],
+		size: [
+			.2,
+			5,
+			" s"
+		],
+		depth: [
+			0,
+			100,
+			"%"
+		],
+		drive: [
+			1,
+			100,
+			"%"
+		],
+		bits: [
+			2,
+			12,
+			" bit"
+		],
+		threshold: [
+			-60,
+			0,
+			" dB"
+		],
+		ratio: [
+			1,
+			20,
+			":1"
+		],
+		pan: [
+			-100,
+			100,
+			"%"
+		],
+		release: [
+			10,
+			1e3,
+			" ms",
+			true
+		]
+	};
+	var shapes = [
+		"sine",
+		"triangle",
+		"square",
+		"sawtooth"
+	];
+	var channels = "abcdefghijkl".split("");
+	freeze(ranges);
+	freeze(channels);
+	freeze(shapes);
+	var isInteger = (key) => [
+		"bits",
+		"pattern",
+		"shiftOct",
+		"shiftSemi",
+		"shiftFine"
+	].includes(key);
+	function options(type, key) {
+		if (key === "shape") return shapes;
+		if (key === "scale") return type === "spectrum" ? [
+			.25,
+			.5,
+			1,
+			2,
+			4,
+			8
+		] : [
+			.25,
+			.5,
+			1,
+			1.5,
+			2,
+			4,
+			8
+		];
+		if (key === "time") return [
+			.1,
+			.2,
+			.5,
+			1,
+			2,
+			5,
+			10,
+			20
+		];
+	}
+	function parameter(type, key, value) {
+		const choices = options(type, key);
+		const range = ranges[key] ?? (type === "mix" ? [
+			0,
+			100,
+			"%"
+		] : key === "pattern" ? [
+			0,
+			255,
+			""
+		] : void 0);
+		if (!range && !choices) throw Error("Undefined parameter " + type + "." + key);
+		const [min, max, unit, log] = range ?? [];
+		return {
+			key,
+			value,
+			choices,
+			min,
+			max,
+			unit,
+			integer: isInteger(key),
+			scale: key === "freq" ? "frequency" : log ? "log" : "linear"
+		};
+	}
+	// core/signals.ts
+	var outputPort = (key) => key === "send" || /^trig\d+$/.test(key);
+	var exclusiveInput = (key) => [
+		"notes",
+		"phrases",
+		"kitIn",
+		"fire"
+	].includes(key);
+	function portSignal(key, output = "audio") {
+		if (key === "fire" || /^trig\d+$/.test(key)) return "trigger";
+		if (key === "kitIn") return "kitBus";
+		if (key === "notes" || key === "phrases") return key;
+		return key === "send" ? output : "audio";
+	}
+	function accepts(source, destination, key, target, modulated) {
+		return source === destination || source === "trigger" && key === "notes" && target !== "noteShift" || source === "envelope" && (modulated || key === "in" && target === "scope");
+	}
+	// core/pricing.ts
+	var list = freeze({
+		soundModule: 48,
+		noteShift: 16,
+		miniKeys: 12,
+		mix: 16,
+		osc: 24,
+		filter: 20,
+		scope: 30,
+		out: 10,
+		lfo: 14,
+		unison: 32,
+		fm: 38,
+		organ: 34,
+		bass: 28,
+		pad: 36,
+		white: 12,
+		pink: 12,
+		brown: 12,
+		kick: 18,
+		snare: 18,
+		hat: 18,
+		clap: 18,
+		tom: 18,
+		bell: 18,
+		arp: 36,
+		high: 20,
+		band: 20,
+		notch: 20,
+		allpass: 20,
+		peak: 24,
+		loweq: 24,
+		higheq: 24,
+		echo: 26,
+		slap: 18,
+		verb: 36,
+		chorus: 24,
+		flanger: 24,
+		phaser: 24,
+		tremolo: 24,
+		vibrato: 24,
+		autopan: 24,
+		ring: 22,
+		saturate: 20,
+		fuzz: 24,
+		crush: 20,
+		compress: 30,
+		limit: 28,
+		gain: 12,
+		stereo: 14,
+		invert: 10,
+		spectrum: 34,
+		seq: 24,
+		generator: 40,
+		drums: 16,
+		envelope: 4,
+		drumKit: 16
+	});
+	function createPricing(parts, prices = list) {
+		const resaleRate = .5;
+		function getPrice(id, config = {}) {
+			const components = id === "rack" ? config.items : parts(id);
+			if (components) return components.reduce((total, m) => total + price(m), 0);
+			if (!Object.hasOwn(prices, id)) throw Error("Missing price " + id);
+			if (id !== "mix") return prices[id];
+			const n = config.inputs ?? 2;
+			if (!Number.isInteger(n) || n < 2 || n > 12) throw RangeError("Mixer inputs");
+			return prices.mix + 4 * (n - 2);
+		}
+		function price(m) {
+			return getPrice(m.type, m);
+		}
+		function resize(m, inputs) {
+			const delta = getPrice("mix", { inputs }) - price(m);
+			return delta < 0 ? delta * resaleRate : delta;
+		}
+		return freeze({
+			getPrice,
+			price,
+			resize,
+			resale: (m) => price(m) * resaleRate
+		});
+	}
+	// core/catalog.ts
+	function createCatalog(d) {
+		function summary(id) {
+			const t = d.registry.get(id);
+			return {
+				id,
+				name: t.label,
+				description: t.desc,
+				group: t.group,
+				category: d.translate(t.group),
+				icon: t.ic,
+				tone: t.tone,
+				assembly: !!t.assembly,
+				capabilities: t.capabilities,
+				price: d.pricing.getPrice(id)
+			};
+		}
+		function get(id, count = 2) {
+			const info = summary(id), parts = d.parts(id);
+			const m = info.assembly ? null : d.build(id, count);
+			const product = m ?? { type: id };
+			const parameters = Object.entries(m?.p ?? {}).map(([k, v]) => ({
+				...parameter(id, k, v),
+				label: d.labels(k)
+			}));
+			return freeze({
+				...info,
+				price: d.pricing.price(product),
+				resale: d.pricing.resale(product),
+				parameters,
+				parts: parts ?? [],
+				ports: m ? d.ports(m) : [],
+				state: m?.music,
+				desktop: m ? d.dimensions(m, false) : null,
+				compact: m ? d.dimensions(m, true) : null
+			});
+		}
+		return freeze({
+			get,
+			summary,
+			getAll: () => d.registry.ids.map(summary)
+		});
+	}
+	exports.accepts = accepts;
+	exports.channels = channels;
+	exports.createCatalog = createCatalog;
+	exports.createPricing = createPricing;
+	exports.createRegistry = createRegistry;
+	exports.exclusiveInput = exclusiveInput;
+	exports.freeze = freeze;
+	exports.isInteger = isInteger;
+	exports.options = options;
+	exports.outputPort = outputPort;
+	exports.parameter = parameter;
+	exports.portSignal = portSignal;
+	exports.ranges = ranges;
+	exports.shapes = shapes;
+	return exports;
+})({});

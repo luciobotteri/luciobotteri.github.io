@@ -1,6 +1,6 @@
 'use strict';
 // A single signal graph serves both the silent preview and the running studio.
-const shapes = ['sine','triangle','square','sawtooth'];
+
 const modulation = {freq: 1000, level: 1, cutoff: 6000, volume: 1};
 // The output chain and the transport belong to the running session.
 function audioHost(ctx,state,offline,offset){

@@ -1,5 +1,5 @@
 'use strict';
-module('generator','phrases',40,'Orbit',{}, {tone:'orange',ports:{send:[100,56]}});
+module('generator','phrases','Orbit',{}, {cartridge:true,tone:'orange',ports:{send:[100,56]}});
 const intervals={
  majorScale:[0,2,4,5,7,9,11],minorScale:[0,2,3,5,7,8,10],
  penta:[0,2,4,7,9],minorPenta:[0,3,5,7,10],blues:[0,3,5,6,7,10],
@@ -239,5 +239,5 @@ function generatorClick(m,d){
  }
  changeMusic(m);
 }
-musicTypes.set('generator',{signal:'phrases',create:newGenerator,read:readGenerator,readRecipe,toPM:recipePM,fromPM:recipeFromPM,
+musicTypes.set('generator',{signal:'phrases',create:newGenerator,initialize:m=>generateOutput(m.music),read:readGenerator,readRecipe,toPM:recipePM,fromPM:recipeFromPM,
  cartridge:editRecipe,size:()=>[396,290],face:genFace,click:generatorClick});

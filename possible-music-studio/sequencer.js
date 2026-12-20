@@ -1,5 +1,5 @@
 'use strict';
-module('seq','phrases',24,'ListMusic',{}, {tone:'violet',ports:{phrases:[0,54],send:[100,54]}});
+module('seq','phrases','ListMusic',{}, {tone:'violet',ports:{phrases:[0,54],send:[100,54]}});
 const tones=['C','C♯','D','D♯','E','F','F♯','G','G♯','A','A♯','B'];
 const pitchName=n=>tones[n%12]+(Math.floor(n/12)-1);
 const pitchHz=n=>440*2**((n-69)/12);

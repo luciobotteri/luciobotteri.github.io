@@ -6,7 +6,7 @@ const gmCartridges={
  'generaluser-2.0.3':{title:'GeneralUser GS',file:'GeneralUser-GS.sf2',digest:'9575028c7a1f589f5770fccc8cff2734566af40cd26ed836944e9a5152688cfe'}
 };
 const bankPools=new WeakMap(),bankDownloads=new Map(),bankStatus=new WeakMap();
-const bankBase=new URL('banks/',location.href);
+const bankBase=new URL('banks/',document.baseURI);
 const embeddedBankFiles=globalThis.studioBankFiles;
 const processorURL=embeddedBankFiles?'data:text/javascript;base64,'+embeddedBankFiles['processor.js']:new URL('processor.js?v=shift1',bankBase);
 async function readBankFile(file){

@@ -2,7 +2,7 @@
 // One timeline per transport. Its position is expressed in quarter notes.
 // Clock state lives outside saved sessions, except for tempo.
 const musicTypes=new Map();
-const outputPort=k=>k==='send'||/^trig\d+$/.test(k);
+const {outputPort,exclusiveInput}=PMCore;
 const endLeaf=m=>m.type==='rack'?endLeaf(lastOf(m)):m;
 const startLeaf=m=>m.type==='rack'?startLeaf(firstOf(m)):m;
 // A grouped sequencer can still expose its numbered triggers beside the kit audio.
@@ -11,19 +11,16 @@ function triggerOwner(m){
  const sources=leaves(m.items).filter(x=>x.type==='drums');
  return sources.length===1?sources[0]:endLeaf(m);
 }
-const exclusiveInput=k=>['notes','phrases','kitIn','fire'].includes(k);
 function signal(m,k){
- if(k==='fire')return 'trigger';
- if(k==='kitIn')return 'kitBus';
- if(k==='notes'||k==='phrases')return k;
- if(/^trig\d+$/.test(k))return 'trigger';
- if(k==='send')return musicTypes.get(endLeaf(m).type)?.signal||'audio';
- return 'audio';
+ return PMCore.portSignal(k,k==='send'?musicTypes.get(endLeaf(m).type)?.signal:undefined);
 }
 function compatible(a,k,b,p){
- return outputPort(k)&&!outputPort(p)&&
-   (signal(a,k)===signal(b,p)||signal(a,k)==='trigger'&&p==='notes'&&startLeaf(b).type!=='noteShift'||
-    signal(a,k)==='envelope'&&(!!modKey(p)||p==='in'&&startLeaf(b).type==='scope'));
+ return outputPort(k)&&!outputPort(p)&&PMCore.accepts(signal(a,k),signal(b,p),p,startLeaf(b).type,!!modKey(p));
+}
+function portDetails(m){
+ return Object.entries(portMap(m)).map(([key,[x,y]])=>({
+  key,x,y,signal:signal(m,key),output:outputPort(key),exclusive:exclusiveInput(key),modulation:!!modKey(key)
+ }));
 }
 function readInt(v,min,max){
  if(!Number.isInteger(v)||v<min||v>max)throw Error('range');

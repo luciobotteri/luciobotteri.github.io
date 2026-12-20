@@ -77,7 +77,7 @@ function applyClip(c,m){
   if(c.kind!==m.type)return notice(tr('wrongSignal'));
   appendClip(m,c);return;
  }
- const cost=types[c.kind].price;
+ const cost=pricing.getPrice(c.kind);
  if(state.cash<cost)return;
  dialog(escapeName(c.name),'<p>'+tr('clipPrice',types[c.kind].label,formatCredits(cost))+'</p><div class="actions"><button class="secondary" data-close>'+tr('cancel')+'</button><button class="primary" id="addClip">'+tr('add')+'</button></div>');
  $('#addClip').onclick=()=>{

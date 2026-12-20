@@ -1,0 +1,166 @@
+'use strict';
+const $=q=>document.querySelector(q);
+const frame=$('iframe');
+let api,items,details,selected='noteShift',count=2,section='Generale';
+const tabs=['Generale','Parametri','Porte','Prezzi','Dati'];
+const html=value=>String(value).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
+const row=(label,value)=>'<div class="row"><span>'+html(label)+'</span><span>'+html(value)+'</span></div>';
+const badge=t=>'<span class="tag" style="--tone:var(--'+t.tone+')">'+api.icon(t.icon)+'</span>';
+const credits=n=>n.toLocaleString('it-IT')+' ₥';
+function theme(dark){
+ document.documentElement.dataset.theme=dark?'dark':'light';
+ api.setTheme(document.documentElement.dataset.theme);
+ $('#theme').innerHTML=api.icon(dark?'Sun':'Moon');
+}
+const normalize=s=>s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim();
+function list(filter=false){
+ const q=normalize($('#search').value).split(/\s+/),group=$('#group').value;
+ const shown=items.filter(t=>(!group||group===t.group)&&q.every(term=>t.search.includes(term)));
+ $('#total').textContent=shown.length+' / '+items.length;
+ $('#list').innerHTML=shown.map(t=>'<button data-id="'+t.id+'" aria-current="'+(t.id===selected)+'">'+badge(t)+html(t.name)+'<span class="num">'+(t.id==='mix'?'da ':'')+credits(t.price)+'</span></button>').join('')||'<p>Nessun risultato</p>';
+ if(filter&&shown.length&&!shown.some(t=>t.id===selected))show(shown[0].id);
+
+}
+function show(id){
+ selected=id;
+ const url=new URL(location.href);url.hash=id+(id==='mix'?'-'+count:'');
+ history.replaceState(null,'',url);
+ $('article').scrollTop=0;
+ details=api.get(id,count);
+ const d=details;
+ $('#summary').innerHTML='<div class="summary"><div class="identity">'+badge(d)+'<div><h1>'+html(d.name)+'</h1><small>'+html(d.category)+' · <code>'+d.id+'</code></small></div></div><div class="price"><small>Acquisto</small><strong>'+credits(d.price)+'</strong></div><div class="price"><small>Rivendita</small><strong>'+credits(d.resale)+'</strong></div></div><p>'+html(d.description)+'</p>';
+ for(const b of document.querySelectorAll('#list button'))b.setAttribute('aria-current',String(b.dataset.id===id));
+ if(id==='mix'){
+  $('#summary .identity').insertAdjacentHTML('afterend','<label class="price"><small>Ingressi</small><select id="inputs">'+api.mixers.map(n=>'<option '+(count===n?'selected':'')+'>'+n+'</option>').join('')+'</select></label>');
+  $('#inputs').onchange=e=>{count=+e.target.value;show(id);$('#inputs').focus()};
+ }
+ frame.style.height=(d.assembly?510:Math.min(690,Math.max(300,d.desktop[1]+60)))+'px';
+ api.inspect(id,count);
+ sheet();
+}
+function sheet(){
+ $('nav').innerHTML=tabs.map(t=>'<button aria-pressed="'+(section===t)+'">'+t+'</button>').join('');
+ const d=details;
+ const sheet=$('#sheet');
+ const parts=Array.from(new Set(d.parts.map(p=>p.type))).map(type=>{
+  const child=api.get(type),qty=d.parts.filter(p=>p.type===type).length;
+  return '<button class="part" data-target="'+type+'">'+qty+' × '+html(child.name)+'<span>'+credits(qty*child.price)+' ↗</span></button>';
+ }).join('');
+ const composition=parts?'<h2>Componenti separabili</h2>'+parts:'';
+ if(section==='Generale'){
+  const modes=['Attivo',d.capabilities.bypass&&'Bypass',d.capabilities.mute&&'Muto'].filter(Boolean);
+  sheet.innerHTML=row('ID tecnico',d.id)+row('Tipo',d.assembly?'Assemblaggio':'Elementare')+composition+
+   (d.assembly?'':row('Stati',modes.join(' · '))+row('Cartuccia',d.capabilities.cartridge?'Sì':'No')+
+   row('Ingressi / uscite',d.ports.filter(p=>!p.output).length+' / '+d.ports.filter(p=>p.output).length)+
+   row('Pannello esteso',d.desktop.join(' × ')+' px')+row('Pannello compatto',d.compact.join(' × ')+' px'))+
+   row('Icona',d.icon)+row('Colore',d.tone);
+ }else if(section==='Dati'){
+  sheet.innerHTML='<h2>Controlli della definizione</h2>'+api.checks(d.id,count).map(([name,ok])=>row(name,ok?'✓ OK':'⚠ Da verificare')).join('')+
+   '<h2>Traduzioni</h2>'+api.translations(d.id).map(t=>'<details><summary>'+html(t.name)+' · '+html(t.title||'—')+'</summary><p>'+html(t.description||'Descrizione dai parametri')+'</p></details>').join('')+
+   '<h2>Scheda tecnica · JSON</h2>'+json(d);
+ }else if(section==='Parametri')sheet.innerHTML=composition||parameters(d);
+ else if(section==='Porte')sheet.innerHTML=composition||ports(d);
+ else if(section==='Prezzi'){
+  sheet.innerHTML=row('Acquisto',credits(d.price))+row('Rivendita',credits(d.resale))+composition+
+   (d.id==='mix'?'<h2>Varianti del mixer</h2>'+api.mixers.map(n=>'<button class="part" aria-pressed="'+(count===n)+'" data-inputs="'+n+'">'+n+' ingressi<span>'+credits(api.get('mix',n).price)+'</span></button>').join(''):'');
+ }
+}
+function selectItem(id){
+ const t=items.find(t=>t.id===id);
+ if(!t)return;
+ if(!$('#list [data-id="'+id+'"]')){$('#search').value='';$('#group').value='';list()}
+ show(id);
+ $('#list [data-id="'+id+'"]').scrollIntoView({block:'nearest'});
+}
+function readHash(){
+ const [id,n]=location.hash.slice(1).split('-');
+ if(id==='mix'&&api.mixers.includes(+n))count=+n;
+ selectItem(items.some(t=>t.id===id)?id:'noteShift');
+}
+function start(){
+ if(api)return;
+ api=frame.contentWindow.workshop;
+ if(!api){$('#summary').textContent='Catalogo non disponibile. Ricarica la pagina.';return}
+ theme(matchMedia('(prefers-color-scheme: dark)').matches);
+ $('#theme').onclick=()=>theme(document.documentElement.dataset.theme!=='dark');
+ items=api.list().sort((a,b)=>a.name.localeCompare(b.name,'it'));
+ for(const t of items){
+  const d=api.get(t.id);
+  t.search=normalize([t.name,t.id,t.category,t.description,...d.parameters.flatMap(p=>[p.label,p.key]),...d.ports.flatMap(p=>[p.signal,p.key,p.modulation?'modulazione':'']),...api.translations(t.id).map(t=>t.title),t.capabilities.cartridge?'cartuccia':'',...Object.keys(t.capabilities).filter(k=>t.capabilities[k])].join(' '));
+ }
+ $('#group').innerHTML='<option value="">Tutte le categorie</option>'+[...new Map(items.map(t=>[t.group,t.category]))].map(([key,name])=>'<option value="'+key+'">'+html(name)+'</option>').join('');
+ $('#group').onchange=$('#search').oninput=()=>list(true);
+ $('#list').onclick=e=>{const b=e.target.closest('button');if(b)show(b.dataset.id)};
+ $('nav').onclick=e=>{if(e.target.matches('button')){section=e.target.textContent;sheet()}};
+ $('#enlarge').onclick=e=>{
+  const big=$('#workspace').classList.toggle('large');
+  e.target.textContent=big?'Riduci':'Allarga';
+  e.target.setAttribute('aria-pressed',String(big));
+ };
+ $('#reset').onclick=()=>api.inspect(selected,count);
+ $('#sheet').onclick=e=>{
+  const b=e.target.closest('button');
+  if(b?.dataset.target)selectItem(b.dataset.target);
+  if(b?.dataset.port){
+   const el=b.nextElementSibling;
+   el.hidden=!el.hidden;
+   b.setAttribute('aria-expanded',String(!el.hidden));
+   if(!el.hidden&&!el.children.length)el.innerHTML=api.linksFor(selected,count,b.dataset.port).map(t=>'<button class="part" data-target="'+t.type+'">'+html(t.name)+'<span>'+t.keys.join(', ')+'</span></button>').join('')||'Nessuna porta compatibile';
+  }
+  if(b?.dataset.inputs){count=+b.dataset.inputs;show('mix')}
+ };
+ window.addEventListener('hashchange',readHash);
+ list();readHash();
+}
+frame.addEventListener('load',start);
+if(frame.contentWindow.workshop)start();
+function options(title,values,start=0){
+ return '<details><summary>'+html(title)+' · '+values.length+'</summary>'+values.map((v,i)=>row(i+start,v)).join('')+'</details>';
+}
+function parameters(d){
+ const extra=api.extras(d.id),state=d.state;
+ let body=d.parameters.map(p=>{
+  const unit=p.unit?' '+p.unit:p.key==='time'?' ms/div':'';
+  const range=p.choices?p.choices.join(' · '):p.min+' … '+p.max+unit;
+  const kind=p.choices?'Elenco':p.key==='pattern'?'8 bit':p.integer?'Intero':'Numero';
+  const scale=p.choices?'':({log:' · log',frequency:' · log a tratti',linear:' · lineare'})[p.scale];
+  return '<div class="parameter"><div><b>'+html(p.label)+'</b> <code>'+p.key+'</code><br><small>'+html(range)+'</small></div><div><b>'+html(p.value+unit)+'</b><br><small>'+kind+scale+'</small></div></div>';
+ }).join('');
+ if(body)body='<div class="heading muted"><span>Parametro · intervallo</span><span>Default · tipo</span></div>'+body;
+ if(d.id==='mix'){
+  body+=row('Ingressi scelti',count);
+  if(count===2)body+=row('Banco iniziale · A / B',api.starterMix());
+ }
+ if(extra.presets){
+  body+='<small>All’acquisto la ricetta genera subito una proposta casuale.</small>';
+  const r=state.recipe;
+  body+=row('Scala',extra.notes[r.root]+' · '+r.scale)+row('Note MIDI',r.min+' … '+r.max)+row('Passi',r.count)+row('Densità',r.density+'%')+row('Variazione',r.variation+'%')+row('Intensità',r.low+' … '+r.high)+row('Durate',r.durations.join(', '))+row('Blocchi attivi',Object.keys(state.locks).filter(k=>state.locks[k]).join(', '))+options('Scale di base',extra.scales,1);
+  body+='<h2>Cartucce di fabbrica</h2>'+extra.presets.map(([,name,v])=>'<details><summary>'+html(name)+'</summary>'+json(v)+'</details>').join('');
+ }
+ if(extra.banks)body+=row('Timbro iniziale',extra.programs[state.program])+options('Banchi',extra.banks,1)+options('Programmi GM',extra.programs,1);
+ if(extra.curve)body+='<h2>Inviluppo · tempo e livello</h2>'+extra.curve.map(([t,l])=>row(t*1000+' ms',l)).join('');
+ if(state?.loops){
+  const clip=state.loops[0];
+  body+=row('Divisione','1/'+clip.division)+row('Passi',clip.notes?.length??clip.rows[0].hits.length)+row('Loop',state.loops.length);
+  if(clip.notes)body+=row('Note MIDI',clip.notes.map(n=>n.value).join(' · '))+row('Intensità',clip.notes.map(n=>n.velocity).join(' · '))+row('Durate',clip.notes.map(n=>n.length).join(' · '));
+  if(clip.rows)body+=clip.rows.map(r=>row(extra.drums[r.key-27],r.hits.map(h=>h.on?'●':'·').join(' '))).join('');
+ }
+ if(extra.drums)body+=options('Suoni · numero MIDI',extra.drums,27);
+ if(extra.patterns)body+=options('Pattern',extra.patterns,1);
+ if(state?.mapping)body+=row('Canali',state.mapping.length)+row('Assegnazione iniziale','Segui la riga');
+ if(state?.octave!==undefined)body+=row('Ottava iniziale',state.octave);
+ return body||'<p>Nessun parametro regolabile.</p>';
+}
+function json(value){return '<pre>'+html(JSON.stringify(value,null,2))+'</pre>'}
+function ports(d){
+ let out='<p class="muted">Apri una porta per vedere gli strumenti compatibili sul banco. Le posizioni sono espresse in percentuale da sinistra e dall’alto.</p>';
+ for(const output of [false,true]){
+  const list=d.ports.filter(p=>p.output===output);
+  out+='<h2>'+(output?'Uscite':'Ingressi')+' · '+list.length+'</h2>';
+  for(const p of list){
+   const signal={audio:'Audio',phrases:'Sequenze',notes:'Note',envelope:'Inviluppo',kitBus:'Bus del kit',trigger:'Trigger'}[p.signal];
+   out+='<button class="port" data-port="'+p.key+'" aria-expanded="false"><span>'+signal+(p.modulation?' · Modulazione':'')+' <code>'+p.key+'</code><br><small>'+(p.exclusive?'Un collegamento':'Più collegamenti')+' · '+Math.round(p.x)+'%, '+Math.round(p.y)+'%</small></span></button><div class="matches" hidden></div>';
+  }
+ }
+ return out;
+}
