@@ -53,11 +53,16 @@
 <style>
  body>header,#transport,#tools,#help,#selectionBar,[data-menu],[data-music="saveClip"],[data-music="files"],[data-music="keepPreset"]{display:none!important}
  .jack,.hit{pointer-events:none}
+ #cables .hit{display:none}
+ .unit .jack:disabled{opacity:1}
  #desk{inset:0!important}
  .unit .title,#field{cursor:default}
+ #rack.overview .title,#rack.overview .caption{cursor:zoom-in}
  main{background-color:var(--paper)}
  </style>
- <script defer src="workshop/preview.js?v=live1"></script></head>
+ <script defer src="workshop/patches.js?v=aud1"></script>
+ <script defer src="workshop/examples.js?v=aud1"></script>
+ <script defer src="workshop/preview.js?v=aud1"></script></head>
 <body>
 <header>
  <div class="brand"><img src="studio.svg?v=live1" width="45" alt=""><div><h1 class="brandText">Possible Music Studio</h1><button id="library"><span></span><i data-i="ChevronDown"></i></button></div></div>

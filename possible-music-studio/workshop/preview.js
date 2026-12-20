@@ -7,29 +7,122 @@ $field.onwheel=null;
 document.addEventListener('pointerdown',e=>{
  if(e.target.closest('#field')&&!e.target.closest('button,input,select,[data-key],[data-hit],[data-play]'))e.stopPropagation();
 },true);
+let focusId=0,serial=0,playing=false,trial;
+const focusStyle=document.head.appendChild(document.createElement('style'));
 function centerPanel(){
- const items=visibleItems();if(!items.length)return;
+ const items=focusId?[byId(focusId)]:visibleItems().filter(m=>m!==trial?.hidden);if(!items.length||!items[0])return;
  const x=Math.min(...items.map(m=>pos(m)[0])),y=Math.min(...items.map(m=>pos(m)[1]));
  const w=Math.max(...items.map(m=>pos(m)[0]+size(m)[0]))-x,h=Math.max(...items.map(m=>pos(m)[1]+size(m)[1]))-y;
  const z=Math.min(1,(innerWidth-32)/w,(innerHeight-30)/h);
  scene={z,x:(innerWidth-w*z)/2-x*z,y:(innerHeight-h*z)/2-y*z};apply();
 }
-function inspect(type,count=2){
- if(modal.open)modal.close();
- if(termDialog.open)termDialog.close();
- endKeyboardAudio();endAudition();clearSelection();choose(null);
- compact=false;
- state=sound.state={bpm:120,cash:0,next:2,items:[],links:[]};
- if(type==='drumMachine'){
-  const drum=make(1,'drums',1,0,0,0,0),kit=make(2,'drumKit',1,0,0,0,0);
-  state.next=4;state.items.push(drum,kit);
-  state.links.push({id:3,from:1,to:2,port:'kitIn'});addStandardParts(state,drum,kit);
- }else state.items.push(factory.purchase(1,type,1,count));
- renderDesk();centerPanel();
+rack.addEventListener('click',e=>{
+ if(!focusId&&trial?.steps&&e.target.closest('.title')&&!e.target.closest('button')){
+  window.dispatchEvent(new CustomEvent('partfocus',{detail:modOf(e.target).id}));
+ }
+},true);
+rack.addEventListener('dblclick',e=>e.stopPropagation(),true);
+function focusPart(id){
+ rack.classList.toggle('overview',!!trial.steps&&!id);
+ focusId=id;
+ focusStyle.textContent=id?'#rack>.unit:not(#m'+id+'),#cables{display:none!important}':trial.hidden?'#m'+trial.hidden.id+',#cables .wire{display:none!important}':'';
+ for(const jack of all('.jack'))jack.disabled=true;
+ centerPanel();paint();
 }
-new MutationObserver(centerPanel).observe(rack,{subtree:true,childList:true});
+function reportPlayback(value){
+ playing=value;
+ window.dispatchEvent(new CustomEvent('rehearsal',{detail:value}));
+}
+function silence(){
+ serial++;
+ endKeyboardAudio();endAudition();
+ if(sound.graph)sound.stop();
+ clearTimeout(sound.timer);sound.generation++;sound.offset=0;
+ resetPlayheads();reportPlayback(false);transportView();
+}
+async function listen(){
+ if(playing)return silence();
+ const version=++serial;
+ reportPlayback('loading');endKeyboardAudio();endAudition();
+ try{
+  const ctx=sound.ctx ||= new (window.AudioContext||window.webkitAudioContext)();
+  await ctx.resume();
+  if(version!==serial)return;
+  const graph=sound.graph=circuit(ctx,state);
+  sound.generation++;transportView();requestAnimationFrame(animate);
+  await Promise.all([...graph.nodes.values()].map(n=>n.prepared));
+  if(version!==serial)return;
+  if(state.items.some(m=>bankStatus.get(m)==='bankError'))throw Error('SoundFont');
+  reportPlayback(true);
+  if(trial.main?.type==='miniKeys'){
+   const base=12*(trial.main.music.octave+1);
+   [0,4,7].forEach((n,i)=>setTimeout(()=>{
+    if(serial!==version||liveKeys.size)return;
+    const up=graph.keyDown(trial.main,base+n);
+    setTimeout(()=>{if(serial===version)up()},210);
+   },i*240));
+  }
+ }catch(e){
+  if(version===serial){silence();notice(tr('noaudio'));console.error(e)}
+ }
+}
+function inspect(type,count=2,voice='osc'){
+ silence();modal.close();termDialog.close();clearSelection();choose(null);compact=false;
+ sound.frozen.clear();clipClipboard=null;
+ const lesson=examples.find(x=>x.id===type);
+ if(lesson){
+  const desk=rehearsal(lesson.bpm);
+  trial={project:desk.project,steps:lesson.build(desk).map(([m,text])=>({id:m.id,text}))};
+ }else trial=listeningPatch(type,count,voice);
+ if(type==='drumMachine')trial.hidden=trial.project.items.find(m=>m.type==='out');
+ state=sound.state=trial.project;
+ renderDesk();
+ focusPart(lesson?trial.steps[0].id:type==='drumMachine'?0:trial.main.id);
+ return describeTrial();
+}
+function describeTrial(){
+ const parts=state.items.map(m=>({id:m.id,label:displayName(m),type:m.type}));
+ const paths=state.links.map(l=>{
+  const a=byId(l.from),b=byId(l.to);
+  return displayName(a)+(l.source?.startsWith('trig')?' '+(+l.source.slice(4)+1):'')+' → '+displayName(b)+' · '+portLabel(b,l.port);
+ });
+ return {parts,paths,steps:trial.steps,hint:trial.hint,selectVoice:trial.selectVoice};
+}
+function swapVoice(type){
+ const receiver=state.items.find(m=>m!==trial.main&&(m.type==='osc'||m.type==='soundModule'));
+ if(!receiver||receiver.type===type)return describeTrial();
+ const resume=playing;
+ silence();
+ const replacement=factory.purchase(receiver.id,type,1);
+ if(type==='osc')Object.assign(replacement.p,{shape:'triangle',level:50});
+ state.items[state.items.indexOf(receiver)]=replacement;
+ for(const link of state.links)if(link.to===receiver.id){
+  delete link.tuningHz;tuneCable(link,replacement);
+ }
+ renderDesk();focusPart(focusId);
+ if(resume)listen();
+ return describeTrial();
+}
+const resizePanels=new ResizeObserver(centerPanel);
+function observePanels(){
+ resizePanels.disconnect();
+ for(const el of all('#rack>.unit'))resizePanels.observe(el);
+ for(const jack of all('.jack'))jack.disabled=true;
+ centerPanel();
+}
+new MutationObserver(observePanels).observe(rack,{childList:true});
 window.addEventListener('resize',centerPanel);
+window.addEventListener('pagehide',silence);
+document.addEventListener('visibilitychange',()=>{if(document.hidden)silence()});
+document.addEventListener('keydown',e=>{
+ if(modal.open||termDialog.open||e.target.closest('button,select,input,textarea'))return;
+ if(e.code==='Escape'||e.code==='Space'){
+  e.preventDefault();e.stopImmediatePropagation();
+  if(!e.repeat){if(e.code==='Space')listen();else silence()}
+ }
+},true);
 window.workshop=Object.freeze({
+ listen,silence,focusPart,swapVoice,examples:examples.map(({build,...entry})=>entry),
  starterMix:()=>Object.values(registry.get("mix").p).map(n=>n+"%").join(" / "),
  translations,checks,linksFor,extras, list:instrumentCatalog.getAll, get:instrumentCatalog.get,inspect,icon,setTheme,
  mixers:channels.slice(1).map((_,i)=>i+2),languages,locale(code){setLocale(code)}

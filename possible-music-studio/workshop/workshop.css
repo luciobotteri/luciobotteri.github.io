@@ -91,3 +91,34 @@ pre{white-space:pre-wrap;overflow-wrap:anywhere;background:var(--paper);padding:
 .large #bench{position:static}
 @media(max-width:1110px){#enlarge{display:none}}
 @media(min-width:1111px){#workspace.large iframe{min-height:450px}}
+[hidden]{display:none!important}
+#inventory{display:contents}
+#mode{grid-column:1/-1;display:flex;background:var(--well);padding:4px;border-radius:10px;gap:4px}
+#mode button{flex:1;background:none;color:var(--dim)}
+#mode button[aria-pressed=true]{background:var(--face);color:var(--ink);box-shadow:0 1px 3px #0001}
+#lessons{grid-column:1/-1;overflow:auto}
+#lessons h2{margin:8px}
+#lessons button{width:100%;text-align:left;justify-content:start;padding:12px 8px}
+#lessons small{display:block;font-weight:450;margin-top:3px}
+#listen{background:var(--ink);color:var(--face);min-width:100px}
+#listen[aria-pressed=true]{background:var(--danger);color:var(--face)}
+#bench .heading{gap:4px;padding:8px}
+#audition:not(:empty){padding:15px 15px 0;display:grid;gap:10px;font-size:14px}
+#audition label{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+#audition select{max-width:100%;font-size:14px}
+#guide{border-radius:14px;background:var(--face);border:1px solid var(--line);padding:16px;min-width:0}
+#guide p,#audition details{color:var(--dim);font-size:14px}
+#guide>button{width:100%;justify-content:start;text-align:left;align-items:start;padding:12px;line-height:1.45;margin-top:6px;font-weight:400}
+#guide>button b{border-radius:50%;background:var(--well);min-width:24px;text-align:center;padding:2px}
+#guide strong{display:block;margin-bottom:3px}
+.parts{display:flex;flex-wrap:wrap;gap:5px}
+.parts button{border:1px solid var(--line);font-size:13px}
+#guide details,#audition details{font-size:13px;overflow-wrap:anywhere;margin:0}
+#guide details{margin-top:16px}
+#guide details p,#audition details p{padding:5px 0}
+@media(max-width:680px){
+ #lessons{display:flex;overflow-x:auto}
+ #lessons h2{display:none}
+ #lessons button{min-width:190px}
+ #listen{min-width:0}
+}

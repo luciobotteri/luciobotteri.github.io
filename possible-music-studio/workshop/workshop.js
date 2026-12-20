@@ -21,7 +21,47 @@ function list(filter=false){
  if(filter&&shown.length&&!shown.some(t=>t.id===selected))show(shown[0].id);
 
 }
+let lesson=null,trialInfo,voice='osc';
+function switchView(example){
+ lesson=example;
+ $('#inventory').hidden=$('#details').hidden=!!lesson;
+ $('#lessons').hidden=$('#guide').hidden=!lesson;
+ $('#sessions').setAttribute('aria-pressed',String(!!lesson));
+ $('#instruments').setAttribute('aria-pressed',String(!lesson));
+}
+function showLesson(example){
+ switchView(example);
+ const url=new URL(location.href);url.hash='sessione-'+lesson.id;history.replaceState(null,'',url);
+ $('article').scrollTop=0;
+ for(const b of document.querySelectorAll('[data-lesson]'))b.setAttribute('aria-current',String(b.dataset.lesson===lesson.id));
+ $('#summary').innerHTML='<div class="identity">'+badge({...lesson,tone:'violet'})+'<div><h1>'+html(lesson.name)+'</h1><small>Sessione di esempio · '+lesson.bpm+' BPM</small></div></div><p>'+html(lesson.description)+'</p>';
+ frame.style.height='450px';loadTrial();
+}
+function guidePart(id,step){
+ api.focusPart(id);
+ for(const b of document.querySelectorAll('#guide button'))b.setAttribute('aria-pressed',String(step!=null?+b.dataset.step===step:+b.dataset.part===id));
+}
+function renderTrial(info){
+ trialInfo=info;
+ const path='<details><summary>Collegamenti · '+info.paths.length+'</summary>'+info.paths.map(t=>'<p>'+html(t)+'</p>').join('')+'</details>';
+ const picker=info.selectVoice?'<label>Suona con <select id="voice"><option value="osc">Oscillatore</option><option value="soundModule">Pianoforte · Sound Module</option></select></label>':'';
+ $('#audition').innerHTML=lesson?'':picker+'<p>'+html(info.hint)+'</p>'+path;
+ if(picker){
+  $('#voice').value=voice;
+  $('#voice').onchange=e=>{voice=e.target.value;renderTrial(api.swapVoice(voice));$('#voice').focus()};
+ }
+ if(lesson){
+  const name=id=>html(info.parts.find(m=>m.id===id).label);
+  $('#guide').innerHTML='<h2>Prova a suonare</h2><p>Premi Ascolta e scegli un passo per aprire il suo pannello.</p>'+
+   info.steps.map(({id,text},i)=>'<button data-step="'+i+'"><b>'+(i+1)+'</b><span><strong>'+name(id)+'</strong>'+html(text)+'</span></button>').join('')+
+   '<h2>Banco</h2><div class="parts"><button data-part="0">Vista completa</button>'+
+   info.parts.map(m=>'<button data-part="'+m.id+'">'+name(m.id)+'</button>').join('')+'</div>'+path;
+  guidePart(info.steps[0].id,0);
+ }
+}
+function loadTrial(){renderTrial(api.inspect(lesson?.id||selected,count,voice))}
 function show(id){
+ switchView(null);
  selected=id;
  const url=new URL(location.href);url.hash=id+(id==='mix'?'-'+count:'');
  history.replaceState(null,'',url);
@@ -35,7 +75,7 @@ function show(id){
   $('#inputs').onchange=e=>{count=+e.target.value;show(id);$('#inputs').focus()};
  }
  frame.style.height=(d.assembly?510:Math.min(690,Math.max(300,d.desktop[1]+60)))+'px';
- api.inspect(id,count);
+ loadTrial();
  sheet();
 }
 function sheet(){
@@ -74,6 +114,8 @@ function selectItem(id){
 }
 function readHash(){
  const [id,n]=location.hash.slice(1).split('-');
+ const example=id==='sessione'&&api.examples.find(x=>x.id===n);
+ if(example)return showLesson(example);
  if(id==='mix'&&api.mixers.includes(+n))count=+n;
  selectItem(items.some(t=>t.id===id)?id:'noteShift');
 }
@@ -97,7 +139,27 @@ function start(){
   e.target.textContent=big?'Riduci':'Allarga';
   e.target.setAttribute('aria-pressed',String(big));
  };
- $('#reset').onclick=()=>api.inspect(selected,count);
+ $('#reset').onclick=loadTrial;
+ frame.contentWindow.addEventListener('partfocus',e=>guidePart(e.detail));
+ $('#listen').disabled=false;
+ $('#listen').onclick=()=>api.listen();
+ frame.contentWindow.addEventListener('rehearsal',e=>{
+  $('#listen').textContent=e.detail==='loading'?'■ Attendi…':e.detail?'■ Ferma':'▶ Ascolta';
+  $('#listen').setAttribute('aria-pressed',String(!!e.detail));
+ });
+ $('#instruments').onclick=()=>{if(lesson)selectItem(selected)};
+ $('#sessions').onclick=()=>{if(!lesson)showLesson(api.examples[0])};
+ $('#lessons').innerHTML='<h2>Sessioni di esempio</h2>'+api.examples.map(ex=>'<button data-lesson="'+ex.id+'">'+badge({...ex,tone:'violet'})+'<span>'+html(ex.name)+'<small>'+ex.bpm+' BPM</small></span></button>').join('');
+ $('#lessons').onclick=e=>{
+  const b=e.target.closest('button');
+  if(b)showLesson(api.examples.find(x=>x.id===b.dataset.lesson));
+ };
+ $('#guide').onclick=e=>{
+  const b=e.target.closest('button');if(!b)return;
+  if(b.hasAttribute('data-step'))guidePart(trialInfo.steps[b.dataset.step].id,+b.dataset.step);
+  else guidePart(+b.dataset.part);
+ };
+ window.addEventListener('pagehide',api.silence);
  $('#sheet').onclick=e=>{
   const b=e.target.closest('button');
   if(b?.dataset.target)selectItem(b.dataset.target);
