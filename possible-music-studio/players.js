@@ -76,7 +76,7 @@ function livePaint(m,{note,external,jump}){
  const status=(external?'↯ ':'')+label;
  if(out.textContent!==status)out.textContent=status;
 }
-module('generatorLive','phrases','Activity',{}, {cartridge:true,tone:'violet',ports:{clockIn:[0,56],send:[100,56]}});
+module('generatorLive','generators','Activity',{}, {cartridge:true,tone:'violet',ports:{clockIn:[0,56],send:[100,56]}});
 musicTypes.set('generatorLive',{
  signal:'notes',create:()=>({recipe:defaultCartridge('Contour'),presetName:'Contour',cycle:4,division:8}),
  read:d=>({recipe:readRecipe(d.recipe),cycle:choice(d.cycle,cycles),division:choice(d.division,divisions),
@@ -130,7 +130,7 @@ function paintPulse(m,{i}){
  face.dataset.head=i;
  for(const el of face.querySelectorAll('[data-pos]'))el.classList.toggle('pulseNow',+el.dataset.pos===i);
 }
-module('rhythmPulse','phrases','Orbit',{}, {tone:'orange',ports:{send:[100,55]}});
+module('rhythmPulse','phrases','Orbit',{}, {group:'beat',tone:'orange',ports:{send:[100,55]}});
 musicTypes.set('rhythmPulse',{
  signal:'trigger',create:()=>({hits:5,turn:0,distribution:pulseModes[0],order:sixteen()}),
  read(d){
@@ -185,7 +185,7 @@ function interplayFace(m){
   editButton('redraw',tr('pulseDraw'),tr('pulseDraw'),'class="primary"')+
   editButton('auto','↻ '+tr('autoLoop'),tr('autoLoop'),'aria-pressed="'+d.auto+'"')+'</div></div>';
 }
-module('interplay','phrases','AudioLines',{}, {mute:true,tone:'green',ports:{trig0:[100,42],trig1:[100,56],trig2:[100,70]}});
+module('interplay','phrases','AudioLines',{}, {group:'beat',mute:true,tone:'green',ports:{trig0:[100,42],trig1:[100,56],trig2:[100,70]}});
 musicTypes.set('interplay',{
  signal:'trigger',create:()=>({relation:'pulseEcho',rolls:drawRolls(),silent:[0,0,0],auto:false}),
  read:d=>({relation:choice(d.relation,relations),rolls:vector(d.rolls,48,2),silent:vector(d.silent,3,1),auto:!!d.auto}),

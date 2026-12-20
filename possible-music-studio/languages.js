@@ -38,8 +38,11 @@ noout|Collega un segnale all’uscita audio.|Connect a signal to the audio outpu
 noaudio|Impossibile avviare l’audio.|Could not start audio.|Impossible de démarrer le son.|No se pudo iniciar el audio.|无法启动音频。|音声を開始できません。|오디오를 시작할 수 없습니다.|Der Ton konnte nicht gestartet werden.
 nopreview|Attiva l’audio per vedere la traccia.|Start audio to see the signal.|Activez le son pour voir le signal.|Activa el audio para ver la señal.|开启声音以查看信号。|音声をオンにすると信号が表示されます。|소리를 켜서 신호를 확인하세요.|Schalte den Ton ein, um das Signal zu sehen.
 all|Tutti|All|Tous|Todos|全部|すべて|전체|Alle
-source|Generatori|Sources|Sources|Generadores|声源|音源|음원|Klangerzeuger
-beat|Ritmo|Rhythm|Rythme|Ritmo|节奏|リズム|리듬|Rhythmus
+generators|Generatori|Generators|Générateurs|Generadores|生成器|ジェネレーター|생성기|Generatoren
+noteTools|Note e sequenze|Notes & sequences|Notes et séquences|Notas y secuencias|音符与序列|ノートとシーケンス|음표 및 시퀀스|Noten und Sequenzen
+source|Sorgenti sonore|Sound sources|Sources sonores|Fuentes de sonido|声源|音源|음원|Klangquellen
+modulators|Modulazione|Modulation|Modulation|Modulación|调制|モジュレーション|모듈레이션|Modulation
+beat|Ritmo e batteria|Rhythm & drums|Rythme et batterie|Ritmo y batería|节奏与鼓|リズムとドラム|리듬 및 드럼|Rhythmus und Drums
 filters|Filtri|Filters|Filtres|Filtros|滤波器|フィルター|필터|Filter
 fx|Effetti|Effects|Effets|Efectos|效果器|エフェクト|이펙트|Effekte
 utility|Mix e analisi|Mix & analysis|Mixage et analyse|Mezcla y análisis|混音与分析|ミックス・解析|믹싱 및 분석|Mix und Analyse

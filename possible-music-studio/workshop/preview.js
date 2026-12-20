@@ -8,9 +8,19 @@ document.addEventListener('pointerdown',e=>{
  if(e.target.closest('#field')&&!e.target.closest('button,input,select,[data-key],[data-hit],[data-play]'))e.stopPropagation();
 },true);
 let focusId=0,serial=0,playing=false,trial;
-const focusStyle=document.head.appendChild(document.createElement('style'));
 function centerPanel(){
- const items=focusId?[byId(focusId)]:visibleItems().filter(m=>m!==trial?.hidden);if(!items.length||!items[0])return;
+ // The single panel has its own stationary, viewport-sized paint area.
+ // Only the overview uses the desk's global translation and scale.
+ if(focusId){
+  const m=byId(focusId);if(!m)return;
+  const [w,h]=size(m);
+  const z=Math.min(1,(innerWidth-32)/w,(innerHeight-30)/h);
+  scene={z,x:(innerWidth-w*z)/2,y:(innerHeight-h*z)/2};
+  world.style.removeProperty('transform');
+  world.style.setProperty('--panel-scale',String(z));
+  return;
+ }
+ const items=visibleItems().filter(m=>m!==trial?.hidden);if(!items.length)return;
  const x=Math.min(...items.map(m=>pos(m)[0])),y=Math.min(...items.map(m=>pos(m)[1]));
  const w=Math.max(...items.map(m=>pos(m)[0]+size(m)[0]))-x,h=Math.max(...items.map(m=>pos(m)[1]+size(m)[1]))-y;
  const z=Math.min(1,(innerWidth-32)/w,(innerHeight-30)/h);
@@ -22,12 +32,20 @@ rack.addEventListener('click',e=>{
  }
 },true);
 rack.addEventListener('dblclick',e=>e.stopPropagation(),true);
-function focusPart(id){
- rack.classList.toggle('overview',!!trial.steps&&!id);
- focusId=id;
- focusStyle.textContent=id?'#rack>.unit:not(#m'+id+'),#cables{display:none!important}':trial.hidden?'#m'+trial.hidden.id+',#cables .wire{display:none!important}':'';
+function displayPanels(){
+ world.classList.toggle('singlePanel',!!focusId);
+ rack.classList.toggle('overview',!!trial?.steps&&!focusId);
+ world.classList.toggle('assemblyView',!!trial?.hidden);
+ for(const panel of rack.children){
+  const id=Number(panel.dataset.id);
+  panel.hidden=focusId?id!==focusId:id===trial?.hidden?.id;
+ }
  for(const jack of all('.jack'))jack.disabled=true;
- centerPanel();paint();
+ centerPanel();
+}
+function focusPart(id){
+ focusId=id;
+ displayPanels();paint();
 }
 function reportPlayback(value){
  playing=value;
@@ -107,8 +125,7 @@ const resizePanels=new ResizeObserver(centerPanel);
 function observePanels(){
  resizePanels.disconnect();
  for(const el of all('#rack>.unit'))resizePanels.observe(el);
- for(const jack of all('.jack'))jack.disabled=true;
- centerPanel();
+ displayPanels();
 }
 new MutationObserver(observePanels).observe(rack,{childList:true});
 window.addEventListener('resize',centerPanel);
@@ -122,6 +139,7 @@ document.addEventListener('keydown',e=>{
  }
 },true);
 window.workshop=Object.freeze({
+ categories:()=>groups.map(id=>[id,tr(id)]),
  listen,silence,focusPart,swapVoice,examples:examples.map(({build,...entry})=>entry),
  starterMix:()=>Object.values(registry.get("mix").p).map(n=>n+"%").join(" / "),
  translations,checks,linksFor,extras, list:instrumentCatalog.getAll, get:instrumentCatalog.get,inspect,icon,setTheme,

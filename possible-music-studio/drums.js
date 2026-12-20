@@ -1,5 +1,5 @@
 'use strict';
-module('drums','phrases','ListMusic',{}, {tone:'green'});
+module('drums','phrases','ListMusic',{}, {group:'beat',tone:'green'});
 // GM key numbers identify the percussion voices. Waveforms are synthesized here.
 const kitNames=['High Q','Slap','Scratch ↑','Scratch ↓','Sticks','Click','Metro','Bell','Kick','Kick 2','Rim','Snare','Clap','E. Snare','Floor Tom','Closed HH','Low Tom','Pedal HH','Mid Tom','Open HH','Tom','High Tom','Crash','High Tom 2','Ride','China','Ride Bell','Tamb.','Splash','Cowbell','Crash 2','Vibra','Ride 2','Hi Bongo','Lo Bongo','Mute Conga','Hi Conga','Lo Conga','Hi Timbale','Lo Timbale','Hi Agogo','Lo Agogo','Cabasa','Maracas','Whistle','Long Whistle','Guiro','Long Guiro','Claves','Hi Block','Lo Block','Mute Cuica','Cuica','Triangle','Triangle 2','Shaker','Jingle','Bell Tree','Castanet','Mute Surdo','Surdo'];
 const kitName=code=>kitNames[code-27]||'GM '+code;

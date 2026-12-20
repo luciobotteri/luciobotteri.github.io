@@ -18,10 +18,10 @@
 <script>document.documentElement.dataset.theme=matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light'</script>
 <script defer src="generated/core.js?v=live1"></script>
 <script defer src="icons.js"></script>
-<script defer src="languages.js?v=live1"></script>
+<script defer src="languages.js?v=groups2"></script>
 <script defer src="term-help.js?v=live1"></script>
 <script defer src="music.js?v=live1"></script>
-<script defer src="modules.js?v=live1"></script>
+<script defer src="modules.js?v=groups2"></script>
 <script defer src="panels.js?v=live1"></script>
 <script defer src="groups.js?v=live1"></script>
 <script defer src="processors.js?v=live1"></script>
@@ -30,17 +30,17 @@
 <script defer src="catalog.js?v=live1"></script>
 
 <script defer src="phrase-controls.js?v=live1"></script>
-<script defer src="sequencer.js?v=live1"></script>
+<script defer src="sequencer.js?v=groups2"></script>
 <script defer src="routing.js?v=live1"></script>
 <script defer src="cartridges.js?v=live1"></script>
 <script defer src="performance.js?v=live1"></script>
-<script defer src="generator.js?v=live1"></script>
-<script defer src="players.js?v=live1"></script>
-<script defer src="drums.js?v=live1"></script>
-<script defer src="envelope.js?v=live1"></script>
-<script defer src="drum-kit.js?v=live1"></script>
+<script defer src="generator.js?v=groups2"></script>
+<script defer src="players.js?v=groups2"></script>
+<script defer src="drums.js?v=groups2"></script>
+<script defer src="envelope.js?v=groups2"></script>
+<script defer src="drum-kit.js?v=groups2"></script>
 <script defer src="rhythm-format.js?v=live1"></script>
-<script defer src="mounts.js?v=live1"></script>
+<script defer src="mounts.js?v=groups2"></script>
 <script defer src="library.js?v=live1"></script>
 <script defer src="sound-engine.js?v=live1"></script>
 <script defer src="sound-module.js?v=live1"></script>
@@ -56,13 +56,18 @@
  #cables .hit{display:none}
  .unit .jack:disabled{opacity:1}
  #desk{inset:0!important}
+ #rack>.unit[hidden],.singlePanel #cables,.assemblyView #cables .wire{display:none!important}
+ #world.singlePanel{inset:0;transform:none!important;contain:paint;background:var(--paper) radial-gradient(circle,var(--dots) 1px,transparent 1.3px) 0 0/21px 21px}
+ .singlePanel #rack{position:absolute;inset:0;display:flex;align-items:center;justify-content:center}
+ .singlePanel #rack>.unit{position:relative;inset:auto!important;flex:none;transform:scale(var(--panel-scale))}
+ 
  .unit .title,#field{cursor:default}
  #rack.overview .title,#rack.overview .caption{cursor:zoom-in}
  main{background-color:var(--paper)}
  </style>
  <script defer src="workshop/patches.js?v=aud1"></script>
  <script defer src="workshop/examples.js?v=aud1"></script>
- <script defer src="workshop/preview.js?v=aud1"></script></head>
+ <script defer src="workshop/preview.js?v=groups2"></script></head>
 <body>
 <header>
  <div class="brand"><img src="studio.svg?v=live1" width="45" alt=""><div><h1 class="brandText">Possible Music Studio</h1><button id="library"><span></span><i data-i="ChevronDown"></i></button></div></div>

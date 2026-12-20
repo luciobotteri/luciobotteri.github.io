@@ -2,7 +2,7 @@
 // A drum bus carries events, never an audio sum. Each receiver owns its sound.
 const directKeys=[35,38,42,46,41,39,51,49];
 const kitSockets=Object.fromEntries(directKeys.map((_,i)=>['hit'+i,[0,(96+37.8*i)*100/392]]));
-module('drumKit','phrases','Drum',{}, {tone:'orange',ports:{kitIn:[0,16],...kitSockets,send:[100,50]}});
+module('drumKit','phrases','Drum',{}, {group:'beat',tone:'orange',ports:{kitIn:[0,16],...kitSockets,send:[100,50]}});
 const emptyKit=()=>({mapping:Array(8).fill(null),voices:{}});
 function decodeKit(value){
  if(!Array.isArray(value.mapping)||value.mapping.length!==8||!value.voices||typeof value.voices!=='object')throw Error('kit');

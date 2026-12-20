@@ -130,7 +130,7 @@ function start(){
   const d=api.get(t.id);
   t.search=normalize([t.name,t.id,t.category,t.description,...d.parameters.flatMap(p=>[p.label,p.key]),...d.ports.flatMap(p=>[p.signal,p.key,p.modulation?'modulazione':'']),...api.translations(t.id).map(t=>t.title),t.capabilities.cartridge?'cartuccia':'',...Object.keys(t.capabilities).filter(k=>t.capabilities[k])].join(' '));
  }
- $('#group').innerHTML='<option value="">Tutte le categorie</option>'+[...new Map(items.map(t=>[t.group,t.category]))].map(([key,name])=>'<option value="'+key+'">'+html(name)+'</option>').join('');
+ $('#group').innerHTML='<option value="">Tutte le categorie</option>'+api.categories().map(([key,name])=>'<option value="'+key+'">'+html(name)+'</option>').join('');
  $('#group').onchange=$('#search').oninput=()=>list(true);
  $('#list').onclick=e=>{const b=e.target.closest('button');if(b)show(b.dataset.id)};
  $('nav').onclick=e=>{if(e.target.matches('button')){section=e.target.textContent;sheet()}};

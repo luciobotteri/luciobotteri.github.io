@@ -6,38 +6,39 @@ function assemblyParts(type){
 }
 const pricing=PMCore.createPricing(assemblyParts);
 const price=pricing.price,mixPrice=inputs=>pricing.getPrice('mix',{inputs});
-const groups=['phrases','source','beat','filters','fx','utility'];
+const groups=['generators','noteTools','source','beat','modulators','filters','fx','utility'];
 const filters={filter:'lowpass',high:'highpass',band:'bandpass',notch:'notch',allpass:'allpass',peak:'peaking',loweq:'lowshelf',higheq:'highshelf'};
 const patterns={kick:17,snare:68,hat:170,clap:64,tom:36,bell:73,arp:255};
 const spec={},labels={},types={};
 // A custom instrument is an inventory item, never a product in the shop.
 Object.defineProperty(types,'rack',{value:{tone:'violet',ic:'Boxes',p:{},get label(){return tr('rack')}}});
 const {ranges,shapes,options:parameterOptions,isInteger:integerParam}=PMCore;
-function module(type,group,ic,p,{mute,bypass=false,cartridge=false,...options}={}){
- const tone={source:'blue',beat:'orange',filters:'violet',fx:'blue',utility:'green'}[group];
- let ports=group==='source'||group==='beat'?{send:[100,55]}:{in:[0,50],send:[100,50]};
- if('level' in p&&group==='source')ports.level=[0,80];
- if('freq' in p&&group==='source')ports.freq=[0,34];
+// The technical family sets defaults. The catalog group only controls discovery.
+function module(type,family,ic,p,{group=family,mute,bypass=false,cartridge=false,...options}={}){
+ const tone={source:'blue',beat:'orange',filters:'violet',fx:'blue',utility:'green'}[family];
+ let ports=family==='source'||family==='beat'?{send:[100,55]}:{in:[0,50],send:[100,50]};
+ if('level' in p&&family==='source')ports.level=[0,80];
+ if('freq' in p&&family==='source')ports.freq=[0,34];
  if('cutoff' in p)ports.cutoff=[0,80];
  if(Object.hasOwn(types,type))throw Error('Duplicate instrument '+type);
  types[type]={group,ic,p,ports,tone,w:310,h:158,...options,
   capabilities:{mute:mute??(!options.assembly&&'send' in (options.ports||ports)),bypass,cartridge},
   get label(){return tr(type)},
-  get desc(){return group==='beat'&&type!=='arp'?tr('rhythm'):words['desc_'+type]?tr('desc_'+type):Object.keys(p).filter(a=>spec[a]).map(a=>spec[a][0]).join(' · ')}
+  get desc(){return family==='beat'&&type!=='arp'?tr('rhythm'):words['desc_'+type]?tr('desc_'+type):Object.keys(p).filter(a=>spec[a]).map(a=>spec[a][0]).join(' · ')}
  };
 }
 module('soundModule','source','Radio',{level:70,tune:0},{cartridge:true,tone:'green',ports:{notes:[0,54],send:[100,54],level:[0,81]}});
-module('noteShift','phrases','Music',{shiftOct:0,shiftSemi:0,shiftFine:0},{bypass:true,tone:'violet',ports:{notes:[0,54],send:[100,54]}});
+module('noteShift','noteTools','Music',{shiftOct:0,shiftSemi:0,shiftFine:0},{bypass:true,tone:'violet',ports:{notes:[0,54],send:[100,54]}});
 musicTypes.set('noteShift',{signal:'notes',create:()=>({}),read:()=>({}),
  size:(_,compact)=>[compact?288:320,190],
  face:m=>'<div class="params shiftParams">'+Object.keys(m.p).map(k=>knob(m,k)).join('')+'</div>'});
-module('miniKeys','phrases','KeyboardMusic',{},{tone:'violet',ports:{send:[100,56]}});
+module('miniKeys','noteTools','KeyboardMusic',{},{tone:'violet',ports:{send:[100,56]}});
 module('mix','utility','SlidersVertical',{a:78,b:56},{bypass:true,w:222,h:282});
 module('osc','source','AudioWaveform',{freq:220,shape:'sine',level:70},{h:204});
 module('filter','filters','ListFilter',{cutoff:800,res:2},{bypass:true,h:210});
 module('scope','utility','Activity',{time:2,scale:1},{w:355,h:266,ports:{in:[0,52]}});
 module('out','utility','Volume2',{volume:32},{mute:true,w:355,h:150,ports:{in:[0,54],volume:[0,83]}});
-module('lfo','source','Waves',{rate:.5,level:80,shape:'sine'},{h:204});
+module('lfo','source','Waves',{rate:.5,level:80,shape:'sine'},{group:'modulators',h:204});
 module('unison','source','AudioLines',{freq:165,spread:14});
 module('fm','source','Radio',{freq:220,index:3});
 module('organ','source','KeyboardMusic',{freq:262,level:60});
@@ -45,7 +46,7 @@ module('bass','source','Guitar',{freq:110,level:65});
 module('pad','source','Music',{freq:147,level:64});
 for(const t of ['osc','unison','fm','organ','bass','pad'])types[t].ports.notes=[0,57];
 for(const t of ['white','pink','brown'])module(t,'source','ChartNoAxesColumn',{level:35});
-for(const [t,bits] of Object.entries(patterns))module(t,'beat',t==='arp'?'ListMusic':t==='hat'?'Disc':'Drum',{tempo:120,level:60,pattern:bits},{h:216,w:335});
+for(const [t,bits] of Object.entries(patterns))module(t,'beat',t==='arp'?'ListMusic':t==='hat'?'Disc':'Drum',{tempo:120,level:60,pattern:bits},{group:t==='arp'?'noteTools':'beat',h:216,w:335});
 for(const t of ['high','band','notch','allpass'])module(t,'filters','ListFilter',{cutoff:800,res:2},{bypass:true,h:210});
 for(const t of ['peak','loweq','higheq'])module(t,'filters','ChartSpline',{center:t==='peak'?1000:t==='loweq'?250:3000,boost:6},{bypass:true,h:210});
 module('echo','fx','Copy',{delay:270,wet:38},{bypass:true});

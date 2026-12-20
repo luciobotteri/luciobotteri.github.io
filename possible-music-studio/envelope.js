@@ -1,7 +1,7 @@
 'use strict';
 // A unipolar control signal, driven by discrete trigger events.
 // Its time scale is independent of the sequencer grid and of the transport tempo.
-module('envelope','utility','Activity',{}, {tone:'blue',ports:{fire:[50,0],send:[50,100]}});
+module('envelope','modulators','Activity',{}, {tone:'blue',ports:{fire:[50,0],send:[50,100]}});
 const envelopeCurve=[[.004,1],[.028,.62],[.082,.27],[.155,.09],[.24,.018],[.30,0]];
 function buildEnvelope({n,ctx,sources}){
  const source=ctx.createConstantSource(),amount=source.offset;

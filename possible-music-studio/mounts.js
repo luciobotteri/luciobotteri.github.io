@@ -135,4 +135,4 @@ function buyMachine(drop){
  clearSelection();sound.sync();setTab('desk');fit();save();
 }
 // A catalogue assembly is never serialized as a synthetic item.
-module('drumMachine','phrases','Drum',{}, {tone:'green',assembly:true});
+module('drumMachine','phrases','Drum',{}, {group:'beat',tone:'green',assembly:true});
