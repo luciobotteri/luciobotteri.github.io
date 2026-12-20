@@ -102,7 +102,7 @@ function playKit({item,clip,index,pos,time,step,trigger,clock,muted}){
  return {index,i:pos};
 }
 function drumPorts(){
- const ports={send:[100,50]};
+ const ports={send:[100,16]};
  for(let i=0;i<8;i++)ports['trig'+i]=[(i+1)*100/9,100];
  return ports;
 }

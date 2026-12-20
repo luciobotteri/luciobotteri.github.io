@@ -48,9 +48,12 @@ function linksFor(id,count,key){
 }
 function extras(id){
  switch(id){
-  case 'generator':return {presets:cartridges(),scales:Object.keys(intervals).map(trKey=>tr(trKey)),notes:tones};
+  case 'rhythmPulse':return {modes:pulseModes.map(tr)};
+  case 'interplay':return {relations:relations.map(tr)};
+  case 'generatorLive':
+  case 'generator':return {cycles,divisions,presets:cartridges(),scales:Object.keys(intervals).map(trKey=>tr(trKey)),notes:tones};
   case 'drums':return {patterns:drumPresets.map(p=>p[0]),drums:kitNames};
-  case 'drumKit':return {drums:kitNames};
+  case 'drumKit':return {directKeys,drums:kitNames};
   case 'soundModule':return {banks:Object.values(gmCartridges).map(b=>b.title),programs:gmPrograms};
   case 'envelope':return {curve:envelopeCurve};
   default:return {};

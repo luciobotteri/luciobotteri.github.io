@@ -12,6 +12,8 @@ function termHelp(term){
 }
 // Static illustrations only. Opening help never consumes a musical random draw.
 const termExamples={
+ tip_jumps:[['0','C C'],['1','C E♭'],['2','C F']],
+ tip_freedom:[['0%','C E♭ F G'],['40%','C F E♭ G']],
  tip_phraseSpread:[['±0','▆ ▆ ▆ ▆'],['±15','▅ ▇ ▆ ▅']],
  tip_density:[['100%','11111111'],['75%','11011101'],['50%','10011001'],['25%','10001000'],['0%','00000000']],
  tip_variation:[['0%','C D E F G A G E'],['25%','C D *G F G *C G E']],

@@ -51,18 +51,29 @@ function tuneCable(link,target,reference){
  if(hz)link.tuningHz=Number.isFinite(reference)&&reference>=spec.freq[1]&&reference<=spec.freq[2]?reference:hz;
 }
 function musicRoutes(items,links){
+ const direct=new Map(),overrides=new Map(),kitSources=new Map();
  const map=activeMusic(items),incoming=new Map(),notes=new Map(),kits=new Map(),pulses=new Map(),recipes=new Map(),parents=new Map();
  for(const r of map.values())if(r.type==='rack')for(const c of r.items)parents.set(c.id,r);
  function muted(m){while(m){if(m.mode==='mute')return true;m=parents.get(m.id)}return false}
  for(const l of links){
-  if(l.port==='fire'){
+  if(l.port==='fire'||l.port==='clockIn'){
    const src=triggerOwner(map.get(l.from)),env=startLeaf(map.get(l.to));
-   pulses.set(env.id,{key:src.id+':'+l.source,src});
+   pulses.set(env.id,{key:src.id+':'+(l.source||'send'),src,env});
+   continue;
+  }
+  if(l.port.startsWith('hit')){
+   const src=triggerOwner(map.get(l.from)),kit=startLeaf(map.get(l.to));
+   const key=src.id+':'+(l.source||'send'),channel=1+Number(l.port.slice(3));
+   if(!direct.has(key))direct.set(key,[]);
+   direct.get(key).push({kit,channel});
+   if(!overrides.has(kit.id))overrides.set(kit.id,new Set());
+   overrides.get(kit.id).add(channel);
    continue;
   }
   if(l.port==='kitIn'){
    const src=endLeaf(map.get(l.from)),kit=startLeaf(map.get(l.to));
    if(!kits.has(src.id))kits.set(src.id,[]);
+   kitSources.set(kit.id,src);
    kits.get(src.id).push({kit,original:l.original});
    continue;
   }
@@ -90,7 +101,7 @@ function musicRoutes(items,links){
   if(!notes.has(key))notes.set(key,[]);
   notes.get(key).push({m,base:edge.base,shifts});
  }
- return {notes,kits,pulses,recipes,muted};
+ return {direct,overrides,kitSources,notes,kits,pulses,recipes,muted};
 }
 // Each clock pulse here is one 32nd. Integer arithmetic preserves phase for
 // unequal loop lengths, including when a graph is rebuilt mid-phrase.
@@ -110,6 +121,10 @@ function playMelody({item,clip,index,i,time,step,trigger}){
  return {index,i};
 }
 function resetPlayheads(){
+ for(const el of all('.pulseNow'))el.classList.remove('pulseNow');
+ for(const el of all('.pmFace[data-head]'))delete el.dataset.head;
+ for(const el of all('.lawPlot.running'))el.classList.remove('running');
+ for(const el of all('.liveClock output'))el.textContent='—';
  for(const el of all('.pmPlaying'))el.classList.remove('pmPlaying');
 }
 function markPlayhead(m,{index,i}){
@@ -366,7 +381,7 @@ function musicClick(e){
  const b=e.target.closest('button[data-music]');if(!b)return;
  const m=modOf(b),d=b.dataset,action=d.music;
  if(action==='recipe'||action==='bank')return musicTypes.get(m.type).cartridge(m);
- if(m.type==='generator'||m.type==='drumKit')return musicTypes.get(m.type).click(m,d);
+ if(!m.music.loops)return musicTypes.get(m.type).click?.(m,d);
  const c=bankLoop(m);
  if(action==='loop'){m.music.selected=+d.loop;changeMusic(m)}
  else if(action==='addLoop')appendClip(m,musicTypes.get(m.type).empty(c));

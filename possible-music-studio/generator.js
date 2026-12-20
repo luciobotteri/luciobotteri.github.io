@@ -5,7 +5,7 @@ const intervals={
  penta:[0,2,4,7,9],minorPenta:[0,3,5,7,10],blues:[0,3,5,6,7,10],
  dorian:[0,2,3,5,7,9,10],chromatic:tones.map((_,i)=>i)
 };
-const baseRecipe=()=>({root:0,scale:'minorPenta',custom:[0,3,5,7,10],min:48,max:71,count:8,density:88,variation:100,low:85,high:115,durations:[1]});
+const baseRecipe=()=>({root:0,scale:'minorPenta',custom:[0,3,5,7,10],min:48,max:71,kind:"Classic",density:88,low:85,high:115,durations:[1]});
 const scaleNotes=r=>r.scale==='customScale'?r.custom:intervals[r.scale].map(n=>(n+r.root)%12);
 function allowedNotes(r){
  const pcs=scaleNotes(r),values=[];
@@ -13,8 +13,11 @@ function allowedNotes(r){
  return values;
 }
 function readRecipe(r){
- const o=baseRecipe();
- for(const [k,min,max] of [['root',0,11],['min',0,127],['max',0,127],['count',1,64],['density',0,100],['variation',0,100],['low',1,127],['high',1,127]])o[k]=readInt(r[k],min,max);
+ const o=baseRecipe(),kind=r.kind??'Classic';
+ if(typeof kind!=='string'||!Object.hasOwn(cartridgeTypes,kind))throw Error('cartridge');
+ o.kind=kind;
+ if(cartridgeTypes[kind].read)Object.assign(o,cartridgeTypes[kind].read(r));
+ for(const [k,min,max] of [['root',0,11],['min',0,127],['max',0,127],['density',0,100],['low',1,127],['high',1,127]])o[k]=readInt(r[k],min,max);
  if(typeof r.scale!=='string'||(!Object.hasOwn(intervals,r.scale)&&r.scale!=='customScale')||
    !Array.isArray(r.custom)||r.custom.length>12||o.low>o.high)throw Error('recipe');
  o.custom=[...new Set(r.custom.map(v=>readInt(v,0,11)))];o.scale=r.scale;
@@ -26,12 +29,14 @@ function readRecipe(r){
 }
 // A preset carries rules only. The device owns its locks and last output.
 function newGenerator(){
- return {recipe:baseRecipe(),auto:false,
+ return {recipe:baseRecipe(),count:8,variation:100,auto:false,
   locks:{notes:false,pauses:false,intensity:true,durations:false},output:[]};
 }
 function readGenerator(raw){
  const device=newGenerator();
  device.recipe=readRecipe(raw.recipe);
+ device.count=readInt(raw.count??raw.recipe.count??8,1,64);
+ device.variation=readInt(raw.variation??raw.recipe.variation??100,0,100);
  if(typeof raw.presetName==='string')device.presetName=raw.presetName.slice(0,80);
  if(typeof raw.auto!=='boolean'||!Array.isArray(raw.output)||raw.output.length>64)throw Error('generator');
  device.auto=raw.auto;
@@ -63,26 +68,25 @@ function generateOutput(device,random=Math.random){
  const {recipe:r,locks,output}=device;
  if(Object.values(locks).every(Boolean))return output;
  const pitches=allowedNotes(r);
- const pick=values=>values[Math.floor(random()*values.length)];
- const chance=pct=>pct===100||(pct>0&&random()*100<pct);
- device.output=Array.from({length:r.count},(_,i)=>{
+ const result=[];
+ for(let i=0;i<device.count;i++){
   const prior=output[i];
-  // Variation selects the entire position once. A new position needs initial values.
-  if(prior&&!chance(r.variation))return prior;
-  return {
-   value:locks.notes&&prior?prior.value:pick(pitches),
-   isPause:locks.pauses?(prior?.isPause??false):!chance(r.density),
-   velocity:locks.intensity?(prior?.velocity??100):r.low+Math.floor(random()*(r.high-r.low+1)),
-   length:locks.durations?(prior?.length??1):pick(r.durations)
-  };
- });
- return device.output;
+  if(prior&&device.variation<100&&(!device.variation||random()*100>=device.variation)){
+   result.push(prior);continue;
+  }
+  const n=drawCartridge(r,{prior,locks,pitches,previous:result.at(-1),phase:i/Math.max(1,device.count-1),random});
+  if(!n)return null;
+  result.push(n);
+ }
+ device.output=result;
+ return result;
 }
 function cycleTicks(device){
- return 4*(device.output.reduce((sum,n)=>sum+n.length,0)||device.recipe.count);
+ return 4*(device.output.reduce((sum,n)=>sum+n.length,0)||device.count);
 }
 function automaticPhrase(g,receivers){
  const output=generateOutput(g.music);
+ if(!output)return;
  for(const [item,index] of receivers)receivePhrase(item,index,output,g.music.recipe,true);
  const chart=$('#m'+g.id+' .phraseGraphs');
  if(chart)chart.innerHTML=graphs(g);
@@ -91,6 +95,7 @@ function automaticPhrase(g,receivers){
 function generateNow(g){
  if(g.mode==='mute')return notice(tr('mute'));
  const output=generateOutput(g.music);
+ if(!output)return notice(tr(g.music.recipe.weights?'noWeights':'badRecipe'));
  redrawMusic(g);
  let changed=false;
  for(const m of targetsOf(g)){
@@ -128,17 +133,19 @@ function cartridgeFields(m){
  const num=(key,label,value,min,max)=>phraseField(key,label,'<input type="number" min="'+min+'" max="'+max+'" required value="'+value+'">');
  const slider=(key,label,value)=>phraseField(key,label,'<input type="range" min="0" max="100" value="'+value+'"><output>'+value+'%</output>');
  const allowed=extraLengths.has(m)?Array.from({length:32},(_,i)=>i+1):[...new Set([1,2,4,8,...r.durations])];
- return '<div class="cartridgeBody">'+presetShelf(m)+
-  '<div class="recipeGrid">'+phraseSelect('root','rootKey',r.root,tones.map((t,i)=>[i,t]))+
+ const simple=cartridgeTypes[r.kind].simple;
+ const fields=phraseSelect('kind','gmBank',r.kind,Object.keys(cartridgeTypes).map(k=>[k,k]))+presetShelf(m);
+ const register='<div class="recipePairs">'+phraseSelect('min','lowest',r.min,pitchList())+phraseSelect('max','highest',r.max,pitchList())+'</div>';
+ const scale='<div class="recipeGrid">'+phraseSelect('root','rootKey',r.root,tones.map((t,i)=>[i,t]))+
   phraseSelect('scale','scaleName',r.scale,[...Object.keys(intervals),'customScale'].map(k=>[k,tr(k)]))+
-  num('count','steps',r.count,1,64)+
-  '<div class="pmPitches">'+tones.map((t,i)=>editButton('tone',t,t,'data-tone="'+i+'" aria-pressed="'+scaleNotes(r).includes(i)+'"')).join('')+'</div></div>'+
-  '<div class="recipePairs">'+phraseSelect('min','lowest',r.min,pitchList())+phraseSelect('max','highest',r.max,pitchList())+
-  slider('density','densityPct',r.density)+slider('variation','variation',r.variation)+
-  num('center','velocity',center,1,127)+num('spread','phraseSpread',r.high-center,0,63)+'</div>'+
-  '<div class="lengthSet"><b>'+tr('phraseLengths')+'</b>'+allowed.map(v=>editButton('lengthChoice','×'+v,'×'+v,'data-value="'+v+'" aria-pressed="'+r.durations.includes(v)+'"')).join('')+
-  editButton('otherLengths',tr('phraseOther'),tr('phraseOther'),'aria-expanded="'+extraLengths.has(m)+'"')+'</div>'+
-  '<small role="alert"></small></div>';
+  '<div class="pmPitches">'+tones.map((t,i)=>editButton('tone',t,t,'data-tone="'+i+'" aria-pressed="'+scaleNotes(r).includes(i)+'"')).join('')+'</div></div>';
+ const advanced='<div class="recipePairs">'+slider('density','densityPct',r.density)+
+  num('center','velocity',center,1,127)+num('spread','phraseSpread',r.high-center,0,63)+'</div>';
+ const lengths='<div class="lengthSet"><b>'+tr('phraseLengths')+'</b>'+allowed.map(v=>editButton('lengthChoice','×'+v,'×'+v,'data-value="'+v+'" aria-pressed="'+r.durations.includes(v)+'"')).join('')+
+  editButton('otherLengths',tr('phraseOther'),tr('phraseOther'),'aria-expanded="'+extraLengths.has(m)+'"')+'</div>';
+ const surface=r.kind==='Probability'?['notes','jumps','phraseLengths'].map((k,i)=>'<div class="weights"><b>'+tr(k)+'</b>'+termHelp(k)+plotHTML(m,i)+'</div>').join(''):
+  r.kind==='Contour'?plotHTML(m)+freedomSlider(r):(r.kind==='Random'?'':scale)+register;
+ return '<div class="cartridgeBody">'+fields+surface+(simple?'':advanced)+(r.kind==='Classic'?lengths:'')+'<small role="alert"></small></div>';
 }
 const bassRecipe=()=>({...baseRecipe(),min:36,max:59});
 function cartridges(){
@@ -147,12 +154,13 @@ function cartridges(){
   ['morning','Mattino',base],
   ['bass','Mattino basso',bassRecipe()],
   ['blue','Blu elettrico',{...base,root:2,scale:'blues',density:72,durations:[1,2]}],
-  ['light','Luce',{...base,root:5,scale:'majorScale',min:60,max:83,density:96,variation:50}],
+  ['light','Luce',{...base,root:5,scale:'majorScale',min:60,max:83,density:96}],
+  ...Object.keys(cartridgeTypes).filter(k=>k!=='Classic').map(k=>[k,k,defaultCartridge(k)]),
   ...sessionStore.presets().map(row=>[row.id,row.title,row.patch.preset])
  ];
 }
 function presetShelf(m){
- const list=cartridges(),r=m.music.recipe;
+ const r=m.music.recipe,list=cartridges().filter(t=>t[2].kind===r.kind);
  const selected=list.find(([,name,v])=>name===(m.music.presetName||'Mattino')&&JSON.stringify(v)===JSON.stringify(r));
  return '<div class="presetShelf"><select name="preset" aria-label="'+tr('recipe')+'">'+
   (selected?'':'<option value="" disabled selected>'+escapeName(m.music.presetName||'Mattino')+' •</option>')+
@@ -172,9 +180,13 @@ function keepPreset(m){
   m.music.presetName=title;changeMusic(m);editRecipe(m);
  });
 }
-function recipeCaption(m){return escapeName(recipeName(m.music.recipe))+' · '+m.music.recipe.density+'%'}
+function recipeCaption(m){
+ const r=m.music.recipe;
+ return r.kind==='Classic'?escapeName(recipeName(r))+' · '+r.density+'%':pitchName(r.min)+' – '+pitchName(r.max);
+}
 function genFace(m){
  return '<div class="pmFace pmGen">'+cartridgeFace('recipe',m.music.presetName||'Mattino',recipeCaption(m),termHelp('density'))+
+  '<div class="genSettings"><span>'+tr('steps')+'</span>'+termHelp('steps')+'<label><input aria-label="'+tr('steps')+'" data-device="count" type="number" min="1" max="64" required value="'+m.music.count+'"></label><label>'+tr('variation').replace('%','')+'<input data-device="variation" type="range" min="0" max="100" value="'+m.music.variation+'"><output>'+m.music.variation+'%</output></label>'+termHelp('variation')+'</div>'+
   '<div class="phraseGraphs">'+graphs(m)+'</div><div class="pmLine">'+
   editButton('auto','↻ '+tr('autoLoop'),tr('autoLoop'),'aria-pressed="'+m.music.auto+'"')+termHelp('autoLoop')+
   editButton('generate',tr('generate'),tr('generate'),'class="primary"')+'</div></div>';
@@ -189,19 +201,21 @@ function editRecipe(m){
 }
 function recipeInput(m,field){
  const box=field.closest('.cartridgeBody');if(!box||!field.name)return;
+ if(field.name==='kind')return loadPreset(m,field.value==='Classic'?'morning':field.value);
  if(field.name==='preset')return loadPreset(m,field.value);
  if(field.name==='presetName')return;
  const r=structuredClone(m.music.recipe);
- const val=k=>box.querySelector('[name="'+k+'"]').value;
+ const val=k=>box.querySelector('[name="'+k+'"]')?.value??r[k];
  if(field.type==='range')field.nextElementSibling.textContent=field.value+'%';
- for(const key of ['min','max','root','count','density','variation'])r[key]=Number(val(key));
+ for(const key of ['min','max','root','density'])r[key]=Number(val(key));
  r.scale=val('scale');
  const center=Number(val('center')),spread=Number(val('spread'));
- r.low=center-spread;r.high=center+spread;
+ if(Number.isFinite(center)){r.low=center-spread;r.high=center+spread;}
  const alert=box.querySelector('[role=alert]');
  try{
   if(box.querySelector(':invalid'))throw Error();
   m.music.recipe=readRecipe(r);
+
  }catch{alert.textContent=tr('badRecipe');return}
  alert.textContent='';save();
  box.querySelector('.presetShelf').outerHTML=presetShelf(m);
@@ -213,7 +227,8 @@ function recipeInput(m,field){
   button.setAttribute('aria-label',button.title);
  }
  box.querySelectorAll('[data-tone]').forEach(b=>b.setAttribute('aria-pressed',scaleNotes(r).includes(+b.dataset.tone)));
- box.querySelector('[name=root]').disabled=r.scale==='customScale';
+ const root=box.querySelector('[name=root]');if(root)root.disabled=r.scale==='customScale';
+ const live=$('#m'+m.id+' .liveSurface');if(live)live.innerHTML=liveSurface(m);
 }
 function generatorClick(m,d){
  const device=m.music,r=device.recipe;
@@ -240,4 +255,17 @@ function generatorClick(m,d){
  changeMusic(m);
 }
 musicTypes.set('generator',{signal:'phrases',create:newGenerator,initialize:m=>generateOutput(m.music),read:readGenerator,readRecipe,toPM:recipePM,fromPM:recipeFromPM,
- cartridge:editRecipe,size:()=>[396,290],face:genFace,click:generatorClick});
+ cartridge:editRecipe,size:()=>[396,334],face:genFace,click:generatorClick});
+
+function initDeviceControls(){
+ rack.addEventListener('input',e=>{
+  const field=e.target,key=field.dataset.device;
+  if(!key||!field.validity.valid)return;
+  modOf(field).music[key]=field.valueAsNumber;
+  if(key==='variation')field.nextElementSibling.textContent=field.value+'%';
+  save();
+ });
+ rack.addEventListener('focusout',e=>{
+  const field=e.target;if(field.dataset.device&&!field.validity.valid)field.value=modOf(field).music[field.dataset.device];
+ });
+}

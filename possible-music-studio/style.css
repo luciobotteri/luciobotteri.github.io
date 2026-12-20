@@ -793,3 +793,41 @@ button.termHelp:is(:hover,:focus-visible){color:var(--blue);background:var(--wel
 .shiftParams{justify-content:space-around;gap:3px}
 .shiftParams .param{flex-direction:column;gap:6px;flex:1;min-width:0}
 .shiftParams .value{align-items:center;text-align:center;font-size:12px}
+.genSettings,.genSettings label{display:flex;align-items:center;gap:6px;min-width:0;font-size:12px}
+.genSettings label:last-of-type{flex:1}
+.genSettings input{min-width:0;margin:0;accent-color:var(--tone)}
+.genSettings input[type=number]{width:54px;height:32px;padding:4px;background:var(--well);color:var(--ink);border:1px solid var(--line);border-radius:7px}
+.genSettings input[type=range]{width:48px;flex:1}
+.genSettings output{font:11px var(--mono);min-width:30px}
+#cartridgeEditor .recipeGrid{grid-template-columns:1fr 2fr}
+.lawPlot{display:block;width:100%;height:136px;color:var(--tone);background:var(--well);border-radius:8px;touch-action:none;cursor:crosshair;fill:currentColor}
+.lawPlot text{font:11px var(--mono);text-anchor:middle;fill:var(--ink)}
+.lawHead{stroke:var(--green);stroke-width:1.5}
+.lawPoint{fill:var(--ink);stroke:var(--face);stroke-width:1.5}
+.lawPlot:not(.running) :is(.lawHead,.lawPoint){display:none}
+.lawTools,.freedom{display:flex;align-items:center;gap:4px;font-size:12px}
+.lawTools{margin-top:5px;min-height:32px;justify-content:center}
+.lawTools button{flex:1}
+.freedom{width:100%}
+.freedom input,#cartridgeEditor .freedom input{flex:1;min-width:0;width:40%;margin:0;accent-color:var(--tone)}
+.freedom output{font:12px var(--mono);min-width:34px}
+.weights b{font-size:12px}
+.weights .lawPlot{height:94px}
+.liveClock{display:flex;align-items:end;gap:12px}
+.liveClock label{flex:1;display:grid;gap:4px;font-size:13px}
+.liveClock output{font:600 16px var(--mono);padding:10px 0;width:48px;text-align:center;color:var(--tone)}
+.liveSurface{display:grid;gap:8px}
+.lawTools{min-height:32px}
+.rhythmFace{grid-template-columns:182px 1fr;align-items:center}
+.pulseRing{width:182px;height:182px;position:relative;display:grid;place-items:center;background:var(--well);border-radius:50%}
+.pulseRing button{position:absolute;transform:translate(-50%,-50%);border-radius:50%;width:24px;height:24px;padding:0;background:var(--line)}
+.pmFace .pulseRing button[aria-pressed=true]:not([data-hit]),.pulseCell.on{background:var(--tone)}
+.ringOptions{display:grid;gap:12px;min-width:0}
+.ringOptions input{width:100%;accent-color:var(--tone)}
+.pulseNow{outline:2px solid var(--ink);outline-offset:1px}
+.pmInterplay>label{display:flex;align-items:center;gap:12px}
+.pulseGrid{display:grid;gap:10px}
+.pulseRow{display:grid;grid-template-columns:32px repeat(16,1fr);align-items:center;gap:4px}
+.pulseCell{height:24px;border-radius:4px;background:var(--line)}
+.pulseRow:has([aria-pressed=true]){opacity:.42}
+.pulseRow button[aria-pressed=true]{text-decoration:line-through}

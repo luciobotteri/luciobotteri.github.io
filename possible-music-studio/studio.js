@@ -576,7 +576,7 @@ function pickJack(j){
  if(inside())return;
  const next=endpoint(j);
  // The receiving plug still opens the connection editor when no cable is being drawn.
- if(!selected&&['kitIn','fire'].includes(next.k)){
+ if(!selected&&(['kitIn','fire','clockIn'].includes(next.k)||next.k.startsWith('hit'))){
   const l=state.links.find(l=>l.to===next.m.id&&l.port===next.k);
   if(l)return editLink(l);
  }
@@ -843,5 +843,5 @@ function finish(e){
 }
 $field.addEventListener('pointerup',finish);
 $field.addEventListener('pointercancel',finish);
-initMusicTools();initClock();initCatalogDrag();initSelection();setLocale(lang);
+initPlayers();initSurfaces();initDeviceControls();initMusicTools();initClock();initCatalogDrag();initSelection();setLocale(lang);
 renderDesk();fit();sound.preview();

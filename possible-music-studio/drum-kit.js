@@ -1,6 +1,8 @@
 'use strict';
 // A drum bus carries events, never an audio sum. Each receiver owns its sound.
-module('drumKit','phrases','Drum',{}, {tone:'orange',ports:{kitIn:[0,50],send:[100,50]}});
+const directKeys=[35,38,42,46,41,39,51,49];
+const kitSockets=Object.fromEntries(directKeys.map((_,i)=>['hit'+i,[0,(96+37.8*i)*100/392]]));
+module('drumKit','phrases','Drum',{}, {tone:'orange',ports:{kitIn:[0,16],...kitSockets,send:[100,50]}});
 const emptyKit=()=>({mapping:Array(8).fill(null),voices:{}});
 function decodeKit(value){
  if(!Array.isArray(value.mapping)||value.mapping.length!==8||!value.voices||typeof value.voices!=='object')throw Error('kit');
@@ -53,6 +55,14 @@ function kitSource(part,kit){
   if(incoming)return endLeaf(parent.items.find(x=>x.id===incoming.from));
  }
 }
+function directMask(m){
+ let mask=0;
+ for(const part of [state,...definitions(active()).filter(x=>x.type==='rack')]){
+  for(const l of part.links)if(l.port.startsWith('hit')&&startLeaf(part.items.find(x=>x.id===l.to))===m)mask|=1<<Number(l.port.slice(3));
+ }
+ return mask;
+}
+const kitMasks=new WeakMap();
 const kitDisplay=new WeakMap();
 function kitPhrase(m){
  const source=kitSource(patch(),m);
@@ -63,22 +73,22 @@ function kitPhrase(m){
 }
 function refreshKitViews(){
  if($('#desk').hidden)return;
- for(const m of visibleItems())if(m.type==='drumKit'&&kitDisplay.get(m)!==kitPhrase(m))redrawMusic(m);
+ for(const m of visibleItems())if(m.type==='drumKit'&&(kitDisplay.get(m)!==kitPhrase(m)||kitMasks.get(m)!==directMask(m)))redrawMusic(m);
 }
 function kitRows(m){
- const rows=kitPhrase(m)?.rows||[];
+ const rows=kitPhrase(m)?.rows||[],mask=directMask(m);
  return m.music.mapping.map((_,i)=>{
   const row=rows.find(r=>r.channel===i+1);
-  return {channel:i+1,key:kitKey(m,i+1,row?.key??null),row};
+  return {channel:i+1,direct:!!(mask&(1<<i)),key:kitKey(m,i+1,row?.key??(mask&(1<<i)?directKeys[i]:null)),row};
  });
 }
 function kitFace(m){
- kitDisplay.set(m,kitPhrase(m));
+ kitDisplay.set(m,kitPhrase(m));kitMasks.set(m,directMask(m));
  return '<div class="pmFace pmKit"><div class="pmBusLabel">KIT IN <span>→ '+tr('send')+'</span></div>'+
-  kitRows(m).map(({channel,key,row})=>{
+  kitRows(m).map(({channel,key,row,direct})=>{
    const voice=m.music.voices[key],name=key===null?'—':kitName(key);
    const desc=escapeName((row?.label||tr('channel')+' '+channel)+' · '+name);
-   return '<div class="pmVoice"><span class="pmCh">'+channel+'</span>'+
+   return '<div class="pmVoice"><span class="pmCh" style="color:'+(direct?'var(--tone)':'')+'">'+(direct?'↯':'')+channel+'</span>'+
     editButton('assign',escapeName(name),desc,'data-ch="'+channel+'"')+
     editButton('voiceMix',key===null?'—':(voice?.volume??100)+'%',tr('volume')+' · '+tr('pan'),'data-ch="'+channel+'" '+(key===null?'disabled':''))+
     editButton('muteVoice','M',tr('mute')+' · '+name,'data-ch="'+channel+'" aria-pressed="'+!!voice?.mute+'" '+(key===null?'disabled':''))+'</div>';

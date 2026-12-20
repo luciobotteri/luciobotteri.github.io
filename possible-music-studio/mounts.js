@@ -26,7 +26,7 @@ function alignMounts(part){
    const [w,h]=dimensions(host,small);
    const x=small?'cx':'x',y=small?'cy':'y';
    if(child.type==='drumKit'){
-    child[x]=host[x]+w+(small?80:60);child[y]=host[y]+(h-dimensions(child,small)[1])/2;
+    child[x]=host[x]+w+(small?80:60);child[y]=host[y]+(h-dimensions(child,small)[1])*portMap(child).kitIn[1]/100;
    }else{
     const index=Number(l.source.slice(4));
     child[x]=host[x]+w*(index+1)/9-mountedSize(small)[0]/2;

@@ -452,3 +452,13 @@ keyOctave|Ottava|Octave|Octave|Octava|八度|オクターブ|옥타브|Oktave
 bankLoading|Caricamento…|Loading…|Chargement…|Cargando…|加载中…|読み込み中…|불러오는 중…|Lädt…
 bankError|Caricamento fallito · Riprova|Load failed · Retry|Échec · Réessayer|Error · Reintentar|加载失败 · 重试|読込失敗 · 再試行|로드 실패 · 재시도|Ladefehler · Erneut versuchen
 `)
+dictionary(`
+jumps|Intervalli|Intervals|Intervalles|Intervalos|音程|音程|음정|Intervalle
+freedom|Libertà|Freedom|Liberté|Libertad|自由度|自由度|자유도|Freiheit
+`);
+
+dictionary(`
+tip_jumps|0 ripete la nota. 1 passa alla vicina.|0 repeats the note. 1 moves one scale step.|0 répète la note. 1 passe à la voisine.|0 repite la nota. 1 va a la vecina.|0 重复音符。1 移动一个音级。|0 は同音。1 は隣の音。|0은 반복, 1은 이웃 음입니다.|0 wiederholt den Ton. 1 geht zum Nachbarton.
+tip_freedom|A zero segui la curva. Alza per allontanarti.|At zero, follow the curve. Raise to wander.|À zéro, suivez la courbe. Augmentez pour dévier.|A cero sigue la curva. Sube para alejarte.|零时沿曲线，增大可偏离。|0 で曲線通り。上げると広がる。|0은 곡선을 따르고 올리면 퍼집니다.|Bei null der Kurve folgen. Höher streut stärker.
+noWeights|Alza almeno una barra per ogni grafico. Verifica gli intervalli.|Raise a bar in each chart. Check intervals.|Relevez une barre par graphique. Vérifiez les intervalles.|Sube una barra por gráfico. Revisa los intervalos.|每张图至少调高一栏。检查音程。|各グラフの棒を1つ以上上げ、音程を確認。|그래프마다 막대를 하나 이상 올리고 음정을 확인하세요.|Je Diagramm einen Balken anheben. Intervalle prüfen.
+`);

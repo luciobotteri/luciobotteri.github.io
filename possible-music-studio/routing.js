@@ -3,7 +3,7 @@
 // destinations whose source changed need their pending automation replaced.
 function musicRouter(ctx,nodes,clock){
  let routes,players=new Map();
- const queues=new Map();
+ const queues=new Map(),memories=new WeakMap();
  function prune(queue){
   for(let i=queue.length-1;i>=0;i--)if(queue[i].end<=ctx.currentTime)queue.splice(i,1);
  }
@@ -75,16 +75,28 @@ function musicRouter(ctx,nodes,clock){
  }
  // Reconcile only pending strikes. Other destinations share the same draw.
  function distribute(event){
-  if(!event.drum)return;
+  if(!event.voices)return;
   const wanted=new Map();
-  if(!routes.muted(event.item))for(const {kit,original} of routes.kits.get(event.item.id)||[]){
-   if(original&&event.drum.silentKit)continue;
-   const key=kitKey(kit,event.drum.channel,event.drum.key);
-   wanted.set(kit.id,key);
-   const prior=event.voices.get(kit.id);
-   if(prior?.key===key)continue;
+  function strike(kit,channel,fallback,hit){
+   const key=kitKey(kit,channel,fallback),id=kit.id+':'+channel;
+   wanted.set(id,key);
+   const prior=event.voices.get(id);
+   if(prior?.key===key)return;
    prior?.stop();
-   event.voices.set(kit.id,{key,stop:nodes.get(kit.id).strike(event,key)});
+   event.voices.set(id,{key,stop:nodes.get(kit.id).strike(hit,key)});
+  }
+  if(!routes.muted(event.item)){
+   if(event.drum)for(const {kit,original} of routes.kits.get(event.item.id)||[]){
+    const {channel,key,silentKit}=event.drum;
+    if(original&&silentKit||routes.overrides.get(kit.id)?.has(channel))continue;
+    strike(kit,channel,key,event);
+   }
+   for(const {kit,channel} of routes.direct.get(event.key)||[]){
+    const bank=routes.kitSources.get(kit.id)?.music;
+    const phrase=bank?.loops[locateLoop(bank,Math.round(event.beat*8)).index];
+    const row=phrase?.rows.find(r=>r.channel===channel);
+    strike(kit,channel,row?.key??directKeys[channel-1],{...event,drum:{channel,pan:0}});
+   }
   }
   for(const [id,voice] of event.voices)if(!wanted.has(id)){
    voice.stop();event.voices.delete(id);
@@ -97,13 +109,19 @@ function musicRouter(ctx,nodes,clock){
  function trigger(item,port,note,time,duration,velocity,drum){
   if(routes.muted(item))return;
   const key=item.id+':'+port,end=time+duration;
-  const event={item,key,note,time,end,velocity,drum,voices:drum?new Map():null,beat:clock.beatAt(time),until:clock.beatAt(end)};
+  const event={item,key,note,time,end,velocity,drum,voices:note==null?new Map():null,beat:clock.beatAt(time),until:clock.beatAt(end)};
   if(!clock.offline){
    if(!queues.has(key))queues.set(key,[]);
    const queue=queues.get(key);prune(queue);queue.push(event);
   }
   distribute(event);
-  if(drum)for(const [id,route] of routes.pulses)if(route.key===key)nodes.get(id).fire(event);
+  if(note==null)for(const [id,route] of routes.pulses)if(route.key===key){
+   const attack=musicTypes.get(route.env.type).attack;
+   if(attack){
+    const beat=event.beat,seconds=clock.timeAt(beat+.125)-time;
+    attack({item:route.env,time,seconds,trigger,beat,memory:memories.get(route.env)});
+   }else nodes.get(id).fire(event);
+  }
   for(const {m} of routes.notes.get(key)||[])dispatch(nodes.get(m.id),event);
  }
  // On resume there is no previous queue. Recover the note covering the
@@ -172,6 +190,13 @@ function musicRouter(ctx,nodes,clock){
  }
  function register(item){
   if(item.type==='generator')return registerGenerator(item);
+  const pulse=musicTypes.get(item.type).pulse;
+  if(pulse){
+   const memory={};memories.set(item,memory);
+   return clock.track(item.id,.125,null,(tick,time,seconds)=>pulse({
+    item,tick,time,seconds,memory,trigger,beat:tick/8,offline:clock.offline,external:routes.pulses.has(item.id)
+   }),musicTypes.get(item.type).attack?2:1);
+  }
   resumeMelody(item);
   const player=musicTypes.get(item.type).play;
   const resolution=item.type==='drums'?2:1;
@@ -187,7 +212,7 @@ function musicRouter(ctx,nodes,clock){
  }
  function reconcile(items,links,initial,reset,tempo){
   routes=musicRoutes(items,links);
-  const next=new Map(leaves(items).filter(m=>musicTypes.get(m.type)?.play||(!clock.offline&&m.type==="generator")).map(m=>[m.id,m]));
+  const next=new Map(leaves(items).filter(m=>musicTypes.get(m.type)?.play||musicTypes.get(m.type)?.pulse||(!clock.offline&&m.type==="generator")).map(m=>[m.id,m]));
   for(const id of players.keys())if(!next.has(id))clock.untrack(id);
   for(const [id,item] of next)if(!players.has(id))register(item);
   players=next;

@@ -231,14 +231,16 @@ var PMCore = (function(exports) {
 	}
 	// core/signals.ts
 	var outputPort = (key) => key === "send" || /^trig\d+$/.test(key);
-	var exclusiveInput = (key) => [
+	var channel = (k) => /^hit[0-7]$/.test(k);
+	var exclusiveInput = (key) => channel(key) || [
 		"notes",
 		"phrases",
 		"kitIn",
-		"fire"
+		"fire",
+		"clockIn"
 	].includes(key);
 	function portSignal(key, output = "audio") {
-		if (key === "fire" || /^trig\d+$/.test(key)) return "trigger";
+		if (channel(key) || key === "fire" || key === "clockIn" || /^trig\d+$/.test(key)) return "trigger";
 		if (key === "kitIn") return "kitBus";
 		if (key === "notes" || key === "phrases") return key;
 		return key === "send" ? output : "audio";
@@ -298,6 +300,9 @@ var PMCore = (function(exports) {
 		stereo: 14,
 		invert: 10,
 		spectrum: 34,
+		interplay: 24,
+		rhythmPulse: 16,
+		generatorLive: 44,
 		seq: 24,
 		generator: 40,
 		drums: 16,

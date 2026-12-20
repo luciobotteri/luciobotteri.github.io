@@ -131,10 +131,16 @@ function parameters(d){
   body+=row('Ingressi scelti',count);
   if(count===2)body+=row('Banco iniziale · A / B',api.starterMix());
  }
+ if(extra.modes)body+=row('Colpi',state.hits+' / 16')+row('Rotazione',state.turn)+options('Distribuzioni',extra.modes,1);
+ if(extra.relations)body+=row('Uscite','A · B · C')+row('Relazione',extra.relations.at(-1))+options('Relazioni',extra.relations,1);
+ if(extra.directKeys)body+=options('Trigger senza bus · suoni di base',extra.directKeys.map(k=>extra.drums[k-27]),1);
  if(extra.presets){
-  body+='<small>All’acquisto la ricetta genera subito una proposta casuale.</small>';
   const r=state.recipe;
-  body+=row('Scala',extra.notes[r.root]+' · '+r.scale)+row('Note MIDI',r.min+' … '+r.max)+row('Passi',r.count)+row('Densità',r.density+'%')+row('Variazione',r.variation+'%')+row('Intensità',r.low+' … '+r.high)+row('Durate',r.durations.join(', '))+row('Blocchi attivi',Object.keys(state.locks).filter(k=>state.locks[k]).join(', '))+options('Scale di base',extra.scales,1);
+  if(state.locks)body+='<small>All’acquisto la ricetta genera subito una proposta casuale.</small>'+
+   row('Passi',state.count)+row('Variazione',state.variation+'%')+row('Blocchi attivi',Object.keys(state.locks).filter(k=>state.locks[k]).join(', '));
+  else body+=row('Ciclo',state.cycle+' × ♩')+row('Divisione','1/'+state.division)+row('Trigger esterno','Sostituisce gli attacchi interni')+
+   row('Cicli in quarti',extra.cycles.join(' · '))+row('Divisioni',extra.divisions.map(v=>'1/'+v).join(' · '));
+  body+=row('Cartuccia',r.kind)+row('Scala',extra.notes[r.root]+' · '+r.scale)+row('Note MIDI',r.min+' … '+r.max)+row('Densità',r.density+'%')+row('Intensità',r.low+' … '+r.high)+row('Durate',r.durations.join(', '))+options('Scale di base',extra.scales,1);
   body+='<h2>Cartucce di fabbrica</h2>'+extra.presets.map(([,name,v])=>'<details><summary>'+html(name)+'</summary>'+json(v)+'</details>').join('');
  }
  if(extra.banks)body+=row('Timbro iniziale',extra.programs[state.program])+options('Banchi',extra.banks,1)+options('Programmi GM',extra.programs,1);
