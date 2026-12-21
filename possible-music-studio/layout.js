@@ -1,10 +1,51 @@
 'use strict';
+const deskGap=28;
+const contactEpsilon=.001;
+// A forbidden rectangle describes translations that put a within b's clearance.
+function blockedArea(a,b){
+ return {left:b.x-a.x-a.w-deskGap,right:b.x+b.w+deskGap-a.x,
+         top:b.y-a.y-a.h-deskGap,bottom:b.y+b.h+deskGap-a.y};
+}
+function overlapsAt(v,min,max){return min+contactEpsilon<v&&v<max-contactEpsilon}
+function collision(a,b){
+ const r=blockedArea(a,b);
+ return overlapsAt(0,r.left,r.right)&&overlapsAt(0,r.top,r.bottom);
+}
+// Find the nearest free translation of the whole body. The closest point
+// outside the union lies on x=0 or a vertical edge. At each such x, merge
+// blocked vertical spans and leave the span containing zero by its nearer end.
+function resolvePush(parts,placed){
+ const blocks=[],xs=new Set([0]);
+ for(const a of parts)for(const b of placed){
+  const r=blockedArea(a,b);
+  blocks.push(r);xs.add(r.left);xs.add(r.right);
+ }
+ blocks.sort((a,b)=>a.top-b.top);
+ let best=Infinity,moveBy;
+ for(const x of xs){
+  if(x*x>=best)continue;
+  let top=Infinity,bottom=-Infinity;
+  for(const r of blocks){
+   if(!overlapsAt(x,r.left,r.right))continue;
+   if(r.top>=bottom-contactEpsilon){
+    if(bottom>contactEpsilon||r.top>=-contactEpsilon)break;
+    top=r.top;
+   }
+   bottom=Math.max(bottom,r.bottom);
+  }
+  const y=bottom<=contactEpsilon?0:-top<bottom?top:bottom;
+  const distance=x*x+y*y;
+  if(distance<best){best=distance;moveBy=[x,y]}
+ }
+ return moveBy;
+}
+
 // Each docked assembly moves as one rigid body. Resolve the contact front
 // first. A placed body never moves twice, even if a chain closes on itself.
 function settleDesk(priority=[],paintNow=false){
  if(window.workshop)return;
  alignMounts(patch());
- const gap=56,units=new Map(),placed=[];
+ const units=new Map(),placed=[];
  for(const m of visibleItems()){
   const owner=attached(patch(),m)?.from??m.id;
   if(!units.has(owner))units.set(owner,[]);
@@ -12,22 +53,6 @@ function settleDesk(priority=[],paintNow=false){
   units.get(owner).push({m,x,y,w,h});
  }
  const waiting=[...units.values()];
- function collision(a,b,x=0,y=0){
-  return a.x+x<b.x+b.w+gap-.001&&b.x<a.x+x+a.w+gap-.001&&
-         a.y+y<b.y+b.h+gap-.001&&b.y<a.y+y+a.h+gap-.001;
- }
- function offset(parts,axis,sign){
-  const length=axis==='x'?'w':'h';
-  let delta=0,previous;
-  do{
-   previous=delta;
-   for(const a of parts)for(const b of placed){
-    if(collision(a,b,axis==='x'?delta:0,axis==='y'?delta:0))
-     delta=b[axis]-a[axis]+(sign>0?b[length]+gap:-a[length]-gap);
-   }
-  }while(delta!==previous);
-  return axis==='x'?[delta,0]:[0,delta];
- }
  const preferred=new Set(priority);
  for(let i=waiting.length-1;i>=0;i--)
   if(waiting[i].some(r=>preferred.has(r.m)))placed.push(...waiting.splice(i,1)[0]);
@@ -41,14 +66,12 @@ function settleDesk(priority=[],paintNow=false){
   }
   if(!queue.length){if(waiting.length)placed.push(...waiting.shift());continue}
   const parts=queue.shift();
-   const distance=([x,y])=>Math.abs(x)+Math.abs(y);
-   const [dx,dy]=[offset(parts,'x',1),offset(parts,'x',-1),offset(parts,'y',1),offset(parts,'y',-1)]
-    .sort((a,b)=>distance(a)-distance(b))[0];
-   for(const r of parts){
-    move(r.m,r.x+=dx,r.y+=dy);
-    const el=paintNow&&$('#m'+r.m.id);
-    if(el){el.style.left=r.x+'px';el.style.top=r.y+'px'}
-   }
+  const [dx,dy]=resolvePush(parts,placed);
+  for(const r of parts){
+   move(r.m,r.x+=dx,r.y+=dy);
+   const el=paintNow&&$('#m'+r.m.id);
+   if(el){el.style.left=r.x+'px';el.style.top=r.y+'px'}
+  }
   placed.push(...parts);
  }
 }

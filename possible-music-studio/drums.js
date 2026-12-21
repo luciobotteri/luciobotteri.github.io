@@ -153,16 +153,16 @@ function editDrumRow(m,j){
    Object.assign(r,{channel:+f.get('channel'),label:f.get('label').trim(),key:+f.get('key'),mute:f.has('mute'),solo:f.has('solo')});
    if(r.compat)r.compat={volume:+f.get('vol'),pan:+f.get('pan'),silentKit:f.has('silentKit')};
    changeMusic(m);
-  },c.rows.length>1?moves+btn('deleteRow','Trash2','removeRow'):'',m);
+  },c.rows.length>1?moves+btn('deleteRow','Trash2','removeRow'):'');
  for(const b of form.querySelectorAll('[data-music=up],[data-music=down]'))b.onclick=()=>{
   if(!form.reportValidity())return;
-  form.remember();modal.close();
+  modal.close();
   c.rows.splice(j,1);c.rows.splice(j+(b.dataset.music==='up'?-1:1),0,r);kitChange(m);
  };
  const del=form.querySelector('[data-music=deleteRow]');
  if(del)del.onclick=()=>{
   if(!confirm(tr('removeRow')+'?'))return;
-  form.remember();c.rows.splice(j,1);modal.close();kitChange(m);
+  c.rows.splice(j,1);modal.close();kitChange(m);
  };
 }
 function editHit(m,j,i){
@@ -170,23 +170,23 @@ function editHit(m,j,i){
  liveForm(escapeName(channelName(r))+' · '+(i+1),checkField('hit','hitOn',h.on)+checkField('lock','lockHit',h.locked)+
   numberField('vel','velocity',h.velocity,1,127)+numberField('chance','chance',h.chance,0,100),f=>{
    Object.assign(h,{on:f.has('hit'),locked:f.has('lock'),velocity:+f.get('vel'),chance:+f.get('chance')});changeMusic(m);
-  },'',m);
+  });
 }
 function kitClick(m,d,e){
  if(modal.open)return;
  const c=bankLoop(m),j=+d.rowkey,i=+d.pos,r=c.rows[j];
  switch(d.music){
   case 'row':return editDrumRow(m,j);
-  case 'muteRow':rememberLoop(m);r.mute=!r.mute;break;
-  case 'addRow':rememberLoop(m);c.rows.push(drumRow(39,countClip(c),availableChannels(c)[0]));break;
+  case 'muteRow':r.mute=!r.mute;break;
+  case 'addRow':c.rows.push(drumRow(39,countClip(c),availableChannels(c)[0]));break;
   case 'editHit':if(hitEditing.has(m))hitEditing.delete(m);else hitEditing.add(m);redrawMusic(m);return;
   case 'hit':
    if(hitEditing.has(m)||e.shiftKey)return editHit(m,j,i);
-   rememberLoop(m);r.hits[i].on=!r.hits[i].on;break;
+   r.hits[i].on=!r.hits[i].on;break;
   case 'kit':
    dialog(tr('kit'),drumPresets.map(([label],k)=>`<button class="option" data-kit="${k}">${k===3?tr('emptyKit'):label}</button>`).join('')+'<p>'+tr('drumTip')+'</p>');
    for(const button of all('[data-kit]'))button.onclick=()=>{
-    rememberLoop(m);Object.assign(c,{...kitClip(+button.dataset.kit),name:c.name});modal.close();kitChange(m);
+    Object.assign(c,{...kitClip(+button.dataset.kit),name:c.name});modal.close();kitChange(m);
    };
    return;
  }

@@ -131,7 +131,10 @@ dialog p{font-size:.94rem}
 dialog .actions{justify-content:flex-end;margin-top:22px}
 dialog hr{margin:17px 0;border:none;border-top:1px solid var(--line)}
 dialog label{font-size:.9rem;color:var(--dim)}
-dialog input{width:100%;accent-color:var(--blue);display:block;margin:10px 0}
+dialog input{accent-color:var(--blue)}
+dialog input:not([type=checkbox]){width:100%;display:block;margin:10px 0}
+dialog label.checkRow,.pmFields label.checkRow{display:flex;align-items:center;gap:9px;min-height:32px;cursor:pointer;overflow-wrap:anywhere}
+dialog .checkRow input[type=checkbox]{flex:none;width:16px;height:16px;margin:0;cursor:pointer}
 dialog input[type=text]{font:1.2rem var(--mono);padding:11px;border:1px solid var(--line);border-radius:8px;background:var(--paper)}
 dialog .option{justify-content:flex-start;width:100%;height:auto;min-height:43px;padding:9px;white-space:normal;text-align:left}
 .option .ico{flex:none}

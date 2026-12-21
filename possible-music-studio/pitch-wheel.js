@@ -12,7 +12,7 @@
   halt();drag=null;wheel.hidden=true;
   const n=clip.notes[index],v=Math.round(pos);
   if(commit&&bankLoop(source)===clip&&n&&n.value!==v&&byId(source.id)===source){
-   rememberLoop(source);n.value=v;changeMusic(source);
+   n.value=v;changeMusic(source);
   }
   $('#m'+source.id+' [data-pitch="'+index+'"]')?.focus({preventScroll:true});
   source=clip=null;

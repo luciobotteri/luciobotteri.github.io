@@ -10,7 +10,7 @@ const noteAt=(value=60,isPause=false)=>({value,length:1,velocity:100,isPause,loc
 const newPhrase=()=>({kind:'seq',name:'',division:8,notes:Array.from({length:8},()=>noteAt(48))});
 const newBank=loop=>({loops:[loop],selected:0,chain:false});
 let clipClipboard=null;
-const pageIndex=new WeakMap(),undoSteps=new WeakMap();
+const pageIndex=new WeakMap();
 function readClip(raw,kind){
  if(!raw||raw.kind!==kind||!([2,4,8,16,32].includes(raw.division)||kind==='drums'&&raw.grid===2&&raw.division===64)||typeof raw.name!=='string')throw Error('clip');
  const out={kind,name:raw.name.trim().slice(0,80),division:raw.division};
@@ -175,9 +175,8 @@ function receivePhrase(m,index,output,recipe,automatic=false){
   if(n.value!==incoming.value||n.velocity!==incoming.velocity||
      n.length!==incoming.length||n.isPause!==incoming.isPause)changes.push(i);
  }
- // A resend that changes nothing must not consume the last undo.
+ // Avoid redrawing the receiver for an identical resend.
  if(!changes.length)return false;
- if(automatic)undoSteps.delete(clip);else rememberLoop(m,index);
  for(const i of changes)clip.notes[i]={...output[i],locked:false};
  clip.recipe=structuredClone(recipe);
  if(index===m.music.selected){
@@ -189,19 +188,12 @@ function receivePhrase(m,index,output,recipe,automatic=false){
     face.querySelector(selector).replaceWith(copy.querySelector(selector));
    for(const field of face.querySelectorAll('.stepStrip input')){
     const next=copy.querySelector('[name="'+field.name+'"]');
-    field.value=next.value;delete field.dataset.editing;
+    field.value=next.value;
    }
    face.querySelector('output').textContent=copy.querySelector('output').textContent;
   }else redrawMusic(m);
  }
  return true;
-}
-function rememberLoop(m,i=m.music.selected){
- const loop=m.music.loops[i];undoSteps.set(loop,structuredClone(loop));
-}
-function restoreLoop(m){
- const c=bankLoop(m),previous=undoSteps.get(c);
- if(previous){undoSteps.set(previous,c);m.music.loops[m.music.selected]=previous;changeMusic(m)}
 }
 function editButton(cmd,content,label,extra=''){
  const title=escapeName(label);
@@ -229,7 +221,6 @@ function loopFooter(m){
  const c=bankLoop(m),pages=Math.ceil(countClip(c)/pageSteps(c)),page=getPage(c);
  return `<div class="pmFooter">
  ${pages>1?editButton('prev','‹',tr('back'))+(page+1)+'/'+pages+editButton('next','›',tr('more')):''}
- ${btn('undo','Undo2','undo',undoSteps.has(c)?'':'disabled')}
  ${btn('files','FolderOpen','phrases')}
  ${btn('saveClip','Cloud','saveClip')}
  </div>`;
@@ -240,7 +231,6 @@ function canShift(clip,delta){
 function transposeLoop(m,delta){
  const clip=bankLoop(m);
  if(!canShift(clip,delta))return;
- rememberLoop(m);
  for(const note of clip.notes)note.value+=delta;
  changeMusic(m);
 }
@@ -293,19 +283,13 @@ function musicForm(title,fields,onSave,actions=''){
  return form;
 }
 // Performance controls commit each valid gesture. Closing never plays it twice.
-function liveForm(title,fields,onEdit,actions='',owner=null){
+function liveForm(title,fields,onEdit,actions=''){
  dialog(title,`<form id="pmForm"><div class="pmFields">${fields}</div><div class="pmOps">${actions}</div>
  <div class="actions"><button type="submit" class="primary">${tr('done')}</button></div></form>`);
  modal.querySelector('.dialogHead button').remove();
  const form=$('#pmForm');
- let remembered=false;
- if(owner)form.dataset.clip=owner.id;
- form.remember=()=>{
-  if(owner&&!remembered){rememberLoop(owner);remembered=true}
- };
  form.updateLive=target=>{
   if(!form.checkValidity())return;
-  form.remember();
   onEdit(new FormData(form),target);
  };
  form.oninput=e=>form.updateLive(e.target);
@@ -324,17 +308,12 @@ rack.addEventListener('input',e=>{
  const field=e.target,strip=field.closest('.stepStrip');
  if(!strip||!field.validity.valid)return;
  const m=modOf(field),c=bankLoop(m),i=+strip.dataset.index,n=c.notes[i];
- if(!field.dataset.editing){rememberLoop(m);field.dataset.editing='1'}
  n[field.name]=+field.value;
  const face=strip.closest('.melody');
  strip.querySelector('output').textContent=n.velocity;
  face.querySelector('[data-pos="'+i+'"] i').style.width=n.velocity/1.27+'%';
  face.querySelector('.pmHeader').outerHTML=loopHeader(m);
- face.querySelector('[data-music=undo]').disabled=false;
  save();
-});
-rack.addEventListener('change',e=>{
- if(e.target.closest('.stepStrip'))delete e.target.dataset.editing;
 });
 rack.addEventListener('focusout',e=>{
  if(e.target.closest('.stepStrip')&&e.target.validity&&!e.target.validity.valid)redrawMusic(modOf(e.target));
@@ -366,7 +345,7 @@ function configureLoop(m){
    }
   }
   changeMusic(m);
- },ops,m);
+ },ops);
  form.querySelector('[data-music=duplicate]').onclick=()=>appendClip(m,{...c,name:(loopText(m)+' · '+tr('copyName')).slice(0,80)});
  form.querySelector('[data-music=clipCopy]').onclick=()=>{clipClipboard=structuredClone(c);modal.close();notice(tr('copyLoop')+' ✓')};
  form.querySelector('[data-music=clipPaste]').onclick=()=>appendClip(m,clipClipboard);
@@ -387,13 +366,11 @@ function musicClick(e){
  else if(action==='addLoop')appendClip(m,musicTypes.get(m.type).empty(c));
  else if(action==='chain'){m.music.chain=!m.music.chain;changeMusic(m)}
  else if(action==='configure')configureLoop(m);
- else if(action==='undo')restoreLoop(m);
  else if(action==='prev'||action==='next'){
   const pages=Math.ceil(countClip(c)/pageSteps(c));pageIndex.set(c,(getPage(c)+pages+(action==='next'?1:-1))%pages);redrawMusic(m);
  }
  else if(action==='protect'||action==='soundStep'){
   const n=c.notes[+(d.key??d.step)];
-  rememberLoop(m);
   if(action==='protect')n.locked=!n.locked;else n.isPause=!n.isPause;
   changeMusic(m);
  }

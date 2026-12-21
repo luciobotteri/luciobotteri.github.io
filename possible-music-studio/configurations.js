@@ -115,7 +115,7 @@ function storeInCabinet(items){
   clearSelection();sound.sync();save();refresh();
  }
  if(cabinetWarning.hidden)return commit();
- dialog(tr('put'),'<p>'+tr('resetWarning')+'</p><label><input id="skipWarning" type="checkbox"> '+tr('skipWarning')+'</label>'+
+ dialog(tr('put'),'<p>'+tr('resetWarning')+'</p><label class="checkRow"><input id="skipWarning" type="checkbox"> '+tr('skipWarning')+'</label>'+
  '<div class="actions"><button class="secondary" data-close>'+tr('cancel')+'</button><button id="storeParts" class="primary">'+tr('put')+'</button></div>');
  $('#storeParts').onclick=()=>{cabinetWarning.hidden=$('#skipWarning').checked;modal.close();commit()};
 }
@@ -173,7 +173,7 @@ function settingsActions(m){
  function chooseFields(writing){
   const fields=settingFields(m,getSettings(m)).filter(([k])=>!writing||!clip.keys||clip.keys.includes(k));
   const title=tr(writing?'pasteSpecial':'copySpecial');
-  const body=fields.map(([id,label])=>'<label class="transferField"><input type="checkbox" name="keys" value="'+id+'" checked> '+escapeName(label)+'</label>').join('');
+  const body=fields.map(([id,label])=>'<label class="checkRow"><input type="checkbox" name="keys" value="'+id+'" checked> '+escapeName(label)+'</label>').join('');
   const form=musicForm(title,(m.music?.loops?'<small class="pmWide">'+tr('matchingSteps')+'</small>':'')+body,data=>{
    const keys=data.getAll('keys');if(!keys.length)return false;
    if(writing)paste(keys);else copy(keys);

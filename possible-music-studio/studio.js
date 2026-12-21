@@ -283,7 +283,7 @@ function place(m,drop=null,wireId=null){
    const [w,h]=size(m),others=active().filter(o=>o!==m);
    const free=(x,y)=>others.every(o=>{
     const [a,b]=pos(o),[u,v]=size(o);
-    return x+w+24<=a||x>=a+u+24||y+h+24<=b||y>=b+v+24;
+    return !collision({x,y,w,h},{x:a,y:b,w:u,h:v});
    });
    if(drop&&mode===layout){
     move(m,drop[0]-w/2,drop[1]-h/2);
@@ -292,7 +292,7 @@ function place(m,drop=null,wireId=null){
     let spots=[];
     for(const o of others){
      const [a,b]=pos(o),[u,v]=size(o);
-     spots.push([a,b+v+40],[a,b-h-40],[a+u+66,b],[a-w-66,b]);
+     spots.push([a,b+v+deskGap],[a,b-h-deskGap],[a+u+deskGap,b],[a-w-deskGap,b]);
     }
     const aim=drop&&mode===layout?drop:[mode?210:545,mode?310:225];
     const score=([x,y])=>Math.hypot((x+w/2-aim[0])*(mode?2:1),y+h/2-aim[1]);
@@ -478,11 +478,12 @@ function cableGeometry(a,b,from,source,to,port){
  const curve=(p,q,r)=>{d+=' C'+xy(p)+' '+xy(q)+' '+xy(r)};
  const bounds=(m,k)=>[pos(m)[k],pos(m)[k]+size(m)[k]];
  if(from&&to&&i===j&&gap<=0){
-  // Return around the nearer outside edge of both panels.
+  // The return run can pass between staggered panels. Only go around
+  // both when their projections overlap on the perpendicular axis.
   const k=1-i,[lo,hi]=bounds(from,k),[low,high]=bounds(to,k);
-  const lanes=[Math.min(lo,low)-36,Math.max(hi,high)+36];
   const cost=v=>Math.abs(v-s[k])+Math.abs(v-t[k]);
-  const lane=cost(lanes[0])<cost(lanes[1])?lanes[0]:lanes[1];
+  const near=Math.min(lo,low)-36,far=Math.max(hi,high)+36;
+  const lane=hi<low?(hi+low)/2:high<lo?(high+lo)/2:cost(near)<cost(far)?near:far;
   const p=shift(s,k,lane-s[k]),q=shift(t,k,lane-t[k]);
   curve(shift(s,i,38),shift(p,i,38),p);
   d+=' L'+xy(q);
@@ -498,14 +499,13 @@ function cableGeometry(a,b,from,source,to,port){
   }else if(bounds(to,i)[0]>s[i]){
    // Turn through the gap before the receiving panel. The same geometry
    // works with the axes swapped for right-facing sends and top inputs.
-   const bend=Math.min(32,(bounds(to,i)[0]-s[i])*.5,(t[i]-s[i])/3);
-   const radius=Math.min(30,(t[i]-s[i]-bend)/2);
-   const elbow=shift(s,i,bend);
-   const corner=shift(elbow,j,forward-radius);
-   const run=radius-forward;
-   curve(shift(s,i,bend),shift(elbow,j,-run*.2),shift(corner,j,run*.5));
-   curve(shift(corner,j,run*.14),corner,shift(corner,i,radius));
-   curve(shift(corner,i,2*radius),shift(t,j,-radius),t);
+   const bend=Math.min(32,(bounds(to,i)[0]-s[i])*.5,(t[i]-s[i])/3,-forward/2);
+   const elbow=shift(s,i,bend),corner=shift(elbow,j,forward);
+   // Finish the cross-run outside the inlet before turning toward its face.
+   curve(shift(s,i,bend*.55),shift(elbow,j,-bend*.45),shift(elbow,j,-bend));
+   d+=' L'+xy(corner);
+   const turn=Math.min(38,(t[i]-corner[i])*.5);
+   curve(shift(corner,j,-turn),shift(t,j,-turn),t);
   }else{
    const lane=Math.min(bounds(from,j)[0],t[j])-40;
    const level=Math.max(s[i],bounds(to,i)[1])+36;
@@ -720,7 +720,7 @@ function edit(m,k){
 }
 $('#help').onclick=()=>{
  dialog(tr('help'),[8,9,1,2,3,4,5,6,7].map(i=>'<p>'+tr(i===3?'portHelp':i===5?'cabinetHelp':'h'+i)+'</p>').join('')+
- '<label><input id="warnCabinet" type="checkbox"> '+tr('showWarning')+'</label><div class="actions"><button class="primary" data-close>'+tr('close')+'</button></div>');
+ '<label class="checkRow"><input id="warnCabinet" type="checkbox"> '+tr('showWarning')+'</label><div class="actions"><button class="primary" data-close>'+tr('close')+'</button></div>');
  $('#warnCabinet').checked=!cabinetWarning.hidden;
  $('#warnCabinet').onchange=e=>cabinetWarning.hidden=!e.target.checked;
 };
