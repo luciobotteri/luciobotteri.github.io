@@ -445,31 +445,55 @@ function point(m,k){
  const [x,y]=pos(m),[w,h]=size(m),[a,b]=portPos(m,k);
  return [x+w*a/100,y+h*b/100];
 }
-function path([x,y],[u,v],from,to){
- if(compact&&from?.type==='mix'){
-  const midX=x-size(from)[0]/2-17;
-  const midY=y+15;
-  const terminal=['scope','spectrum'].includes(to?.type)
-   ?'C'+midX+' '+(v-28)+' '+u+' '+(v-20)+' '+u+' '+v
-   :'C'+midX+' '+v+' '+(u-14)+' '+v+' '+u+' '+v;
-  return 'M'+x+' '+y+' C'+x+' '+(midY+17)+' '+midX+' '+(midY-14)+' '+midX+' '+(midY+24)+' '+terminal;
- }
- if(compact&&['scope','spectrum'].includes(to?.type))return 'M'+x+' '+y+' C'+(x+45)+' '+y+' '+u+' '+(v-70)+' '+u+' '+v;
- if(compact&&to?.type==='mix'&&v<y&&u>x)return 'M'+x+' '+y+' C'+(x+24)+' '+y+' '+(u-52)+' '+v+' '+u+' '+v;
- const reach=Math.max(42,Math.abs(u-x)*.55);
- if(u<x+24&&from&&to){
-  const [a,b]=pos(from),[w,h]=size(from);
-  const line=v>y?b+h+26:b-26;
-  return 'M'+x+' '+y+' C'+(x+64)+' '+y+' '+(x+58)+' '+line+' '+x+' '+line+' L'+u+' '+line+' C'+(u-58)+' '+line+' '+(u-58)+' '+v+' '+u+' '+v;
- }
- return 'M'+x+' '+y+' C'+(x+reach)+' '+y+' '+(u-reach)+' '+v+' '+u+' '+v;
+// Axis 0 is horizontal, 1 vertical. All sends face right/down, inputs left/up.
+function cableAxis(m,k){
+ const [x,y]=portPos(m,k);
+ return y===0||y===100?1:0;
 }
-function envelopePath([x,y],[u,v]){
- if(v<y&&u>x+120){
-  // Take the cable under the row of attached cartridges, then up beside the filter.
-  return 'M'+x+' '+y+'q0 32 32 32H'+(u-94)+'q32 0 32 -32V'+(v+32)+'q0 -32 32 -32H'+u;
+function cableGeometry(a,b,from,source,to,port){
+ const i=from?cableAxis(from,source):to?cableAxis(to,port):0;
+ const j=to?cableAxis(to,port):i;
+ const shift=(p,axis,n)=>p.map((v,k)=>k===axis?v+n:v);
+ const xy=p=>p.join(' ');
+ // Short straight strain relief. Share the gap on closely opposed sockets.
+ const gap=b[i]-a[i];
+ const lead=i===j&&gap>0?Math.min(22,gap/3):22;
+ const s=shift(a,i,from?lead:0),t=shift(b,j,to?-lead:0);
+ let d='M'+xy(a)+' L'+xy(s);
+ const curve=(p,q,r)=>{d+=' C'+xy(p)+' '+xy(q)+' '+xy(r)};
+ const bounds=(m,k)=>[pos(m)[k],pos(m)[k]+size(m)[k]];
+ if(from&&to&&i===j&&gap<=0){
+  // Return around the nearer outside edge of both panels.
+  const k=1-i,[lo,hi]=bounds(from,k),[low,high]=bounds(to,k);
+  const lanes=[Math.min(lo,low)-36,Math.max(hi,high)+36];
+  const cost=v=>Math.abs(v-s[k])+Math.abs(v-t[k]);
+  const lane=cost(lanes[0])<cost(lanes[1])?lanes[0]:lanes[1];
+  const p=shift(s,k,lane-s[k]),q=shift(t,k,lane-t[k]);
+  curve(shift(s,i,38),shift(p,i,38),p);
+  d+=' L'+xy(q);
+  curve(shift(q,i,-38),shift(t,i,-38),t);
+ }else if(from&&to&&i!==j&&(t[i]<s[i]||t[j]<s[j])){
+  // A bottom trigger going back up must first clear its own panel.
+  const forward=t[j]-s[j];
+  if(forward>0){
+   const distance=Math.min(96,forward/2);
+   const p=shift(shift(t,j,-distance),i,s[i]-t[i]+32);
+   curve(shift(s,i,42),shift(p,j,-(forward-distance)*.45),p);
+   curve(shift(p,j,distance*.55),shift(t,j,-distance*.55),t);
+  }else{
+   const lane=Math.min(bounds(from,j)[0],t[j])-40;
+   const level=Math.max(s[i],bounds(to,i)[1])+36;
+   const p=shift(shift(s,i,level-s[i]),j,lane-s[j]+32);
+   const q=shift(p,j,-32);
+   curve(shift(s,i,level-s[i]),shift(p,j,32),p);
+   curve(shift(p,j,-24),shift(q,i,-8),shift(q,i,-32));
+   curve(shift(q,i,-(level-t[i])*.7),shift(t,j,lane-t[j]),t);
+  }
+ }else{
+  const reach=k=>Math.max(0,(t[k]-s[k])*.52);
+  curve(shift(s,i,reach(i)),shift(t,j,-reach(j)),t);
  }
- return 'M'+x+' '+y+' C'+x+' '+(y+66)+' '+(u-64)+' '+v+' '+u+' '+v;
+ return d+' L'+xy(b);
 }
 function linkTitle(l){
  return tr(modKey(l.port)?'mod':l.dock?'jointName':'link');
@@ -488,8 +512,7 @@ function cables(tmp){
   const from=byId(l.from),to=byId(l.to);
   const a=point(from,l.source||'send'),b=point(to,l.port);
   if(l.dock)return mountContact(l,a,b,variable(tone(from)));
-  const vertical=l.source?.startsWith('trig')&&to.type==='envelope';
-  const d=from.type==='envelope'?envelopePath(a,b):vertical?'M'+a.join(' ')+' C'+a[0]+' '+(a[1]+58)+' '+b[0]+' '+(b[1]-58)+' '+b.join(' '):path(a,b,from,to);
+  const d=cableGeometry(a,b,from,l.source||'send',to,l.port);
   const bus=l.port==='kitIn',title=linkTitle(l);
   return '<path class="hit" '+linkAttributes(l,title)+' d="'+d+'"><title>'+title+'</title></path><path class="wire'+(bus?' kitCable':'')+'" '+(modKey(l.port)?'stroke-dasharray="6 5"':'')+' stroke="'+variable(tone(from))+'" d="'+d+'"/>';
  }).join('')+(tmp?'<path class="wire" stroke="var(--blue)" stroke-dasharray="5 6" d="'+tmp+'"/>':'');
@@ -811,7 +834,7 @@ function handleMove(e){
  }else if(d.kind==='wire'&&(d.moved||Math.hypot(dx,dy)>5)){
    if(!d.moved){choose(d.first);d.moved=true}
    const pt=point(d.m,d.first.k),end=canvasPoint(e);
-   cables(outputPort(d.first.k)?path(pt,end):path(end,pt));
+   cables(outputPort(d.first.k)?cableGeometry(pt,end,d.m,d.first.k):cableGeometry(end,pt,null,null,d.m,d.first.k));
  }
 }
 $field.addEventListener('pointermove',handleMove);
