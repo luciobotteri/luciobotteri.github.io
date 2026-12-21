@@ -142,7 +142,7 @@ window.workshop=Object.freeze({
  categories:()=>groups.map(id=>[id,tr(id)]),
  listen,silence,focusPart,swapVoice,examples:examples.map(({build,...entry})=>entry),
  starterMix:()=>Object.values(registry.get("mix").p).map(n=>n+"%").join(" / "),
- translations,checks,linksFor,extras, list:instrumentCatalog.getAll, get:instrumentCatalog.get,inspect,icon,setTheme,
+ translations,checks,linksFor,portIndex,extras, list:instrumentCatalog.getAll, get:instrumentCatalog.get,inspect,icon,setTheme,
  mixers:channels.slice(1).map((_,i)=>i+2),languages,locale(code){setLocale(code)}
 });
 
@@ -197,4 +197,25 @@ function checks(id,count){
   }catch{results.push(['Rilettura istanza',false])}
  }
  return results;
+}
+
+// Enumerate the largest mixer once. Each channel records its minimum size.
+// Use Studio's own directional predicate, including its cross-signal rules.
+function portIndex(){
+ const list=[];
+ for(const type of registry.ids){
+  if(registry.get(type).assembly)continue;
+  const m=factory.configured(1,type,1,channels.length);
+  for(const p of portDetails(m)){
+   const min=type==='mix'?Math.max(2,channels.indexOf(p.key)+1):0;
+   list.push({...p,type,min,id:type+'.'+p.key,name:registry.get(type).label,
+    label:portLabel(m,p.key),peers:[],m});
+  }
+ }
+ for(const a of list.filter(x=>x.output))for(const b of list){
+  if(!b.output&&compatible(a.m,a.key,b.m,b.key)){
+   a.peers.push(b.id);b.peers.push(a.id);
+  }
+ }
+ return list.map(({m,...p})=>p);
 }

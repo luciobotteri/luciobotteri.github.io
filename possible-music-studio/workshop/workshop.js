@@ -23,6 +23,9 @@ function list(filter=false){
 }
 let lesson=null,trialInfo,voice='osc';
 function switchView(example){
+ $('#manual').hidden=$('#contents').hidden=true;
+ $('#summary').hidden=$('#workspace').hidden=false;
+ for(const b of document.querySelectorAll('#mode button'))b.setAttribute('aria-pressed','false');
  lesson=example;
  $('#inventory').hidden=$('#details').hidden=!!lesson;
  $('#lessons').hidden=$('#guide').hidden=!lesson;
@@ -113,6 +116,7 @@ function selectItem(id){
  $('#list [data-id="'+id+'"]').scrollIntoView({block:'nearest'});
 }
 function readHash(){
+ if(openManual(location.hash.slice(1)))return;
  const [id,n]=location.hash.slice(1).split('-');
  const example=id==='sessione'&&api.examples.find(x=>x.id===n);
  if(example)return showLesson(example);
@@ -147,8 +151,9 @@ function start(){
   $('#listen').textContent=e.detail==='loading'?'■ Attendi…':e.detail?'■ Ferma':'▶ Ascolta';
   $('#listen').setAttribute('aria-pressed',String(!!e.detail));
  });
- $('#instruments').onclick=()=>{if(lesson)selectItem(selected)};
- $('#sessions').onclick=()=>{if(!lesson)showLesson(api.examples[0])};
+ initManual();
+ $('#instruments').onclick=()=>{if(lesson||!$('#manual').hidden)selectItem(selected)};
+ $('#sessions').onclick=()=>{if(!lesson||!$('#manual').hidden)showLesson(api.examples[0])};
  $('#lessons').innerHTML='<h2>Sessioni di esempio</h2>'+api.examples.map(ex=>'<button data-lesson="'+ex.id+'">'+badge({...ex,tone:'violet'})+'<span>'+html(ex.name)+'<small>'+ex.bpm+' BPM</small></span></button>').join('');
  $('#lessons').onclick=e=>{
   const b=e.target.closest('button');
@@ -226,9 +231,9 @@ function ports(d){
   const list=d.ports.filter(p=>p.output===output);
   out+='<h2>'+(output?'Uscite':'Ingressi')+' · '+list.length+'</h2>';
   for(const p of list){
-   const signal={audio:'Audio',phrases:'Sequenze',notes:'Note',envelope:'Inviluppo',kitBus:'Bus del kit',trigger:'Trigger'}[p.signal];
+   const signal=signalGuide[portKind(p)].name;
    out+='<button class="port" data-port="'+p.key+'" aria-expanded="false"><span>'+signal+(p.modulation?' · Modulazione':'')+' <code>'+p.key+'</code><br><small>'+(p.exclusive?'Un collegamento':'Più collegamenti')+' · '+Math.round(p.x)+'%, '+Math.round(p.y)+'%</small></span></button><div class="matches" hidden></div>';
   }
  }
- return out;
+ return out+'<a class="manualLink" href="#porte?strumento='+d.id+'">Guida alle porte di '+html(d.name)+' →</a>';
 }

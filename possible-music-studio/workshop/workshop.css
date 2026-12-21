@@ -122,3 +122,97 @@ pre{white-space:pre-wrap;overflow-wrap:anywhere;background:var(--paper);padding:
  #lessons button{min-width:190px}
  #listen{min-width:0}
 }
+
+/* Keep the browser's native picker while sizing the closed field ourselves. */
+#inventory>:is(.heading,input,select),#mode{flex:none}
+#inventory #group,#inventory #search{box-sizing:border-box;height:40px;min-height:40px;line-height:20px;padding:0 12px;min-width:0}
+#inventory #group{appearance:none;-webkit-appearance:none;padding-right:34px;background:var(--face) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='m3 6 5 5 5-5' fill='none' stroke='%23777f8b' stroke-width='2' stroke-linecap='round'/%3E%3C/svg%3E") no-repeat right 12px center/15px}
+#list{min-height:0}
+@media(max-width:680px){
+ #inventory #group,#inventory #search{grid-column:1/-1;width:100%}
+}
+#mode{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+#mode button{padding-inline:3px;font-size:13px}
+#contents{overflow:auto;min-width:0;padding:4px 0 16px}
+#contents h2{padding:0 10px;color:var(--dim);font-size:13px}
+#contents a,.legend a,.sample,.route a{display:flex;align-items:center;gap:12px}
+#contents a{padding:10px;border-radius:8px;font-size:14px;color:var(--ink);text-decoration:none}
+#contents a[aria-current=true]{background:var(--well);color:var(--blue);font-weight:600}
+#contents small{margin-left:auto;font:12px var(--mono)}
+#manual{max-width:980px;line-height:1.55;overflow-wrap:anywhere}
+#manual h1{margin:8px 0 16px}
+#manual p{max-width:78ch;margin:10px 0}
+#manual h2{margin:20px 0 10px;font-size:17px}
+#manual a,.manualLink{color:var(--blue);text-decoration:none}
+#manual a:hover,.manualLink:hover{text-decoration:underline}
+.manualLink{display:block;margin-top:18px}
+.legend,.lookup{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(204px,100%),1fr));gap:10px;margin:20px 0}
+.legend a,.sample,.rules,.socketRow,.chapter{background:var(--face);border:1px solid var(--line);border-radius:12px}
+.legend a{display:grid;grid-template-columns:24px 1fr;gap:0 8px;padding:13px}
+.legend i{grid-row:span 2;justify-self:center}
+.sample{padding:16px;flex-wrap:wrap;margin:16px 0}
+.sample strong{margin-left:auto}
+.socket{display:inline-block;width:16px;height:16px;flex:none;border:3px solid var(--blue);border-radius:50%}
+.socket.notes,.socket.trigger,.socket.phrases,.socket.envelope,.socket.kitBus{border-radius:3px;border-color:var(--violet)}
+.socket.trigger{height:10px;border-color:var(--orange)}
+.socket.phrases,.socket.envelope{transform:rotate(45deg);border-color:var(--orange)}
+.socket.envelope{width:12px;height:12px;border-color:var(--blue)}
+.socket.kitBus{height:20px;border-color:var(--green);background:repeating-linear-gradient(0deg,var(--green) 0 2px,transparent 2px 5px)}
+.socket.modulation{border-style:dashed;border-width:2px}
+.rules{padding:8px 16px;font-size:14px}
+.route,.peer{display:grid;grid-template-columns:minmax(110px,1fr) auto 2fr;gap:12px;align-items:center;border-bottom:1px solid var(--line);padding:10px 0}
+.route div a{display:inline}
+.lookup{grid-template-columns:1fr auto;margin:24px 0 10px}
+.lookup>*{min-width:0}
+.socketRow summary{display:grid;grid-template-columns:20px 1.6fr 1fr auto;align-items:center;gap:10px;color:var(--ink);padding:12px 16px;font-size:14px}
+.socketRow summary::-webkit-details-marker{display:none}
+.socketRow summary span:last-child{color:var(--blue);font-variant-numeric:tabular-nums}
+.socketRow small{display:block}
+.socketBody{border-top:1px solid var(--line);padding:8px 16px 18px;font-size:14px}
+.peer{grid-template-columns:1fr 2fr}
+.peer div{display:flex;flex-wrap:wrap;gap:6px}
+.peer a{border-radius:6px;padding:5px 8px;background:var(--well)}
+.peer code{color:var(--dim)}
+@media(max-width:680px){
+ #contents{grid-column:1/-1;display:flex;white-space:nowrap;padding:0}
+ #contents h2{display:none}
+ .lookup{grid-template-columns:1fr}
+ .socketRow summary{font-size:13px;padding:10px;gap:6px}
+ .legend{grid-template-columns:repeat(2,1fr)}
+ .legend a{padding:8px;font-size:13px;grid-template-columns:18px 1fr}
+}
+#findFlow{width:100%;margin:12px 0}
+#flowList{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(345px,100%),1fr));gap:12px}
+.chapter{display:block;padding:18px}
+.chapter small{font:13px var(--mono);margin-right:10px}
+#manual .chapter p{margin-bottom:0;font-size:14px;color:var(--ink)}
+#manual .chapter:hover{border-color:var(--blue);text-decoration:none}
+#manual .lead{font-size:17px}
+.flowSteps,.systemMap>div,.pager,.sourceFiles{display:flex;align-items:center;gap:8px}
+.flowSteps button{display:grid;gap:4px;padding:12px 8px;flex:1;align-self:stretch;text-align:left;justify-content:start;line-height:1.3}
+.flowSteps i,.systemMap i{color:var(--dim);font-style:normal;text-align:center}
+.flowSteps button[aria-pressed=true]{box-shadow:inset 0 0 0 1px var(--blue)}
+#explanation,.diagnose{margin:14px 0;padding:16px 18px;border-left:3px solid var(--blue);background:var(--face);border-radius:0 10px 10px 0}
+#explanation{min-height:80px}
+.diagnose{border-color:var(--green)}
+#manual .diagnose p{margin-bottom:0}
+.sourceFiles,.pager{flex-wrap:wrap}
+.sourceFiles a,.systemMap a{border:1px solid var(--line);border-radius:8px;background:var(--face);padding:8px 12px}
+.sourceFiles code{color:inherit}
+.pager{justify-content:space-between;margin-top:30px;font-size:14px}
+.systemMap{display:grid;grid-template-columns:auto auto auto 1fr;gap:12px;align-items:center;margin:22px 0;font-size:14px;font-weight:600}
+.systemMap>*:nth-child(-n+3){grid-row:1/3}
+.systemMap>div{grid-column:4;border-left:2px solid var(--line);padding-left:12px}
+.systemMap>div a{flex:1;text-align:center}
+@media(max-width:980px){
+ .systemMap{grid-template-columns:1fr auto 1fr}
+ .systemMap>div{grid-column:1/-1}
+ .systemMap>*:nth-child(-n+3){grid-row:1}
+}
+@media(max-width:680px){
+ .flowSteps{display:grid;grid-template-columns:1fr}
+ .flowSteps i{display:none}
+ .flowSteps button{display:flex;align-items:center;gap:12px;padding:10px}
+ #contents a{flex:none}
+ #contents{white-space:nowrap;overflow-x:auto}
+}
