@@ -1,10 +1,4 @@
 'use strict';
-dictionary(`
-generatorLive|Generator Live|Generator Live|Générateur Live|Generador Live|实时生成器|ライブジェネレーター|라이브 생성기|Generator Live
-desc_generatorLive|Suona la cartuccia in tempo reale. Collega un oscillatore o Sound Module.|Play a cartridge live through an oscillator or Sound Module.|Jouez la cartouche avec un oscillateur ou Sound Module.|Toca el cartucho con un oscilador o Sound Module.|连接振荡器或音源实时演奏。|オシレーターや音源でリアルタイム演奏。|오실레이터나 음원으로 실시간 연주합니다.|Spiele die Karte live über Oszillator oder Sound Module.
-liveCycle|Ciclo|Cycle|Cycle|Ciclo|周期|周期|주기|Zyklus
-liveDivision|Divisione|Division|Division|División|时值|音価|음가|Teilung
-`);
 const cycles=[1,2,4,8,16,28,32],divisions=[1,2,4,8,16,32];
 function choice(v,list){
  if(!list.includes(v))throw Error('choice');
@@ -85,15 +79,6 @@ musicTypes.set('generatorLive',{
  click(m,d){if(d.music==='layer'){weightPage.set(m,+d.layer);redrawMusic(m)}}
 });
 
-dictionary(`
-rhythmPulse|Rhythm|Rhythm|Rhythm|Rhythm|Rhythm|Rhythm|Rhythm|Rhythm
-desc_rhythmPulse|Distribuisci i colpi su 16 passi e ruota l’anello.|Spread hits over 16 steps and rotate the ring.|Répartissez les coups sur 16 pas et tournez l’anneau.|Reparte golpes en 16 pasos y gira el anillo.|在16步中分配节拍并旋转圆环。|16ステップに拍を置きリングを回す。|16스텝에 박자를 배치하고 링을 회전하세요.|Schläge auf 16 Schritte verteilen und Ring drehen.
-pulseEuclid|Euclidea|Euclidean|Euclidienne|Euclídea|欧几里得|ユークリッド|유클리드|Euklidisch
-pulseCluster|A gruppi|Clusters|Groupée|En grupos|分组|グループ|그룹|Gruppen
-pulseRandom|Casuale|Random|Aléatoire|Aleatoria|随机|ランダム|무작위|Zufällig
-pulseTurn|Ruota|Rotate|Tourner|Girar|旋转|回転|회전|Drehen
-pulseShuffle|Mescola|Shuffle|Mélanger|Mezclar|打乱|シャッフル|섞기|Mischen
-`);
 const pulseModes=['pulseEuclid','pulseCluster','pulseRandom'];
 const sixteen=()=>Array.from({length:16},(_,i)=>i);
 function shuffledSteps(){
@@ -153,15 +138,6 @@ musicTypes.set('rhythmPulse',{
  }
 });
 
-dictionary(`
-interplay|Interplay|Interplay|Interplay|Interplay|Interplay|Interplay|Interplay|Interplay
-desc_interplay|Tre uscite Trigger con una relazione ritmica comune.|Three Trigger outputs with a shared rhythmic relationship.|Trois sorties Trigger liées par le rythme.|Tres salidas Trigger con una relación rítmica.|三路相互关联的触发输出。|連動する3つのトリガー出力。|서로 연동되는 트리거 출력 3개.|Drei rhythmisch verknüpfte Trigger-Ausgänge.
-pulseTogether|Insieme|Together|Ensemble|Juntas|同步|同時|동시에|Zusammen
-pulseApart|Indipendenti|Independent|Indépendantes|Independientes|独立|独立|독립|Unabhängig
-pulseAlternate|Alternati|Alternating|En alternance|Alternas|轮流|交互|교대로|Abwechselnd
-pulseEcho|Eco a cascata|Cascading echo|Écho en cascade|Eco en cascada|级联回声|連鎖エコー|연쇄 에코|Kaskadenecho
-pulseDraw|Nuova estrazione|Draw again|Nouveau tirage|Nuevo sorteo|重新抽取|再抽選|다시 뽑기|Neu würfeln
-`);
 const relations=['pulseTogether','pulseApart','pulseAlternate','pulseEcho'];
 // Each cell needs just three equiprobable outcomes.
 const drawRolls=()=>Array.from({length:48},()=>Math.floor(3*Math.random()));

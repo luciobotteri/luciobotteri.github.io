@@ -90,7 +90,7 @@ const sessionStore=(()=>{
   }
   const system=matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light';
   document.documentElement.dataset.theme=['dark','light'].includes(prefs?.theme)?prefs.theme:system;
-  setLocale(Object.hasOwn(languages,prefs?.lang)?prefs.lang:'it');
+  setLocale(Object.hasOwn(languages,prefs?.lang)?prefs.lang:prefs?.lang?'en':'it');
  }
  function persist(){
   if(!book.user)return paintHeader();

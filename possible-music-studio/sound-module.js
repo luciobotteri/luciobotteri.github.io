@@ -18,25 +18,16 @@ const gmPrograms=[
 'Guitar Fret Noise|Breath Noise|Seashore|Bird Tweet|Telephone Ring|Helicopter|Applause|Gunshot'
 ].join('|').split('|');
 
-const gmGroups={
- it:'Pianoforti|Percussioni cromatiche|Organi|Chitarre|Bassi|Archi|Insiemi|Ottoni|Ance|Flauti|Synth lead|Synth pad|Effetti|Etnici|Percussivi|Rumori',
- en:'Pianos|Chromatic percussion|Organs|Guitars|Basses|Strings|Ensembles|Brass|Reeds|Pipes|Synth lead|Synth pad|Synth effects|World|Percussive|Sound effects',
- fr:'Pianos|Percussions chromatiques|Orgues|Guitares|Basses|Cordes|Ensembles|Cuivres|Anches|Flûtes|Synthés solo|Nappes|Effets synthé|Monde|Percussions|Bruitages',
- es:'Pianos|Percusión cromática|Órganos|Guitarras|Bajos|Cuerdas|Conjuntos|Metales|Lengüetas|Flautas|Sintetizadores|Pads|Efectos de sintetizador|Étnicos|Percusión|Efectos',
- zh:'钢琴|有调打击乐|风琴|吉他|贝斯|弦乐|合奏|铜管|簧管|笛类|合成主音|合成铺底|合成效果|民族乐器|打击乐|音效',
- ja:'ピアノ|音階打楽器|オルガン|ギター|ベース|弦楽器|アンサンブル|金管|リード|笛|シンセリード|シンセパッド|シンセ効果|民族楽器|打楽器|効果音',
- ko:'피아노|유율 타악기|오르간|기타|베이스|현악기|합주|금관악기|리드|피리|신스 리드|신스 패드|신스 효과|민속 악기|타악기|효과음',
- de:'Klaviere|Stabspiele|Orgeln|Gitarren|Bässe|Streicher|Ensembles|Blechbläser|Holzbläser|Flöten|Synth-Lead|Synth-Pad|Synth-Effekte|Weltmusik|Schlagwerk|Geräusche'
-};
+function gmFamilies(){return Array.from({length:16},(_,i)=>tr('gmFamily'+i))}
 function bankMessage(item){
  const code=bankStatus.get(item);
  if(code==='bankError')return '<button data-reload>'+tr(code)+'</button>';
  return code?tr(code):'';
 }
-function gmCaption(p){return String(p+1).padStart(3,'0')+' · '+gmGroups[lang].split('|')[p>>3]}
+function gmCaption(p){return String(p+1).padStart(3,'0')+' · '+gmFamilies()[p>>3]}
 function soundFace(m){
  const {bank,program}=m.music;
- const options=gmGroups[lang].split('|').map((family,i)=>'<optgroup label="'+family+'">'+
+ const options=gmFamilies().map((family,i)=>'<optgroup label="'+family+'">'+
   gmPrograms.slice(8*i,8*i+8).map((name,j)=>'<option value="'+(8*i+j)+'" '+(8*i+j===program?'selected':'')+'>'+name+'</option>').join('')+'</optgroup>').join('');
  return '<div class="pmFace soundFace">'+cartridgeFace('bank',tr('gmBank'),gmCartridges[bank].title)+
   '<div class="gmInfo"><small>'+gmCaption(program)+'</small><span class="bankState" role="status">'+bankMessage(m)+'</span></div>'+

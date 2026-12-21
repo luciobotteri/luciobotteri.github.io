@@ -13,20 +13,22 @@ const portKind=p=>p.modulation?'modulation':p.signal;
 const symbolFor=k=>'<i aria-hidden="true" class="socket '+k+'"></i>';
 let sockets,bySocket;
 function initManual(){
+ $('#locales').onclick=()=>location.hash='locales';
  $('#architecture').onclick=()=>location.hash='architettura';
  $('#portGuide').onclick=()=>location.hash='porte';
 }
 function openManual(route){
  const [page,query]=route.split('?');
  const technical=page==='architettura';
- if(page!=='porte'&&!technical)return false;
+ if(page!=='porte'&&!technical&&page!=='locales')return false;
  api.silence();
  $('#workspace').hidden=$('#summary').hidden=$('#lessons').hidden=$('#inventory').hidden=true;
  $('#contents').hidden=$('#manual').hidden=false;
- for(const b of document.querySelectorAll('#mode button'))b.setAttribute('aria-pressed',String(b.id===(technical?'architecture':'portGuide')));
+ for(const b of document.querySelectorAll('#mode button'))b.setAttribute('aria-pressed',String(b.id===(page==='locales'?'locales':technical?'architecture':'portGuide')));
  $('article').scrollTop=0;
  const params=new URLSearchParams(query);
- if(technical)showArchitecture(params.get('capitolo'));
+ if(page==='locales')showLocales(params.get('lang'));
+ else if(technical)showArchitecture(params.get('capitolo'));
  else showPorts(params);
  if(matchMedia('(max-width:680px)').matches)window.scrollTo(0,0);
  $('#contents [aria-current=true]')?.scrollIntoView({block:'nearest',inline:'nearest'});
@@ -114,10 +116,22 @@ function showArchitecture(id){
  if(selected)return chapterPage(selected);
  body.innerHTML='<small>Workshop / Documentazione tecnica</small><h1>Architettura di Studio</h1>'+
   '<p>Segui un gesto dal pannello al motore audio, oppure cerca il file, il comportamento o la prova da cui partire.</p>'+
-  '<div class="systemMap" aria-label="Percorsi principali"><a href="'+chapterUrl('04')+'">Interfaccia</a><i>→</i><a href="'+chapterUrl('02')+'">Stato del banco</a>'+
-  '<div><a href="'+chapterUrl('08')+'">Trasporto ed eventi</a><i>→</i><a href="'+chapterUrl('11')+'">Audio</a></div>'+
-  '<div><a href="'+chapterUrl('13')+'">Libreria locale</a><i>→</i><a href="'+chapterUrl('14')+'">Supabase</a></div></div>'+
+  '<section id="graph"><div id="nodes"></div><div id="edges" aria-live="polite"></div></section>'+
   '<input type="search" id="findFlow" placeholder="Cerca nei capitoli, nei sorgenti e nei test…" aria-label="Cerca un flusso"><div id="flowList"></div>';
+ const nodes=$('#nodes');
+ nodes.innerHTML=architecture.map(c=>'<button data-node="'+c.id+'"><small>'+c.id+'</small>'+html(c.title)+'</button>').join('');
+ function focusNode(id){
+  const c=architecture.find(n=>n.id===id);
+  const incoming=architecture.flatMap(n=>n.edges.filter(e=>e.to===id).map(e=>({to:n.id,label:e.label})));
+  for(const b of nodes.children){
+   b.setAttribute('aria-pressed',String(b.dataset.node===id));
+   b.classList.toggle('peer',[...incoming,...c.edges].some(e=>e.to===b.dataset.node));
+  }
+  const peers=edges=>edges.map(e=>'<button data-node="'+e.to+'">'+html(architecture.find(n=>n.id===e.to).title)+'<small>'+html(e.label)+'</small></button>').join('');
+  $('#edges').innerHTML='<div>Incoming'+peers(incoming)+'</div><b>→</b><a href="'+chapterUrl(id)+'">'+html(c.title)+'<small>Open flow ↗</small></a><b>→</b><div>Outgoing'+peers(c.edges)+'</div>';
+ }
+ $('#graph').onclick=e=>{const b=e.target.closest('[data-node]');if(b)focusNode(b.dataset.node)};
+ focusNode(architecture[0].id);
  const find=$('#findFlow');
  function filter(){
   const terms=normalize(find.value).split(/\s+/);
@@ -142,4 +156,24 @@ function chapterPage(c){
   $('#explanation').textContent=c.flow[j][1];
  }
  steps.forEach((b,j)=>b.onclick=()=>stage(j));stage(0);
+}
+function showLocales(code){
+ const {data,report}=api.studioLocales;
+ if(!Object.hasOwn(data,code))code='en';
+ const keys=Object.keys(data.en),{lastUpdate,missing}=report[code],lang=api.languages[code];
+ const edit='https://github.com/luciobotteri/Possible-Music-Studio/edit/main/locales/'+code+'.json';
+ $('#contents').innerHTML='<h2>Languages · missing keys</h2>'+Object.entries(api.languages).map(([id,name])=>
+  '<a href="#locales?lang='+id+'" aria-current="'+(id===code)+'">'+html(name)+'<small>'+report[id].missing.length+'</small></a>').join('');
+ $('#manual').innerHTML='<small>Studio / Languages</small><h1>'+html(lang)+'</h1><p>'+missing.length+' missing of '+keys.length+' · Last file commit '+html(lastUpdate?.slice(0,10)||'unavailable')+'</p>'+
+ '<p>Missing or blank text uses English. Coverage checks keys, not translation quality. The first date records the file migration.</p>'+
+ '<a target="_blank" rel="noopener" href="'+edit+'">Edit '+code+'.json on GitHub ↗</a><p>Find the key, change its text and keep placeholders such as @0.</p>'+
+ '<div class="lookup"><input id="findText" type="search" placeholder="Search keys or text…" aria-label="Search keys or text"><label><input id="onlyMissing" type="checkbox"> Missing only</label></div><div id="strings"></div>';
+ function render(){
+  const q=normalize($('#findText').value);
+  const hits=($('#onlyMissing').checked?missing:keys).filter(k=>normalize([k,data.en[k],data[code][k]].join(' ')).includes(q));
+  $('#strings').innerHTML=hits.map(k=>'<div class="translation"><code>'+html(k)+'</code><span lang="en">'+html(data.en[k])+'</span>'+
+   (code==='en'?'':'<span lang="'+code+'">'+(data[code][k]?html(data[code][k]):'<b>Using English</b>')+'</span>')+'</div>').join('')||'<p>No matching keys.</p>';
+ }
+ $('#findText').oninput=$('#onlyMissing').onchange=render;
+ render();
 }

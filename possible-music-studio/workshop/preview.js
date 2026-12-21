@@ -142,7 +142,7 @@ window.workshop=Object.freeze({
  categories:()=>groups.map(id=>[id,tr(id)]),
  listen,silence,focusPart,swapVoice,examples:examples.map(({build,...entry})=>entry),
  starterMix:()=>Object.values(registry.get("mix").p).map(n=>n+"%").join(" / "),
- translations,checks,linksFor,portIndex,extras, list:instrumentCatalog.getAll, get:instrumentCatalog.get,inspect,icon,setTheme,
+ studioLocales,translations,checks,linksFor,portIndex,extras, list:instrumentCatalog.getAll, get:instrumentCatalog.get,inspect,icon,setTheme,
  mixers:channels.slice(1).map((_,i)=>i+2),languages,locale(code){setLocale(code)}
 });
 
