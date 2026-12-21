@@ -606,7 +606,10 @@ main{--panel:clamp(355px,30vw,420px)}
 .unit:has(.envFace) .title .quickMode{margin-left:auto}
 .envFace{display:grid;gap:3px;font:10px var(--mono);letter-spacing:.08em;text-align:center;color:var(--blue)}
 .envFace svg{height:28px;width:100%;background:var(--well);border-radius:5px}
-.jack.envelope:before{border-radius:3px;transform:rotate(45deg);border-width:3px;width:8px;height:8px}
+.jack.envelope:before{border:2px dashed var(--wire);width:10px;height:10px}
+.wiring .jack.available:before{box-shadow:0 0 0 3px var(--face),0 0 0 5px var(--wire)}
+.wiring .jack:not(.available,.selected):before{opacity:.34}
+.wiring .jack.mod:not(.available,.selected,:hover):after{display:none}
 
 .unit:has(.mountedEnv){padding:6px 3px;border-radius:10px;justify-content:center}
 .mountedEnv{display:grid;justify-items:center;gap:4px;cursor:grab;min-width:0}
@@ -831,3 +834,16 @@ button.termHelp:is(:hover,:focus-visible){color:var(--blue);background:var(--wel
 .pulseCell{height:24px;border-radius:4px;background:var(--line)}
 .pulseRow:has([aria-pressed=true]){opacity:.42}
 .pulseRow button[aria-pressed=true]{text-decoration:line-through}
+.ahDisplay{display:flex;align-items:center;gap:8px;font:600 11px var(--mono);color:var(--tone)}
+.ahDisplay>div{display:grid;gap:30px}
+.ahDisplay svg{flex:1;min-width:0;height:88px;border-radius:8px;background:var(--well)}
+.ahControls{display:grid;grid-template-columns:repeat(6,1fr);gap:8px}
+.ahControls .param,.ahControls .value{flex-direction:column;align-items:center;gap:3px}
+.ahControls .num{font-size:12px;white-space:nowrap;margin:0}
+.ahControls .dial{width:47px;height:47px}
+.ahControls .keyGate{align-self:center;text-align:center;color:var(--dim);font:13px/1.6 var(--mono)}
+.compact .ahControls{grid-template-columns:repeat(3,1fr)}
+.compact .ahDisplay>div{gap:50px}
+.ahControls .value>span{display:flex;align-items:center;font-size:12px}
+.ahControls button.termHelp{height:20px;width:19px}
+.ahControls .termHelp span{width:13px;height:13px;font-size:9px}

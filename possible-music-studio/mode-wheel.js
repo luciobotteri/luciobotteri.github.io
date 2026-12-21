@@ -9,16 +9,14 @@
  function paint(animate=false){
   const before=[];
   for(const b of wheel.children)before[b.dataset.index]=b.offsetTop;
-  if(modes.length===3){
-   const rows=[];
-   for(const b of wheel.children)rows[b.dataset.index]=b;
-   for(const n of [-1,0,1])wheel.append(rows[wrap(index+n)]);
-  }
+  const rows=[];
+  for(const b of wheel.children)rows[b.dataset.index]=b;
+  for(const n of [-1,0,1])wheel.append(rows[wrap(index+n)]);
   for(const b of wheel.children){
    const i=+b.dataset.index;
    b.setAttribute('aria-selected',String(index===i));
    b.toggleAttribute('data-original',(item.mode||'')===modes[i]);
-   if(animate&&modes.length===3&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
+   if(animate&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
     const shift=before[i]-b.offsetTop;
     if(Math.abs(shift)===44)b.animate([{transform:'translateY('+shift+'px)'},{transform:'none'}],{duration:110});
    }
@@ -38,7 +36,7 @@
  }
  function open(b){
   trigger=b;item=modOf(b);
-  modes=canBypass(item)?['','bypass','mute']:['','mute'];
+  modes=['','bypass','mute'];
   index=Math.max(0,modes.indexOf(item.mode||''));
   wheel.innerHTML=modes.map((mode,i)=>'<div role="option" data-index="'+i+'" data-state="'+mode+'" id="modeChoice'+i+'">'+modeIcon(mode)+modeLabel(mode)+'</div>').join('');
   wheel.setAttribute('aria-label',displayName(item));
@@ -53,7 +51,7 @@
   if(e.button!==0||drag)return;
   if(!wheel.contains(e.target)){
    close(false,false);
-   const b=e.target.closest('.quickMode');if(!b)return;
+   const b=e.target.closest('.quickMode');if(!b||!b.hasAttribute('aria-haspopup'))return;
    open(b);
   }
   clearTimeout(timer);timer=null;e.preventDefault();e.stopPropagation();
@@ -61,8 +59,14 @@
   wheel.setPointerCapture(e.pointerId);
  },true);
  document.addEventListener('click',e=>{
-  if(e.detail)return;
   const b=e.target.closest('.quickMode');
+  if(b&&!b.hasAttribute('aria-haspopup')){
+   const m=modOf(b);
+   toggleMode(m,'mute');
+   $('#m'+m.id+' .quickMode')?.focus({preventScroll:true});
+   return;
+  }
+  if(e.detail)return;
   if(b){close(false,false);open(b)}
   const row=e.target.closest('#modeWheel [data-index]');
   if(row&&!wheel.hidden){index=+row.dataset.index;close(true)}
@@ -71,7 +75,7 @@
   if(drag?.id!==e.pointerId)return;
   const delta=drag.y-e.clientY;
   if(Math.abs(delta)>6)drag.moved=true;
-  const next=modes.length===2?wrap(drag.start+Number(Math.abs(delta)>=22)):wrap(drag.start+Math.round(delta/44));
+  const next=wrap(drag.start+Math.round(delta/44));
   if(next!==index){index=next;paint(true)}
  };
  wheel.onpointerup=e=>{

@@ -57,6 +57,9 @@ function listeningPatch(type,count,voice){
    if(type==='drumMachine')addStandardParts(project,main,end);
    hint='Attiva e disattiva i colpi nelle righe del sequencer.';break;
   case 'drumKit':wire(drums(),main,'kitIn');hint='Tocca Kick per cambiare la cassa o M per silenziarla.';break;
+  case 'ahdsr':
+   wire(add('rhythmPulse'),main,'fire');end=wire(main,add('osc',0,0,{level:0}),'level','send',55);
+   hint='Each pulse opens the oscillator level. Try a slow Attack, then shorten Time and Release.';break;
   case 'envelope':
    wire(add('rhythmPulse'),main,'fire');end=wire(main,add('osc',0,0,{level:0}),'level','send',55);
    hint='Ogni impulso apre il volume dell’oscillatore. Metti in mute per sentire la differenza.';break;

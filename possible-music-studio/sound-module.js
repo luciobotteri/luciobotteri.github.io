@@ -93,7 +93,7 @@ function releaseKey(id){
  const press=liveKeys.get(id);if(!press)return;
  press.up?.();liveKeys.delete(id);
  if(![...liveKeys.values()].some(p=>p.button===press.button))press.button.classList.remove('held');
- if(!liveKeys.size&&keyboardGraph)keyboardIdle=setTimeout(endKeyboardAudio,4500);
+ if(!liveKeys.size&&keyboardGraph)keyboardIdle=setTimeout(endKeyboardAudio,Math.max(4500,...[...keyboardGraph.nodes.values()].map(n=>(n.item?.p.envRelease||0)+100)));
 }
 async function pressKey(id,button){
  if(liveKeys.get(id)?.button===button)return;

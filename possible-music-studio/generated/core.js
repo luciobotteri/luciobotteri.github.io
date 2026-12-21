@@ -27,6 +27,39 @@ var PMCore = (function(exports) {
 	}
 	// core/parameters.ts
 	var ranges = {
+		attack: [
+			1,
+			4e3,
+			" ms",
+			true
+		],
+		hold: [
+			0,
+			2e3,
+			" ms"
+		],
+		decay: [
+			1,
+			4e3,
+			" ms",
+			true
+		],
+		sustain: [
+			0,
+			100,
+			"%"
+		],
+		envTime: [
+			0,
+			4e3,
+			" ms"
+		],
+		envRelease: [
+			1,
+			6e3,
+			" ms",
+			true
+		],
 		shiftOct: [
 			-4,
 			4,
@@ -246,7 +279,7 @@ var PMCore = (function(exports) {
 		return key === "send" ? output : "audio";
 	}
 	function accepts(source, destination, key, target, modulated) {
-		return source === destination || source === "trigger" && key === "notes" && target !== "noteShift" || source === "envelope" && (modulated || key === "in" && target === "scope");
+		return source === destination || source === "trigger" && key === "notes" && target !== "noteShift" && target !== "ahdsr" || source === "envelope" && (modulated || key === "in" && target === "scope");
 	}
 	// core/pricing.ts
 	var list = freeze({
@@ -307,6 +340,7 @@ var PMCore = (function(exports) {
 		generator: 40,
 		drums: 16,
 		envelope: 4,
+		ahdsr: 18,
 		drumKit: 16
 	});
 	function createPricing(parts, prices = list) {

@@ -323,13 +323,14 @@ function fromRatio(k,f){
  const v=k==='freq'?(f<=.2?a*(20/a)**(f/.2):20*(b/20)**((f-.2)/.8)):log?a*(b/a)**f:a+(b-a)*f;
  return ['res','index','size'].includes(k)||(log&&v<20)?Math.round(v*100)/100:Math.round(v);
 }
-function knob(m,k,rail=false,caption){
+function knob(m,k,rail=false,caption,help=false){
  const [native,min,max]=spec[k],label=caption||native,v=m.p[k],str=value(m,k);
  const slider='<div role="slider" tabindex="0" aria-label="'+label+' · '+moduleName(m)+'" aria-valuemin="'+min+'" aria-valuemax="'+max+'" aria-valuenow="'+v+'" aria-valuetext="'+str+'" data-key="'+k+'" class="'+(rail?'fader':'dial')+'" style="--arc:'+ratio(k,v)*280+'deg;--amt:'+v+'%"><i></i></div>';
  const val='<button class="num" data-edit="'+k+'" title="'+tr("edit")+" "+label+'">'+str+'</button>';
  if(caption)return '<div class="bindingDial">'+val+slider+'</div>';
+ const title=help?'<span>'+label+termHelp(k)+'</span>':k==='freq'?tr('short'):label;
  return rail?'<div class="channel" style="--tone:'+variable(k==='a'?'blue':'orange')+'"><b>'+k.toUpperCase()+'</b>'+slider+val+'</div>':
- '<div class="param">'+slider+'<div class="value">'+(k==='freq'?tr('short'):label)+val+'</div></div>';
+ '<div class="param">'+slider+'<div class="value">'+title+val+'</div></div>';
 }
 function pick(m,k,options){
  const time=k==='time';
@@ -383,11 +384,13 @@ function setParam(m,k,v){
    slider.setAttribute('aria-valuenow',v);slider.setAttribute('aria-valuetext',value(m,k));
    el.querySelector('[data-edit="'+k+'"]').textContent=value(m,k);
    if(m.type in filters&&el.classList.contains('unit'))filterCurve(m);
+   if(m.type==='ahdsr'&&el.classList.contains('unit'))el.querySelector('.contourShape').innerHTML=ahdsrCurve(m);
  }else if(k==='shape')el.querySelectorAll('[data-wave]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.wave===v)));
  if(['scope','spectrum'].includes(m.type))paint();else sound.update(m.id,k,v);
 }
 
 function portPos(m,k){
+ if(compact&&m.type==='ahdsr')return {notes:[0,21],fire:[0,37],send:[100,29]}[k];
  if(compact&&['scope','spectrum'].includes(m.type))return [52,0];
  if(compact&&m.type==='mix'&&k==='send')return [49,100];
  return portMap(m)[k];
@@ -412,7 +415,8 @@ function modeIcon(mode){
 function modeLabel(mode){return tr(mode==='mute'?'modeMuted':mode||'modeActive')}
 function quickMode(m){
  if(!canMute(m))return '';
- return '<button type="button" class="quickMode" aria-haspopup="listbox" aria-expanded="false" aria-label="'+modeLabel(m.mode)+' · '+moduleName(m)+'">'+modeIcon(m.mode)+'</button>';
+ const state=canBypass(m)?'aria-haspopup="listbox" aria-expanded="false"':'aria-pressed="'+(m.mode==='mute')+'"';
+ return '<button type="button" class="quickMode" '+state+' aria-label="'+(canBypass(m)?modeLabel(m.mode):tr('mute'))+' · '+moduleName(m)+'">'+modeIcon(m.mode)+'</button>';
 }
 function toggleMode(m,kind){setAudioMode(m,m.mode===kind?'':kind)}
 function setAudioMode(m,kind){
@@ -567,27 +571,37 @@ function resize(){
 }
 window.addEventListener('resize',resize);
 function endpoint(j){return {m:byId(j.closest('.unit').dataset.id),k:j.dataset.port,el:j}}
-function choose(j){
- selected?.el.classList.remove('selected');selected=j;
- world.classList.toggle('wiring',!!j);
- if(j){j.el.classList.add('selected');notice(outputPort(j.k)?tr('inputHint'):tr('outputHint'),5000)}
- else notice('');
-}
-function connect(a,b){
- choose(null);if(inside())return;
- if(!outputPort(a.k))[a,b]=[b,a];
- if(!compatible(a.m,a.k,b.m,b.k))return notice(tr('wrongSignal'));
+// A hint and a completed gesture must agree. Never redirect a plug.
+function connectionIssue(a,b){
+ if(!compatible(a.m,a.k,b.m,b.k))return 'wrongSignal';
  const from=a.m.id,to=b.m.id,port=b.k;
- const existing=state.links.find(l=>l.from===from&&l.to===to&&l.port===port&&(l.source||"send")===a.k);
- if(existing)return editLink(existing);
- if(exclusiveInput(port)&&state.links.some(l=>l.to===to&&l.port===port))return notice(tr('occupied'));
+ if(exclusiveInput(port)&&state.links.some(l=>l.to===to&&inputSlot(b.m,l.port)===inputSlot(b.m,port)))return 'occupied';
  const seen=new Set();
  function cycle(id){
   if(id===from)return true;
   if(seen.has(id))return false;
   seen.add(id);return state.links.some(l=>l.from===id&&cycle(l.to));
  }
- if(cycle(to))return notice(tr('cycle'));
+ if(cycle(to))return 'cycle';
+}
+function choose(j){
+ selected?.el.classList.remove('selected');selected=j;
+ world.classList.toggle('wiring',!!j);
+ for(const el of rack.querySelectorAll('.jack')){
+  const other=j&&endpoint(el);
+  el.classList.toggle('available',!!j&&!(outputPort(j.k)?connectionIssue(j,other):connectionIssue(other,j)));
+ }
+ if(j){j.el.classList.add('selected');notice(outputPort(j.k)?tr('inputHint'):tr('outputHint'),5000)}
+ else notice('');
+}
+function connect(a,b){
+ choose(null);if(inside())return;
+ if(!outputPort(a.k))[a,b]=[b,a];
+ const from=a.m.id,to=b.m.id,port=b.k;
+ const existing=state.links.find(l=>l.from===from&&l.to===to&&l.port===port&&(l.source||"send")===a.k);
+ if(existing)return editLink(existing);
+ const issue=connectionIssue(a,b);
+ if(issue)return notice(tr(issue));
  const item={id:state.next++,from,to,port,depth:modKey(port)==='freq'?2:50};
  if(a.k!=='send')item.source=a.k;
  tuneCable(item,b.m);

@@ -155,8 +155,8 @@ pre{white-space:pre-wrap;overflow-wrap:anywhere;background:var(--paper);padding:
 .socket{display:inline-block;width:16px;height:16px;flex:none;border:3px solid var(--blue);border-radius:50%}
 .socket.notes,.socket.trigger,.socket.phrases,.socket.envelope,.socket.kitBus{border-radius:3px;border-color:var(--violet)}
 .socket.trigger{height:10px;border-color:var(--orange)}
-.socket.phrases,.socket.envelope{transform:rotate(45deg);border-color:var(--orange)}
-.socket.envelope{width:12px;height:12px;border-color:var(--blue)}
+.socket.phrases{transform:rotate(45deg);border-color:var(--orange)}
+.socket.envelope{width:14px;height:14px;border:2px dashed var(--blue);border-radius:50%}
 .socket.kitBus{height:20px;border-color:var(--green);background:repeating-linear-gradient(0deg,var(--green) 0 2px,transparent 2px 5px)}
 .socket.modulation{border-style:dashed;border-width:2px}
 .rules{padding:8px 16px;font-size:14px}

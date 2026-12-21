@@ -26,11 +26,16 @@ function readInt(v,min,max){
  if(!Number.isInteger(v)||v<min||v>max)throw Error('range');
  return v;
 }
+// The two physical sockets drive one monophonic contour.
+function inputSlot(m,port){
+ return (port==='notes'||port==='fire')&&startLeaf(m).type==='ahdsr'?'fire':port;
+}
 function validateEdges(items,links){
+ const modules=new Map(items.map(m=>[m.id,m]));
  const incoming=new Set(),degree=new Map(items.map(m=>[m.id,0])),next=new Map();
  for(const l of links){
   if(exclusiveInput(l.port)){
-   const key=l.to+':'+l.port;
+   const key=l.to+':'+inputSlot(modules.get(l.to),l.port);
    if(incoming.has(key))throw Error('input');incoming.add(key);
   }
   degree.set(l.to,degree.get(l.to)+1);

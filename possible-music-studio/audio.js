@@ -136,8 +136,14 @@ function circuit(ctx,state,offline=false,offset=0,manual=false){
       scopes.forEach((id,i)=>nodes.get(id).an.connect(merge,0,i));
       merge.connect(ctx.destination);
     }
+    // A keyboard envelope can open a silent carrier even with transport stopped.
+    const carriers=new Set();
+    if(manual)for(const link of links){
+      const env=nodes.get(link.from),voice=nodes.get(link.to);
+      if(env?.item.type==='ahdsr'&&env.route&&link.port==='level'&&voice?.item.p.level===0)carriers.add(voice);
+    }
     for(const n of added){
-      if(manual&&n.gate&&!n.route)n.gate.gain.value=0;
+      if(manual&&n.gate&&!n.route&&!carriers.has(n))n.gate.gain.value=0;
       if(manual&&(patterns[n.item.type]||['white','pink','brown','lfo'].includes(n.item.type)))n.custom.mode('mute');
       n.start();
     }
