@@ -51,7 +51,7 @@
    if(config[provider])social+='<button type="button" class="provider" data-provider="'+provider+'">'+tr('withProvider',provider==='google'?'Google':'Apple')+'</button>';
   }
   dialog(tr(mode),'<section id="accountPanel">'+
-   (login||register?'<p class="guestTip">'+tr('guestTip')+'</p>':'')+social+(social?'<hr>':'')+'<form id="credentials">'+
+   (login||register?'<p class="guestTip">'+tr('guestFilesTip')+'</p>':'')+social+(social?'<hr>':'')+'<form id="credentials">'+
    (!reset?'<label>'+tr('emailField')+'<input autocomplete="email" type="email" name="email" required maxlength="254"></label>':'')+
    (!recover?'<label>'+tr('passwordField')+'<input type="password" name="password" autocomplete="'+(login?'current-password':'new-password')+'" required '+(login?'':'minlength="8"')+'></label>':'')+
    (register||reset?'<small>'+tr('strongPw')+'</small>':'')+

@@ -78,6 +78,8 @@ function readPatch(raw){
     if(m.items.length<2)throw Error('rack');
     Object.assign(item,decode(m,depth+1));
     item.controls=restoreControls(item,m.controls);
+    if(typeof m.configName==='string')item.configName=m.configName.slice(0,80);
+    item.defaultConfig=m.defaultConfig?checkedSettings(item,m.defaultConfig):getSettings(item);
    }
    if(m.type==='mix'){
     item.inputs=m.inputs??2;
@@ -138,11 +140,11 @@ function notice(message,duration=2800){
 }
 function save(){
  if(!inside()&&tab==='desk')state.view={...scene,small:compact};
- sessionStore.saveCurrent();
+ deskHistory.record();sessionStore.saveCurrent();
 }
 const sound=new Sound(state,notice);
 initPlayableKeys();
-const size=m=>m.type==='envelope'&&attached(patch(),m)?mountedSize(compact):dimensions(m,compact);
+const size=m=>isEnv(m)&&attached(patch(),m)?mountedSize(compact):dimensions(m,compact);
 const pos=m=>compact?[m.cx,m.cy]:[m.x,m.y];
 function move(m,x,y){
  if(m.type==='rack'){
@@ -249,6 +251,14 @@ function previewInsertion(m,e){
  const old=svg.querySelector('.insertHere');
  const hits=m?document.elementsFromPoint(e.clientX,e.clientY).filter(el=>el.matches('#cables path.hit')):[];
  const options=hits.filter(el=>insertionPlan(m,state.links.find(l=>l.id===+el.dataset.link)));
+ // A pushed endpoint can move the wire out from under the pointer.
+ if(m&&!hits.length&&drag?.originalWires){
+  const point=new DOMPoint(e.clientX,e.clientY).matrixTransform(svg.getScreenCTM().inverse());
+  for(const {line,id} of drag.originalWires)if(drag.hitTest.isPointInStroke(line,point.x,point.y)){
+   const current=svg.querySelector('path.hit[data-link="'+id+'"]');
+   if(current&&insertionPlan(m,state.links.find(l=>l.id===+id)))options.push(current);
+  }
+ }
  const hit=options.length===1?options[0]:null;
  if(old!==hit){old?.classList.remove('insertHere');hit?.classList.add('insertHere')}
  return hit?+hit.dataset.link:null;
@@ -264,7 +274,7 @@ function insertOnCable(m,id){
 function place(m,drop=null,wireId=null){
  const reposition=!!drop&&m.active;
  const add=!!drop||!m.active;
- if(!add){removeLinks(m.id);m.active=false}
+ if(!add){resetForStorage(m)}
  else{
   // Find a free slot in both layouts, including when restoring on another device size.
   const layout=compact;
@@ -278,7 +288,7 @@ function place(m,drop=null,wireId=null){
    if(drop&&mode===layout){
     move(m,drop[0]-w/2,drop[1]-h/2);
    }
-   if(!free(...pos(m))){
+   if(!(drop&&mode===layout)&&!free(...pos(m))){
     let spots=[];
     for(const o of others){
      const [a,b]=pos(o),[u,v]=size(o);
@@ -290,7 +300,7 @@ function place(m,drop=null,wireId=null){
     if(point)move(m,...point);
    }
   }
-  compact=layout;m.active=true;
+  compact=layout;m.active=true;settleDesk([m]);
   if(m.type==='soundModule'&&!sound.graph&&!reposition)primeBank(m);
  }
  const feed=wireId&&insertOnCable(m,wireId);
@@ -390,6 +400,7 @@ function setParam(m,k,v){
 }
 
 function portPos(m,k){
+ if(isEnv(m)&&attached(patch(),m))return k==='send'?[50,100]:[50,0];
  if(compact&&m.type==='ahdsr')return {notes:[0,21],fire:[0,37],send:[100,29]}[k];
  if(compact&&['scope','spectrum'].includes(m.type))return [52,0];
  if(compact&&m.type==='mix'&&k==='send')return [49,100];
@@ -431,12 +442,12 @@ function setAudioMode(m,kind){
  if(modal.open)modal.close();
 }
 function renderDesk(){
- alignMounts(patch());
+ settleDesk();
  world.classList.toggle('compact',compact);
  $('#empty').hidden=active().length>0;
  rack.innerHTML=visibleItems().map(m=>{
   const [x,y]=pos(m),[w,h]=size(m);
-  const mount=m.type==='envelope'&&attached(patch(),m);
+  const mount=isEnv(m)&&attached(patch(),m);
   const face=mount?dockedEnvelope(m,mount):'<div class="title"><span class="badge">'+icon(types[m.type].ic)+'</span><span class="caption" title="'+moduleName(m)+'">'+moduleName(m)+'</span>'+quickMode(m)+'<button class="square" title="'+tr("manage")+" "+moduleName(m)+'" aria-label="'+tr("manage")+" "+moduleName(m)+'" data-menu>'+icon('Ellipsis')+'</button></div>'+contents(m);
   return '<article class="unit" data-mode="'+(m.mode||'')+'" id="m'+m.id+'" data-id="'+m.id+'" aria-label="'+moduleName(m)+'" style="--tone:'+variable(tone(m))+';left:'+x+'px;top:'+y+'px;width:'+w+'px;height:'+h+'px">' +face+ports(m)+'</article>';
  }).join('');
@@ -484,6 +495,17 @@ function cableGeometry(a,b,from,source,to,port){
    const p=shift(shift(t,j,-distance),i,s[i]-t[i]+32);
    curve(shift(s,i,42),shift(p,j,-(forward-distance)*.45),p);
    curve(shift(p,j,distance*.55),shift(t,j,-distance*.55),t);
+  }else if(bounds(to,i)[0]>s[i]){
+   // Turn through the gap before the receiving panel. The same geometry
+   // works with the axes swapped for right-facing sends and top inputs.
+   const bend=Math.min(32,(bounds(to,i)[0]-s[i])*.5,(t[i]-s[i])/3);
+   const radius=Math.min(30,(t[i]-s[i]-bend)/2);
+   const elbow=shift(s,i,bend);
+   const corner=shift(elbow,j,forward-radius);
+   const run=radius-forward;
+   curve(shift(s,i,bend),shift(elbow,j,-run*.2),shift(corner,j,run*.5));
+   curve(shift(corner,j,run*.14),corner,shift(corner,i,radius));
+   curve(shift(corner,i,2*radius),shift(t,j,-radius),t);
   }else{
    const lane=Math.min(bounds(from,j)[0],t[j])-40;
    const level=Math.max(s[i],bounds(to,i)[1])+36;
@@ -530,7 +552,7 @@ function fit(){
  const a=Math.min(...items.map(m=>pos(m)[0])),b=Math.min(...items.map(m=>pos(m)[1]));
  const w=Math.max(...items.map(m=>pos(m)[0]+size(m)[0]))-a,h=Math.max(...items.map(m=>pos(m)[1]+size(m)[1]))-b;
  const head=inside()?68:0;
- const W=$field.clientWidth,H=$field.clientHeight-head,foot=items.some(m=>m.type==='envelope')?128:compact?68:74;
+ const W=$field.clientWidth,H=$field.clientHeight-head,foot=items.some(isEnv)?128:compact?68:74;
  const z=Math.max(.15,Math.min((W-(compact?34:88))/w,(H-foot-28)/h,compact?1.12:1.26));
  scene={x:(W-w*z)/2-a*z,y:head+(H-foot*(foot===128?1:.7)-h*z)/2-b*z,z};apply();
 }
@@ -612,14 +634,9 @@ function connect(a,b){
 function pickJack(j){
  if(inside())return;
  const next=endpoint(j);
- // The receiving plug still opens the connection editor when no cable is being drawn.
- if(!selected&&(['kitIn','fire','clockIn'].includes(next.k)||next.k.startsWith('hit'))){
-  const l=state.links.find(l=>l.to===next.m.id&&l.port===next.k);
-  if(l)return editLink(l);
- }
  if(selected?.el===j)choose(null);
  else if(selected)connect(selected,next);
- else choose(next);
+ else inspectPort(next);
 }
 function linkText(l){
  const from=byId(l.from),to=byId(l.to);
@@ -679,12 +696,14 @@ function renameButton(m,compactButton=false){
 }
 function menu(m){
  if(inside()){
-  dialog(moduleName(m),renameButton(m)+panelButton(m));
+  dialog(moduleName(m),renameButton(m)+panelButton(m)+presetButtons(m)+rackDefaults(m));configActions(m);
   return;
  }
  const links=state.links.filter(l=>l.from===m.id||l.to===m.id);
  const options=mountWires(m,Object.keys(portMap(m))).map(k=>'<button class="secondary" data-terminal="'+m.id+'" data-k="'+k+'">'+portLabel(m,k)+(modKey(k)?' · '+tr('mod'):'')+'</button>').join('');
- dialog(moduleName(m),renameButton(m)+panelButton(m)+(m.type==='mix'?'<button class="option secondary" data-resize="'+m.id+'">'+icon('SlidersHorizontal')+tr('inputs')+' · '+inputs(m).length+'</button>':'')+'<p class="section">'+tr('ports')+'</p><div class="group">'+options+'</div>'+(links.length?'<hr><p class="section">'+tr('links')+'</p>'+links.map(l=>'<button class="option" data-link="'+l.id+'">'+icon('Cable')+linkText(l)+'</button>').join(''):'')+'<hr><button class="option" data-place="'+m.id+'">'+icon('Archive') +tr('put')+'</button><button class="option danger" data-sell="'+m.id+'">'+icon('ShoppingBag')+tr('sell')+' · '+formatCredits(pricing.resale(m))+'</button>');
+ dialog(moduleName(m),renameButton(m)+panelButton(m)+presetButtons(m)+rackDefaults(m)+upgradeButton(m)+(m.type==='mix'?'<button class="option secondary" data-resize="'+m.id+'">'+icon('SlidersHorizontal')+tr('inputs')+' · '+inputs(m).length+'</button>':'')+'<p class="section">'+tr('ports')+'</p><div class="group">'+options+'</div>'+(links.length?'<hr><p class="section">'+tr('links')+'</p>'+links.map(l=>'<button class="option" data-link="'+l.id+'">'+icon('Cable')+linkText(l)+'</button>').join(''):'')+'<hr><button class="option" data-place="'+m.id+'">'+icon('Archive') +tr('put')+'</button><button class="option danger" data-sell="'+m.id+'">'+icon('ShoppingBag')+tr('sell')+' · '+formatCredits(pricing.resale(m))+'</button>');
+ configActions(m);
+ if($('#upgradeEnv'))$('#upgradeEnv').onclick=()=>upgradeEnvelope(m);
 }
 function edit(m,k){
  const [label,a,b,unit]=spec[k];
@@ -699,7 +718,12 @@ function edit(m,k){
  const input=form.querySelector('#value');input.select();
  input.oninput=()=>input.setCustomValidity('');
 }
-$('#help').onclick=()=>dialog(tr('help'),[8,9,1,2,3,4,5,6,7].map(i=>'<p>'+tr('h'+i)+'</p>').join('')+'<div class="actions"><button class="primary" data-close>'+tr('close')+'</button></div>');
+$('#help').onclick=()=>{
+ dialog(tr('help'),[8,9,1,2,3,4,5,6,7].map(i=>'<p>'+tr(i===3?'portHelp':i===5?'cabinetHelp':'h'+i)+'</p>').join('')+
+ '<label><input id="warnCabinet" type="checkbox"> '+tr('showWarning')+'</label><div class="actions"><button class="primary" data-close>'+tr('close')+'</button></div>');
+ $('#warnCabinet').checked=!cabinetWarning.hidden;
+ $('#warnCabinet').onchange=e=>cabinetWarning.hidden=!e.target.checked;
+};
 function modOf(el){
  const m=byId(el.closest('.unit')?.dataset.id);
  const binding=el.closest('[data-source]');
@@ -718,7 +742,7 @@ document.addEventListener('click',e=>{
  else if('expand' in d)setTab(tab,!$('main').classList.contains('full'));
  else if(d.rename)rename(byId(d.rename));
  else if(d.buy)buy(d.buy);
- else if(d.place){modal.close();place(byId(d.place))}
+ else if(d.place){modal.close();const m=byId(d.place);if(m.active)storeInCabinet([m]);else place(m)}
  else if(d.sell)sell(byId(d.sell));
  else if(d.confirm){modal.close();confirmSale(byId(d.confirm))}
  else if('close' in d)modal.close();
@@ -811,6 +835,11 @@ $field.addEventListener('pointerdown',e=>{
    d.kind='move';
    const moving=selection.has(m.id)?visibleItems().filter(x=>selection.has(x.id)):[m];
    d.targets=movingSet(moving).map(item=>({item,start:pos(item),el:$('#m'+item.id)}));
+   if(d.targets.length===1&&!multi){
+    d.hitTest=document.createElement('canvas').getContext('2d');
+    d.hitTest.lineWidth=20;
+    d.originalWires=[...svg.querySelectorAll('path.hit')].map(path=>({id:path.dataset.link,line:new Path2D(path.getAttribute('d'))}));
+   }
    for(const target of d.targets)target.el.style.zIndex=++topIndex;
  }else if(!m){
    d.kind='pan';d.start={...scene};choose(null);clearSelection();
@@ -837,9 +866,9 @@ function handleMove(e){
     const x=start[0]+dx/scene.z,y=start[1]+dy/scene.z;
     move(item,x,y);el.classList.add('moving');el.style.left=x+'px';el.style.top=y+'px';
    }
-   if(d.targets.some(t=>state.links.some(l=>l.to===t.item.id||l.from===t.item.id)))cables();
+   settleDesk(d.targets.map(t=>t.item),true);cables();
    if(d.targets.length===1&&!d.toggle){
-    d.wireId=previewInsertion(d.m,e);
+    d.lastX=e.clientX;d.lastY=e.clientY;d.wireId=previewInsertion(d.m,e);
     d.unit.classList.toggle('inserting',!!d.wireId);
    }
  }else if(d.kind==='control'){
@@ -862,7 +891,8 @@ function finish(e){
  if(d.kind==='box')$('#marquee').hidden=true;
  if(d.kind==='move'){
   for(const target of d.targets)target.el.classList.remove('moving','inserting');
-  const accepted=d.wireId&&e.type==='pointerup'&&previewInsertion(d.m,e)===d.wireId;
+  const accepted=d.wireId&&e.type==='pointerup'&&svg.querySelector('.insertHere')?.dataset.link===String(d.wireId)&&
+   Math.hypot(e.clientX-d.lastX,e.clientY-d.lastY)<6;
   previewInsertion(null);
   if(accepted)return place(d.m,canvasPoint(e),d.wireId);
   if(!d.moved&&d.toggle&&e.type==='pointerup')togglePicked(d.m.id);
@@ -880,5 +910,5 @@ function finish(e){
 }
 $field.addEventListener('pointerup',finish);
 $field.addEventListener('pointercancel',finish);
-initPlayers();initSurfaces();initDeviceControls();initMusicTools();initClock();initCatalogDrag();initSelection();setLocale(lang);
-renderDesk();fit();sound.preview();
+deskHistory.init();initQuickActions();initPlayers();initSurfaces();initDeviceControls();initMusicTools();initClock();initCatalogDrag();initSelection();setLocale(lang);
+renderDesk();fit();deskHistory.reset();sound.preview();

@@ -90,7 +90,7 @@ function automaticPhrase(g,receivers){
  for(const [item,index] of receivers)receivePhrase(item,index,output,g.music.recipe,true);
  const chart=$('#m'+g.id+' .phraseGraphs');
  if(chart)chart.innerHTML=graphs(g);
- save();
+ deskHistory.ignoreDraw(g,receivers);sessionStore.saveCurrent();
 }
 function generateNow(g){
  if(g.mode==='mute')return notice(tr('mute'));

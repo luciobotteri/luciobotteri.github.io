@@ -142,7 +142,7 @@ function redrawMusic(m){
   const unit=el.closest('.unit'),h=size(m)[1];
   el.outerHTML=musicTypes.get(m.type).face(m);
   if(unit.style.height!==h+'px'){
-   unit.style.height=h+'px';unit.style.zIndex=++topIndex;cables();
+   unit.style.height=h+'px';unit.style.zIndex=++topIndex;settleDesk([m],true);cables();
   }
  }
  const box=$('#cartridgeEditor');
@@ -157,10 +157,10 @@ function changeMusic(m,rebuild=false){
    const peer=byId(link.to),node=$('#m'+peer.id);
    if(node){const [x,y]=pos(peer);node.style.left=x+'px';node.style.top=y+'px'}
   }
-  cables();
+  settleDesk([m],true);cables();
  }
  if(rebuild||!sound.graph)sound.sync();
- save();redrawMusic(m);
+ redrawMusic(m);save();
  if(m.type==='drums')for(const kit of visibleItems().filter(x=>x.type==='drumKit'))redrawMusic(kit);
 }
 // D32: the generator sends a complete value. Only a local step lock

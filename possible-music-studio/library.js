@@ -1,7 +1,7 @@
 'use strict';
 function canKeep(){
  if(sessionStore.user())return true;
- dialog(tr('signIn'),'<p>'+tr('guestTip')+'</p><button class="primary" data-files="login">'+tr('signIn')+'</button>');return false;
+ dialog(tr('signIn'),'<p>'+tr('guestFilesTip')+'</p><button class="primary" data-files="login">'+tr('signIn')+'</button>');return false;
 }
 function downloadPM(title,documentData){
  if(!canKeep())return;
@@ -11,8 +11,33 @@ function downloadPM(title,documentData){
  a.download=title.replace(/[^\p{L}\p{N} _.-]/gu,'_').slice(0,80)+'.json';
  document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);
 }
-function exportProject(){
- const row=sessionStore.current();if(row)downloadPM(row.title,{format:'pm-studio',version:definitions(state.items).some(m=>['drums','envelope','drumKit'].includes(m.type))?2:1,name:row.title,patch:encodeRecord(state)});
+const maxProjectBytes=16*1024*1024;
+let guestProjectName='';
+async function exportProject(){
+ const name=sessionStore.current()?.title||guestProjectName||'Session';
+ try{
+  const doc={format:'pm-studio',version:2,name,patch:encodeRecord(state)};
+  importDocument(doc);
+  const bytes=new Blob([JSON.stringify(doc)]);
+  if(bytes.size>maxProjectBytes)throw Error('size');
+  const file=typeof CompressionStream==='function'?await new Response(bytes.stream().pipeThrough(new CompressionStream('gzip'))).blob():bytes;
+  const a=document.createElement('a');a.href=URL.createObjectURL(file);
+  a.download=name.replace(/[^\p{L}\p{N} _.-]/gu,'_').slice(0,80)+'.pms';
+  document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),30000);
+ }catch{notice(tr('badFile'))}
+}
+async function readProjectText(file){
+ if(file.size>maxProjectBytes+65536)throw Error('size');
+ const signature=new Uint8Array(await file.slice(0,2).arrayBuffer());
+ if(signature[0]!==31||signature[1]!==139)return file.text();
+ const reader=file.stream().pipeThrough(new DecompressionStream('gzip')).getReader();
+ const chunks=[];let total=0;
+ for(;;){
+  const {done,value}=await reader.read();if(done)break;
+  total+=value.length;if(total>maxProjectBytes){await reader.cancel();throw Error('size')}
+  chunks.push(value);
+ }
+ return new Blob(chunks).text();
 }
 // Single playable in the 2025 PMSessionDTO envelope. Studio-only details
 // (locks, subdivision, drum mix) live in a versioned extension.
@@ -87,27 +112,30 @@ function applyClip(c,m){
   state.cash-=cost;state.items.push(module);modal.close();place(module);
  };
 }
-function importFile(m){
- if(!canKeep())return;
+function importFile(m,dropped){
+ if(m&&!canKeep())return;
  const user=sessionStore.user(),original=state,input=document.createElement('input');
- input.type='file';input.accept='.json,application/json';
+ input.type='file';input.accept=m?'.json,application/json':'.pms,.json,application/json';
  input.onchange=async()=>{
-  const file=input.files[0];if(!file)return;
+  const file=dropped||input.files[0];if(!file)return;
   try{
-   if(file.size>3000000)throw Error('size');
-   const raw=await file.text();
+   const raw=await readProjectText(file);
    if(user!==sessionStore.user()||original!==state)return;
    const {title,patch,clip}=importDocument(JSON.parse(raw));
+   if(clip&&!user)return canKeep();
    if(patch&&m||clip&&m&&clip.kind!==m.type)throw Error('kind');
-   dialog(tr('importFile'),`<p>${escapeName(title)} · ${patch?tr('sessions'):types[clip.kind].label+' · '+countClip(clip)+' '+tr('steps')}</p>
+   dialog(tr('importStudioFile'),`<p>${escapeName(title)} · ${patch?patch.items.length+' '+tr('unitCount')+' · '+patch.bpm+' BPM'+(!user?'<br>'+tr('guestReplace'):''):types[clip.kind].label+' · '+countClip(clip)+' '+tr('steps')}</p>
     <div class="actions"><button class="secondary" data-close>${tr('cancel')}</button><button id="acceptPM" class="primary">${tr('importCopy')}</button></div>`);
    $('#acceptPM').onclick=()=>{
-    modal.close();sessionStore.addRecord(title,patch||sessionStore.storedClip(clip));
+    if(user!==sessionStore.user()||state!==original)return;
+    modal.close();
+    if(!user){guestProjectName=title;sessionStore.openGuest(patch);return}
+    sessionStore.addRecord(title,patch||sessionStore.storedClip(clip));
     if(clip){if(m)applyClip(clip,m);else phraseLibrary()}
    };
-  }catch{dialog(tr('importFile'),'<p>'+tr('badFile')+'</p>')}
+  }catch{dialog(tr('importStudioFile'),'<p>'+tr('badFile')+'</p>')}
  };
- input.click();
+ if(dropped)input.onchange();else input.click();
 }
 function phraseLibrary(m){
  if(!canKeep())return;
@@ -165,12 +193,19 @@ function demoDialog(){
   else{
    if(sound.graph)sound.stop();
    clearTimeout(viewTimer);sound.state=state=patch;sound.offset=0;sound.frozen.clear();
-   setTab('desk');balance();transportView();audioLabel();
+   setTab('desk');deskHistory.reset();balance();transportView();audioLabel();
   }
   toggleAudio();
  };
 }
 function initMusicTools(){
+ if(!location.pathname.endsWith('/generated/preview.html')){
+  document.addEventListener('dragover',e=>{if(e.dataTransfer.types.includes('Files'))e.preventDefault()});
+  document.addEventListener('drop',e=>{
+   const f=e.dataTransfer.files[0];if(!f)return;
+   e.preventDefault();if(!modal.open)importFile(null,f);
+  });
+ }
  initStepControls();
  symbols.Download='<path d="M12 3v12m-5-5 5 5 5-5M4 16v5h16v-5"/>';
  initDrumGestures();rack.addEventListener('click',musicClick);

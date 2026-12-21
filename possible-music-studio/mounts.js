@@ -3,7 +3,7 @@
 function mountable(part,l){
  if(!l||!['kitIn','fire'].includes(l.port))return false;
  const a=part.items.find(m=>m.id===l.from),b=part.items.find(m=>m.id===l.to);
- return a?.type==='drums'&&b?.type===(l.port==='fire'?'envelope':'drumKit');
+ return a?.type==='drums'&&(l.port==='fire'?isEnv(b):b?.type==='drumKit');
 }
 function occupiedMount(part,l){
  return part.links.some(other=>other!==l&&other.dock&&other.from===l.from&&(other.source||'send')===(l.source||'send'));
@@ -35,7 +35,7 @@ function alignMounts(part){
   }
  }
 }
-const mountedSize=small=>[small?50:74,small?90:78];
+const mountedSize=small=>[small?50:74,102];
 
 // Only the link knows whether its endpoints can make physical contact.
 function canChangeMount(l){
@@ -90,18 +90,19 @@ function releasePart(m,host){
    else {m[x]+=mountedSize(small)[0]/2-75;m[y]=host[y]+h+159}
    const [cw,ch]=dimensions(m,small);
    for(const other of active().filter(o=>o!==m).sort((a,b)=>a[y]-b[y])){
-    const [ow,oh]=other.type==='envelope'&&attached(state,other)?mountedSize(small):dimensions(other,small);
+    const [ow,oh]=isEnv(other)&&attached(state,other)?mountedSize(small):dimensions(other,small);
     if(m[x]+cw+18>other[x]&&m[x]<other[x]+ow+18&&m[y]+ch+18>other[y]&&m[y]<other[y]+oh+18)m[y]=other[y]+oh+30;
    }
   }
 }
 function mountWires(m,keys){
+ if(isEnv(m)&&attached(patch(),m))return ['send'];
  return keys.filter(k=>!patch().links.some(l=>l.dock&&
   (l.to===m.id&&l.port===k||l.from===m.id&&l.source===k&&k.startsWith('trig'))));
 }
 function dockedEnvelope(m,l){
- return '<div class="mountedEnv"><button data-menu class="caption" title="'+moduleName(m)+'">'+(m.alias?moduleName(m):'AD '+(+l.source.slice(4)+1))+
-  '</button><div class="envState"><svg viewBox="0 0 42 17"><path d="M1 16L4 1Q9 15 41 16" stroke="currentColor" fill="none" stroke-width="2"/></svg>'+quickMode(m)+'</div></div>';
+ return '<div class="mountedEnv"><button data-menu class="caption" title="'+moduleName(m)+'">'+(m.alias?moduleName(m):(m.type==='ahdsr'?'AHDSR ':'AD ')+(+l.source.slice(4)+1))+
+  '</button>'+smallShape(m)+quickMode(m)+'</div>';
 }
 function addStandardParts(project,drum,kit){
  let serial=1+Math.max(0,...definitions(project.items).filter(m=>m.type==='envelope').map(m=>m.n));
@@ -124,14 +125,14 @@ function buyMachine(drop){
   const point=small===compact?drop:null;
   drum[x]=point?point[0]-w/2:0;
   drum[y]=point?point[1]-h/2:0;
-  for(const other of active().sort((a,b)=>a[y]-b[y])){
+  if(!point)for(const other of active().sort((a,b)=>a[y]-b[y])){
    const [ow,oh]=dimensions(other,small);
    if(drum[x]+w+320>other[x]&&drum[x]<other[x]+ow+36&&drum[y]+h+160>other[y]&&drum[y]<other[y]+oh+36)drum[y]=other[y]+oh+60;
   }
  }
  state.items.push(drum,kit);
  state.links.push({id:state.next++,from:drum.id,to:kit.id,port:'kitIn'});
- addStandardParts(state,drum,kit);state.cash-=cost;
+ addStandardParts(state,drum,kit);settleDesk([drum]);state.cash-=cost;
  clearSelection();sound.sync();setTab('desk');fit();save();
 }
 // A catalogue assembly is never serialized as a synthetic item.

@@ -111,8 +111,8 @@ function instrumentRegistry(ctx,host,state){
     nodes.set(m.id,proxy);
   }
   function reconcile(enabled){
-    const all=definitions(enabled),wanted=new Set(all.map(m=>m.id)),added=[];
-    for(const [id,n] of nodes)if(!wanted.has(id)){
+    const all=definitions(enabled),wanted=new Map(all.map(m=>[m.id,m])),added=[];
+    for(const [id,n] of nodes)if(!wanted.has(id)||n.item&&n.item!==wanted.get(id)){
       n.release?.();nodes.delete(id);
     }
     for(const m of all){

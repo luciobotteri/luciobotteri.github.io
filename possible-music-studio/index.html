@@ -14,43 +14,47 @@
 <link rel="icon" type="image/svg+xml" sizes="any" href="studio.svg?v=live1">
 <link rel="apple-touch-icon" sizes="180x180" href="studio-180.png">
 <meta property="og:image" content="https://luciobotteri.github.io/possible-music-studio/studio-512.png">
-<link rel="stylesheet" href="style.css?v=env2">
+<link rel="stylesheet" href="style.css?v=bench2">
 <script>document.documentElement.dataset.theme=matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light'</script>
 <script defer src="generated/core.js?v=ahdsr1"></script>
 <script defer src="icons.js"></script>
-<script defer src="generated/locales.js?v=ahdsr1"></script>
+<script defer src="generated/locales.js?v=bench2"></script>
 <script defer src="languages.js?v=loc1"></script>
 <script defer src="term-help.js?v=live1"></script>
 <script defer src="music.js?v=ahdsr1"></script>
 <script defer src="modules.js?v=groups2"></script>
 <script defer src="panels.js?v=live1"></script>
-<script defer src="groups.js?v=live1"></script>
+<script defer src="groups.js?v=bench2"></script>
 <script defer src="processors.js?v=live1"></script>
-<script defer src="instruments.js?v=live1"></script>
+<script defer src="instruments.js?v=bench2"></script>
 <script defer src="audio.js?v=ahdsr1"></script>
 <script defer src="catalog.js?v=loc1"></script>
 <script defer src="cloud-config.js"></script>
 <script defer src="phrase-controls.js?v=loc1"></script>
-<script defer src="sequencer.js?v=groups2"></script>
+<script defer src="sequencer.js?v=bench2"></script>
 <script defer src="routing.js?v=live1"></script>
 <script defer src="cartridges.js?v=live1"></script>
 <script defer src="performance.js?v=live1"></script>
-<script defer src="generator.js?v=groups2"></script>
+<script defer src="generator.js?v=bench2"></script>
 <script defer src="players.js?v=loc1"></script>
 <script defer src="drums.js?v=groups2"></script>
-<script defer src="envelope.js?v=ahdsr1"></script>
+<script defer src="envelope.js?v=bench2"></script>
 <script defer src="drum-kit.js?v=groups2"></script>
 <script defer src="rhythm-format.js?v=live1"></script>
-<script defer src="mounts.js?v=groups2"></script>
-<script defer src="library.js?v=live1"></script>
+<script defer src="mounts.js?v=bench2"></script>
+<script defer src="library.js?v=bench2"></script>
 <script defer src="sound-engine.js?v=live1"></script>
 <script defer src="sound-module.js?v=ahdsr1"></script>
 <script defer src="factory.js?v=live1"></script>
-<script defer src="studio.js?v=ahdsr1"></script>
+<script defer src="history.js?v=bench2"></script>
+<script defer src="configurations.js?v=bench2"></script>
+<script defer src="layout.js?v=bench2"></script>
+<script defer src="quick-actions.js?v=bench2"></script>
+<script defer src="studio.js?v=bench2"></script>
 <script defer src="pitch-wheel.js?v=live1"></script>
 <script defer src="mode-wheel.js?v=toggle1"></script>
-<script defer src="sessions.js?v=loc1"></script>
-<script defer src="account.js"></script>
+<script defer src="sessions.js?v=bench2"></script>
+<script defer src="account.js?v=bench2"></script>
 </head>
 <body>
 <header>
@@ -78,7 +82,8 @@
   <div id="field"><div id="world"><svg id="cables" xmlns="http://www.w3.org/2000/svg"></svg><div id="rack"></div><div id="marquee" hidden></div></div></div>
   <div id="selectionBar" hidden></div>
   <div id="tools">
-   <button id="selectMode"><i data-i="MousePointer2"></i></button>
+   <button id="undoDesk" aria-label="Undo">↶</button><button id="redoDesk" aria-label="Redo">↷</button>
+  <button id="selectMode"><i data-i="MousePointer2"></i></button>
    <button id="less" aria-label="Riduci" title="Riduci"><i data-i="Minus"></i></button>
    <button id="zoom" title="Scala al 100%"></button>
    <button id="more" aria-label="Ingrandisci" title="Ingrandisci"><i data-i="Plus"></i></button>

@@ -9,7 +9,7 @@ const sessionStore=(()=>{
  const prefix='possibleMusicStudio.library.v1.';
  const uid=()=>crypto.randomUUID?.()||'10000000-1000-4000-8000-100000000000'.replace(/[018]/g,c=>
    (+c^crypto.getRandomValues(new Uint8Array(1))[0]&(15>>+c/4)).toString(16));
- const isSong=r=>!r.deleted&&!r.patch.clip&&!r.patch.preset;
+ const isSong=r=>!r.deleted&&!r.patch.clip&&!r.patch.preset&&!r.patch.settings;
  const current=()=>book.rows.find(row=>row.id===book.current&&isSong(row));
  const available=()=>book.rows.filter(isSong);
  const clips=()=>book.rows.filter(r=>!r.deleted&&r.patch.clip);
@@ -19,7 +19,13 @@ const sessionStore=(()=>{
  function storedPreset(recipe){
   return {format:'pm-recipe',version:1,items:[{type:'pm-recipe'}],links:[],cash:0,next:1,preset:readRecipe(recipe)};
  }
+ const settings=()=>book.rows.filter(r=>!r.deleted&&r.patch.settings);
+ function storedSettings(data){
+  if(typeof data?.model!=='string')throw Error('settings');
+  return {format:'pm-settings',version:1,items:[{type:'pm-settings'}],links:[],cash:0,next:1,settings:structuredClone(data)};
+ }
  function decodeRow(raw){
+  if(raw?.format==='pm-settings'&&raw.version===1)return storedSettings(raw.settings);
   if(raw?.format==='pm-recipe'){
    if(raw.version!==1)throw Error('version');
    return storedPreset(raw.preset);
@@ -34,7 +40,7 @@ const sessionStore=(()=>{
  function addRecord(title,patch){
   if(!book.user)return;
   const row=rowFor(title,patch);book.rows.push(row);changed(row);
-  if(!patch.clip&&!patch.preset)activate(row);
+  if(!patch.clip&&!patch.preset&&!patch.settings)activate(row);
   return row;
  }
  function editClip(row,title){
@@ -66,9 +72,9 @@ const sessionStore=(()=>{
  function paintHeader(){
   const row=current();
   const btn=$('#library'),account=$('#account');
-  btn.title=book.user?tr('sessions')+' · '+row.title:tr('guestTip');
+  btn.title=book.user?tr('sessions')+' · '+row.title:tr('localFiles');
   btn.setAttribute('aria-label',btn.title);
-  btn.querySelector('span').textContent=book.user?row.title:tr('guest');
+  btn.querySelector('span').textContent=book.user?row.title:guestProjectName||tr('guest');
   const phase=book.persisted?book.phase:'nostore';
   btn.dataset.phase=phase;
   account.title=book.user?tr('myAccount'):tr('signIn');
@@ -115,14 +121,14 @@ const sessionStore=(()=>{
   const row=current();if(!row)return;
   row.patch=state;changed(row);
  }
- function activate(row){
+ function activate(row,guest){
   clearTimeout(viewTimer);
   if(sound.graph){sound.stop();audioLabel()}
   drag=null;pointers.clear();cancelCatalogDrag();
   editors.length=0;selection.clear();selecting=false;
   if(row)book.current=row.id;
-  state=row?row.patch:initial();sound.state=state;sound.offset=0;transportView();
-  sound.frozen.clear();balance();setTab('desk');
+  state=row?row.patch:guest||initial();sound.state=state;sound.offset=0;transportView();
+  sound.frozen.clear();balance();setTab('desk');deskHistory.reset();
   const v=state.view;
   if(v&&v.small===compact){
    const old=scene;scene={x:v.x,y:v.y,z:v.z};apply();
@@ -141,7 +147,7 @@ const sessionStore=(()=>{
   if(book.user&&!book.rows.some(r=>r.dirty)){
    try{localStorage.removeItem(book.storage)}catch{}
   }
-  clipClipboard=null;client=db;book=readBook(user);
+  guestProjectName='';settingsClipboard=null;clipClipboard=null;client=db;book=readBook(user);
   restorePreferences();
   activate(current());
   if(user)sync();
@@ -151,7 +157,7 @@ const sessionStore=(()=>{
   return '<button class="square" title="'+tr(label)+'" aria-label="'+tr(label)+'" data-session="'+cmd+'" data-row="'+id+'">'+icon(ic)+'</button>';
  }
  function library(){
-  if(!book.user)return $('#account').click();
+  if(!book.user)return dialog(tr('sessions'),'<button class="option" data-files="import">'+tr('openLocal')+'</button><button class="option" data-files="session">'+tr('saveLocal')+'</button><hr><button class="option" data-files="login">'+tr('signIn')+'</button>');
   const rows=available().sort((a,b)=>b.stamp-a.stamp);
   dialog(tr('sessions'),'<section id="sessionPanel"><div class="sessionTop"><span id="syncState"></span>'+
    '<button class="primary" data-session="new">'+icon('Plus')+tr('newSession')+'</button></div><div class="sessionList">'+
@@ -159,7 +165,7 @@ const sessionStore=(()=>{
     '<button class="openSession" data-session="open" data-row="'+r.id+'"><strong>'+escapeName(r.title)+'</strong><small>'+stamp(r.stamp)+'</small></button>'+
     action(r.id,'rename','Pencil','rename')+action(r.id,'copy','Copy','duplicate')+
     action(r.id,'delete','Trash2','removeSession')+'</div>').join('')+'</div>'+
-    '<div class="sessionFooter"><button data-files="library">'+icon('ListMusic')+tr('phrases')+'</button><button data-files="import">'+tr('importFile')+'</button><button data-files="session">'+tr('exportProject')+'</button><button data-session="sync">'+icon('RefreshCw')+tr('syncNow')+'</button></div></section>');
+    '<div class="sessionFooter"><button data-files="library">'+icon('ListMusic')+tr('phrases')+'</button><button data-files="import">'+tr('importStudioFile')+'</button><button data-files="session">'+tr('saveLocal')+'</button><button data-session="sync">'+icon('RefreshCw')+tr('syncNow')+'</button></div></section>');
   paintHeader();
  }
  function editSession(cmd,row){
@@ -269,7 +275,7 @@ const sessionStore=(()=>{
     if(r===current()&&(drag||sound.graph||inside()||modal.open&&!$('#sessionPanel'))){invalid=true;return true}
     return false;
   });
-  if(b.rows.some(r=>r.revision&&isSong(r)))b.rows=b.rows.filter(r=>r.revision||r.dirty||r.patch.clip||r.patch.preset);
+  if(b.rows.some(r=>r.revision&&isSong(r)))b.rows=b.rows.filter(r=>r.revision||r.dirty||r.patch.clip||r.patch.preset||r.patch.settings);
   if(!available().length)b.rows.push(rowFor(tr('untitled'),initial(),false));
   if(!current())b.current=available().sort((x,y)=>y.stamp-x.stamp)[0].id;
   if(current()!==before)activate(current());
@@ -303,6 +309,6 @@ const sessionStore=(()=>{
  // Back/forward cache can resurrect a previous visit, even after sign-out in another tab.
  window.addEventListener('pageshow',e=>{if(e.persisted)location.reload()});
  paintHeader();
- return {current,presets,storedPreset,clips,editClip,addRecord,storedClip,saveCurrent,savePreferences,switchUser,paintHeader,library,sync,
+ return {settings,storedSettings,openGuest:patch=>{if(!book.user)activate(null,patch)},current,presets,storedPreset,clips,editClip,addRecord,storedClip,saveCurrent,savePreferences,switchUser,paintHeader,library,sync,
   user:()=>book.user,unsaved:()=>book.rows.some(r=>r.dirty),status:()=>book.phase};
 })();

@@ -847,3 +847,12 @@ button.termHelp:is(:hover,:focus-visible){color:var(--blue);background:var(--wel
 .ahControls .value>span{display:flex;align-items:center;font-size:12px}
 .ahControls button.termHelp{height:20px;width:19px}
 .ahControls .termHelp span{width:13px;height:13px;font-size:9px}
+#tools :is(#undoDesk,#redoDesk){font:22px system-ui}
+#tools button:disabled{opacity:.42}
+@media(max-width:420px){#tools button{padding-inline:4px}#tools #zoom{min-width:36px}}
+.ahDisplay .contourShape{cursor:ns-resize;touch-action:none}.mountedEnv svg:not(.ico),.envFace svg{stroke-width:3}.mountedEnv svg path,.envFace svg path{vector-effect:non-scaling-stroke;stroke-width:1.6px}
+#quickActions{position:fixed;inset:auto;margin:0;padding:5px;max-height:calc(100dvh - 16px);min-width:190px;max-width:min(330px,94vw);border:1px solid var(--line);border-radius:12px;background:var(--face);color:var(--ink);box-shadow:0 6px 24px #0003;overflow:auto}
+#quickActions button{height:auto;min-height:36px;display:block;width:100%;padding:9px 13px;border-radius:8px;font-size:.88rem;text-align:left;overflow-wrap:anywhere}
+#quickActions button:is(:hover,:focus-visible):enabled{background:var(--well)}
+.portRow{margin-top:12px;display:flex;align-items:center;justify-content:space-between;gap:12px;overflow-wrap:anywhere}
+.portRow button{flex:none}

@@ -61,7 +61,7 @@ function createRack(result,name,controls){
  const n=1+Math.max(0,...definitions(state.items).filter(m=>m.type==='rack').map(m=>m.n));
  const composite=make(state.next++,'rack',n,first.x,first.y,first.cx,first.cy);
  if(name)composite.alias=name;
- composite.controls=controls;composite.items=items;composite.links=inner;
+ composite.controls=controls;composite.items=items;composite.links=inner;composite.defaultConfig=getSettings(composite);
  state.items=state.items.filter(m=>!selection.has(m.id));
  state.items.push(composite);
  state.links=state.links.filter(l=>!inner.includes(l));
@@ -100,7 +100,7 @@ function unfold(m){
  }
  state.items.splice(state.items.indexOf(m),1,...m.items);
  state.links.push(...m.links,...extra);
- clearSelection();save();sound.sync();refresh();fit();
+ clearSelection();sound.sync();refresh();fit();save();
 }
 function enterRack(m){
  if(tab!=='desk')setTab('desk');
