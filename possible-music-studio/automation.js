@@ -1,0 +1,197 @@
+'use strict';
+// Cursor edits the score. Only the transport performs it.
+const momentsPanel=(()=>{
+ let owner,open=false,beat=0,grid=1,armed=false;
+ function highlight(){
+  for(const el of all('#rack .autoEligible'))el.classList.remove('autoEligible');
+  if(!armed)return;
+  for(const el of all('#rack .dial,#rack .fader,#rack .quickMode,#rack [data-wave]')){
+   const m=modOf(el),parameter=el.dataset.key||(el.dataset.wave?'shape':'mode');
+   if(deskAction(m,parameter)?.timed&&actionWindow(state,beat,{instrumentId:m.id,parameter})!==null)
+    el.classList.add('autoEligible');
+  }
+ }
+ function canTake(m,k){
+  if(!armed)return true;
+  if(!deskAction(m,k)?.timed){notice(tr('autoUnavailable'));return false}
+  if(actionWindow(state,beat,{instrumentId:m.id,parameter:k})===null){
+   notice(tr('autoOverlap'));return false;
+  }
+  return true;
+ }
+ function take(m,k){
+  if(!armed||owner!==state||!canTake(m,k))return false;
+  const action={instrumentId:m.id,parameter:k,value:actionValue(m,k)};
+  // Recording another pass at the same address edits its destination.
+  const prior=momentAt(state,beat).findLast(a=>addressOf(a)===addressOf(action));
+  if(prior?.duration)action.duration=prior.duration;
+  armed=false;
+  return commit(prior,action);
+ }
+ function cancel(){if(!armed)return false;armed=false;render();return true}
+ const bar=n=>(n<4&&n>0?'':String(Math.floor(n/4)))+['','¹⁄₁₆','⅛','³⁄₁₆','¼','⁵⁄₁₆','⅜','⁷⁄₁₆','½','⁹⁄₁₆','⅝','¹¹⁄₁₆','¾','¹³⁄₁₆','⅞','¹⁵⁄₁₆'][Math.round(n*4)%16];
+ const timeName=t=>tr('autoBar')+' '+bar(t);
+ const lanes=()=>innerWidth<600?8:innerWidth<990?16:32;
+ const visible=()=>Math.min(lastBeat,Math.max(4,lanes()*grid));
+ const origin=()=>Math.floor(beat/visible())*visible();
+ const color=m=>variable(tone(m));
+ function select(t){
+  beat=clamp(Math.round(t*4)/4,0,lastBeat);
+  render();
+ }
+ function tick(){
+  if(!open)return;
+  const marker=$('#momentPlayhead');if(!marker)return;
+  const x=(sound.position()-origin())/visible();
+  marker.hidden=!sound.graph||x<0||x>=1;
+  if(!marker.hidden)marker.style.left=x*100+'%';
+ }
+ function ruler(modules){
+  const first=origin(),span=visible(),width=100/span;
+  const addresses=new Map(),dashes=[],spots=[];
+  for(const moment of state.automation||[]){
+   const left=(moment.beat-first)*width;
+   if(left>=100)break;
+   const titles=[];
+   for(const action of moment.actions){
+    const m=modules.get(action.instrumentId);
+    if(!m||left<0&&moment.beat+(action.duration||0)<=first)continue;
+    const key=addressOf(action);
+    if(!addresses.has(key))addresses.set(key,addresses.size);
+    const y=addresses.get(key)%4;
+    titles.push(displayName(m)+' · '+caption(action.parameter));
+    dashes.push('<i class="autoDash" style="--tone:'+color(m)+';top:'+(38+7*y)+'px;left:'+left+'%;width:'+((action.duration||0)*width)+'%"></i>');
+   }
+   if(left>=0)spots.push('<button data-at="'+moment.beat+'" title="'+escapeName(titles.join(' · '))+'" aria-label="'+
+    timeName(moment.beat)+' · '+tr('autoCount',moment.actions.length)+'" aria-pressed="'+(moment.beat===beat)+'" style="left:'+left+'%">'+moment.actions.length+'</button>');
+  }
+  let ticks='';
+  for(let t=0;t<span;t+=4)ticks+='<span style="left:'+t*width+'%">'+(t+first)/4+'</span>';
+  return '<div id="momentRuler" style="--small:'+grid*width+'%;--large:'+4*width+'%" role="slider" tabindex="0" aria-label="'+tr('autoPosition')+'" aria-valuemin="0" aria-valuemax="'+lastBeat+'" aria-valuenow="'+beat+'" aria-valuetext="'+timeName(beat)+'">'+
+   ticks+dashes.join('')+'<i class="autoCursor" style="left:'+(beat-first)*width+'%"></i>'+spots.join('')+'<i id="momentPlayhead" hidden></i></div>';
+ }
+ function caption(k){return k==='mode'?tr('autoMode'):parameterName(k)}
+ function option(v,name,on){return '<option value="'+v+'" '+(on?'selected':'')+'>'+name+'</option>'}
+ function row(a,i,m,stored){
+  if(!m)return '';
+  const k=a.parameter,rule=deskAction(m,k);
+  if(!rule?.timed)return '';
+  const name=moduleName(m),label=name+' · '+caption(k);
+  const title='<span class="autoTarget" style="--tone:'+color(m)+'">'+icon(types[m.type].ic)+'<b title="'+label+'">'+name+'</b><small>'+caption(k)+'</small>'+(stored?icon('Archive'):'')+'</span>';
+  const remove='<button class="autoDelete" title="'+tr('autoDelete')+'" aria-label="'+tr('autoDelete')+' · '+label+'" data-drop-action>'+icon('Trash2')+'</button>';
+  const siblings=momentAt(state,beat).filter(b=>addressOf(a)===addressOf(b));
+  const max=actionWindow(state,beat,a);
+  const kind=rule.choices?'<span class="autoKind">'+tr('autoSet')+'</span>':
+   '<select aria-label="'+tr('autoKind')+'" data-change="kind" '+(siblings.length>1||!max?'disabled':'')+'>'+
+    option('set',tr('autoSet'),!a.duration)+option('ramp',tr('autoRamp'),a.duration)+'</select>';
+  const value=rule.choices?'<select data-change="choice" aria-label="'+label+'">'+rule.choices.map(v=>option(v,k==='mode'?modeLabel(v):tr(v),a.value===v)).join('')+'</select>':
+   '<label><input aria-label="'+label+'" type="number" step="any" min="'+rule.min+'" max="'+rule.max+'" value="'+a.value+'" data-change="value">'+rule.unit+'</label>';
+  const duration=a.duration?'<label><input data-change="duration" type="number" min=".0625" max="'+max/4+'" step=".0625" value="'+a.duration/4+'" aria-label="'+tr('autoLength')+'">'+tr(a.duration===4?'autoOneBar':'autoBars')+'</label>':'';
+  const start=a.duration&&siblings.length===1?'<button data-add-start>'+tr('autoStart')+'</button>':'';
+  return '<div class="autoRow" data-action-index="'+i+'">'+title+kind+value+duration+start+remove+'</div>';
+ }
+ function render(){
+  const panel=$('#moments');if(!panel)return;
+  if(owner!==state){owner=state;beat=0;open=false;grid=1;armed=false}
+  panel.hidden=$('#desk').hidden;
+  if(!open||panel.hidden)armed=false;
+  const add=$('#momentAdd');
+  add.hidden=!open;add.setAttribute('aria-pressed',String(armed));
+  add.innerHTML=icon(armed?'X':'Plus')+tr(armed?'cancel':'autoAdd');
+  add.title=armed?tr('cancel'):tr('autoAt',timeName(beat));
+  highlight();
+  const actions=momentAt(state,beat),moments=state.automation||[];
+  const stamp=String(Math.floor(beat/4)+1).padStart(3,'0')+'.'+(beat%4+1);
+  const toggle=$('#momentsToggle');
+  toggle.setAttribute('aria-expanded',String(open));
+  toggle.innerHTML=icon(open?'ChevronDown':'ChevronUp')+tr('autoTitle');
+  $('#momentSummary').textContent=moments.length?tr('autoTotal',moments.length,moments.reduce((n,m)=>n+m.actions.length,0)):'';
+  $('#momentTools').hidden=$('#momentBody').hidden=!open;
+  if(!open)return;
+  const modules=activeMusic(state.items),enabled=activeMusic(active());
+  $('#momentTools').innerHTML='<label>'+tr('autoGrid')+'<select id="momentGrid">'+[1,.5,.25].map(step=>option(step,'1/'+4/step,grid===step)).join('')+'</select></label>'+
+   '<button data-page="-1" aria-label="'+tr('autoPrev')+'" '+(origin()===0?'disabled':'')+'>‹</button>'+
+   '<label>'+tr('autoBar')+'<input id="momentBar" aria-label="'+tr('autoPosition')+'" type="number" min="0" max="'+lastBeat/4+'" step="'+grid/4+'" value="'+beat/4+'"></label>'+
+   '<button data-page="1" aria-label="'+tr('autoNext')+'" '+(origin()+visible()>lastBeat?'disabled':'')+'>›</button>';
+  $('#momentBody').innerHTML=ruler(modules)+'<div class="momentDetails"><div class="autoWhen">'+timeName(beat)+'<small>'+stamp+'</small></div><div class="momentRows">'+
+   (armed?'<span class="noMoment autoPrompt">'+tr('autoPick')+'</span>':actions.length?actions.map((a,i)=>row(a,i,modules.get(a.instrumentId),!enabled.has(a.instrumentId))).join(''):'<span class="noMoment">'+tr('autoEmpty')+'</span>')+'</div></div>';
+  tick();
+ }
+ function commit(old,action){
+  try{reviseMoments(state,old,beat,action)}
+  catch{notice(tr('autoOverlap'));render();return false}
+  sound.graph?.player?.sync();save();render();
+  return true;
+ }
+ function onChange(e){
+  const field=e.target;
+  if(field.id==='momentGrid'){grid=Number(field.value);render();return}
+  if(field.id==='momentBar'){
+   if(Number.isFinite(field.valueAsNumber))select(field.valueAsNumber*4);else render();
+   return;
+  }
+  const line=field.closest('[data-action-index]');if(!line)return;
+  const a=momentAt(state,beat)[+line.dataset.actionIndex],copy={...a};
+  switch(field.dataset.change){
+   case 'choice':copy.value=field.value;break;
+   case 'kind':
+    if(field.value==='set')delete copy.duration;
+    else copy.duration=Math.min(4,actionWindow(state,beat,a));
+    break;
+   case 'value':case 'duration':
+    if(!field.validity.valid||!Number.isFinite(field.valueAsNumber)){
+     notice(tr('range',field.min,field.max));render();return;
+    }
+    if(field.dataset.change==='duration')copy.duration=field.valueAsNumber*4;
+    else copy.value=field.valueAsNumber;
+    break;
+   default:return;
+  }
+  commit(a,copy);
+ }
+ function onClick(e){
+  const b=e.target.closest('button');
+  if(b?.id==='momentAdd'){
+   armed=!armed;render();return;
+  }
+  if(b?.id==='momentsToggle'){
+   const oldHeight=$field.clientHeight;
+   open=!open;render();
+   if(!$('#desk').hidden){
+    // Retain the musician's current focus and zoom as the drawer opens.
+    scene.y+=($field.clientHeight-oldHeight)/2;apply();
+   }
+   return;
+  }
+  if(b?.dataset.page)return select(origin()+visible()*Number(b.dataset.page));
+  if(b?.dataset.at)return select(+b.dataset.at);
+  const track=e.target.closest('#momentRuler');
+  if(track){
+   const r=track.getBoundingClientRect();
+   const step=visible()/grid;
+   return select(origin()+clamp(Math.round((e.clientX-r.left)/r.width*step),0,step-1)*grid);
+  }
+  const line=b?.closest('[data-action-index]');
+  if(!line)return;
+  const a=momentAt(state,beat)[+line.dataset.actionIndex];
+  if('dropAction' in b.dataset)commit(a);
+  if('addStart' in b.dataset){
+   const {instrumentId,parameter}=a;
+   const value=actionValue(activeMusic(state.items).get(instrumentId),parameter);
+   commit(null,{instrumentId,parameter,value});
+  }
+ }
+ function init(){
+  const panel=$('#moments');
+  panel.onclick=onClick;panel.onchange=onChange;
+  panel.onkeydown=e=>{
+   if(e.target.matches('input')&&e.key==='Enter'){e.target.blur();return}
+   if(e.target.id!=='momentRuler')return;
+   const to={ArrowLeft:beat-grid,ArrowRight:beat+grid,Home:0}[e.key];
+   if(to!=null){e.preventDefault();select(to);$('#momentRuler').focus()}
+  };
+  window.addEventListener('resize',()=>{if(open)render()});
+  render();
+ }
+ return {init,render,tick,highlight,canTake,take,cancel,get armed(){return armed}};
+})();

@@ -4,8 +4,8 @@
 // by id on replay so clocks, voices and held keys still refer to the same owner.
 const deskHistory=(()=>{
  const back=[],forward=[],limit=16*1024*1024;
- let base,owner,pointer,pending=false,bytes=0;
- const model=()=>({items:state.items,links:state.links,cash:state.cash,next:state.next,bpm:state.bpm});
+ let base,reference,baselineItems,owner,pointer,pending=false,bytes=0;
+ const model=()=>({items:state.items,links:state.links,cash:state.cash,next:state.next,bpm:state.bpm,automation:state.automation});
  function diff(a,b,path,out){
   if(Object.is(a,b))return;
   if(a&&b&&typeof a==='object'&&typeof b==='object'&&Array.isArray(a)===Array.isArray(b)){
@@ -23,7 +23,7 @@ const deskHistory=(()=>{
   }
  }
  function reset(){
-  back.length=forward.length=bytes=0;owner=state;base=structuredClone(model());pending=false;display();
+  back.length=forward.length=bytes=0;reference=baselineItems=null;owner=state;base=structuredClone(model());pending=false;display();
  }
  let batching=false;
  function batch(fn){batching=true;try{fn()}finally{batching=false;record()}}
@@ -34,7 +34,7 @@ const deskHistory=(()=>{
   pending=false;
   const changes=[];diff(base,model(),[],changes);
   if(!changes.length)return;
-  const label=changes.some(c=>c.path[0]==='cash')?'Inventory':changes.some(c=>c.path[0]==='links')?'Connections':
+  const label=changes.some(c=>c.path[0]==='automation')?'Automation':changes.some(c=>c.path[0]==='cash')?'Inventory':changes.some(c=>c.path[0]==='links')?'Connections':
    changes.some(c=>c.path.includes('music'))?'Music':changes.some(c=>c.path.includes('p'))?'Parameter':
    changes.some(c=>['x','y','cx','cy'].includes(c.path.at(-1)))?'Move':'Edit';
   const size=JSON.stringify(changes).length*2;
@@ -42,6 +42,13 @@ const deskHistory=(()=>{
   forward.length=0;back.push({changes,label,size});bytes+=size;
   while(back.length>100||bytes>limit&&back.length>1)bytes-=back.shift().size;
   base=structuredClone(model());display();
+ }
+ // A transport tick must not become part of the next user gesture.
+ function follow(m,key,value){
+  if(owner!==state)return;
+  if(reference!==base){reference=base;baselineItems=activeMusic(base.items)}
+  const copy=baselineItems.get(m.id);
+  if(copy&&copy.type===m.type)writeAction(copy,key,value);
  }
  function ignoreDraw(g,receivers){
   if(state!==owner)return;
@@ -103,5 +110,5 @@ const deskHistory=(()=>{
   const finish=e=>{if(e.pointerId===pointer){pointer=null;if(pending)record()}};
   for(const name of ['pointerup','pointercancel'])document.addEventListener(name,finish);
  }
- return {init,reset,record,ignoreDraw,replay,batch};
+ return {init,reset,record,follow,ignoreDraw,replay,batch};
 })();

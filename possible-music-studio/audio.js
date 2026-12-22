@@ -107,11 +107,12 @@ function circuit(ctx,state,offline=false,offset=0,manual=false){
   const registry=instrumentRegistry(ctx,host,state),{nodes}=registry;
   const cables=audioCables(ctx,host),scopes=[];
   const music=musicRouter(ctx,nodes,clock);
+  const player=manual?null:automationPlayer(ctx,clock,state,nodes,music);
   let bpm=state.bpm,first=true;
   function refreshRoutes(){
     const enabled=state.items.filter(m=>m.active);
     const links=[...state.links,...definitions(enabled).flatMap(m=>m.links||[])];
-    music.reconcile(enabled,links);
+    music.reconcile(enabled,links);player?.sync();
   }
   function reconcile(rewind=false,feed){
     const enabled=state.items.filter(m=>m.active);
@@ -130,6 +131,7 @@ function circuit(ctx,state,offline=false,offset=0,manual=false){
       bpm=state.bpm;
     }
     music.reconcile(enabled,links,first,rewind,tempo);
+    player?.sync(first||rewind,tempo,first?offset:rewind?0:clock.now());
     cables.reconcile(audioPaths(enabled,links,nodes,bus),first,feed);
     if(offline&&first&&scopes.length){
       const merge=ctx.createChannelMerger(scopes.length);
@@ -152,11 +154,12 @@ function circuit(ctx,state,offline=false,offset=0,manual=false){
   }
   reconcile();
   return {
-    scopes,nodes,clock,host,cables,reconcile,refreshRoutes,keyDown:music.keyDown,
+    scopes,nodes,clock,host,cables,player,reconcile,refreshRoutes,keyDown:music.keyDown,
     update(id,k,v){
       const n=nodes.get(id);
       if(!n){if(k==='depth')cables.depth(id,v);return}
       if(n.item.type==='rack'){reconcile();return}
+      if(player?.override(id,k,v))return;
       if(k==='freq'&&n.route)music.retune(n);
       else registry.update(n,k,v);
       if(k==='mode'&&musicTypes.has(n.item.type))refreshRoutes();
@@ -182,8 +185,11 @@ class Sound {
   }
   stop(pause=false){
     endKeyboardAudio();
-    this.offset=pause?this.position():0;
+    const beat=this.position();
+    this.graph?.player?.reflect(beat);
+    this.offset=pause?beat:0;
     this.graph?.fade();this.graph=null;
+    if(this.state===state&&state.automation&&sessionStore.current?.()?.patch===state)sessionStore.saveCurrent();
     this.preview();
   }
   sync(rewind=false,feed){
@@ -210,7 +216,8 @@ class Sound {
       if(!count||this.graph)return;
       try{
         const ctx=new OfflineAudioContext(count,48000,48000);
-        const {scopes,nodes}=circuit(ctx,this.state,true);
+        // A stopped scope shows the retained controls, not the next Play.
+        const {scopes,nodes}=circuit(ctx,{...this.state,automation:undefined},true);
         await Promise.all([...nodes.values()].map(n=>n.prepared));
         if(generation!==this.generation||this.graph)return;
         const buf=await ctx.startRendering();

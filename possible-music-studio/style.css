@@ -859,3 +859,86 @@ button.termHelp:is(:hover,:focus-visible){color:var(--blue);background:var(--wel
 #quickActions button:is(:hover,:focus-visible):enabled{background:var(--well)}
 .portRow{margin-top:12px;display:flex;align-items:center;justify-content:space-between;gap:12px;overflow-wrap:anywhere}
 .portRow button{flex:none}
+
+/* Session-level automation lives outside the pan and zoom surface. */
+#moments{flex:none;background:var(--face);border-top:1px solid var(--line);font-size:.84rem;position:relative}
+#momentHead,#momentTools,#moments label,.autoRow,.autoTarget,.momentDetails{display:flex;align-items:center;gap:8px}
+#momentHead{min-height:42px;padding:4px 16px;flex-wrap:wrap}
+#moments button,#moments select,#moments input{height:32px;font-size:.84rem;border-radius:8px}
+#moments button{padding:0 9px}
+#moments .ico{width:16px;height:16px;flex:none}
+#momentsToggle{font-weight:650}
+#momentSummary,.autoTarget small,.noMoment,.autoKind{color:var(--dim)}
+#momentSummary{font-size:.78rem}
+#momentTools{margin-left:auto}
+#moments label,#moments select{color:var(--dim);font-size:.79rem}
+#moments input,#moments select{font:600 .8rem var(--mono);color:var(--ink);background:var(--well);border:1px solid var(--line);padding:4px 7px;min-width:0}
+#moments input{width:88px}
+#moments select{font-family:inherit;padding-right:8px}
+#moments [data-page]{font-size:1.28rem}
+#momentBody{padding:2px 22px 10px}
+#momentRuler{height:69px;position:relative;cursor:crosshair;touch-action:manipulation;user-select:none;border-block:1px solid var(--line);background-color:var(--paper);background-image:linear-gradient(to right,var(--line) 1px,transparent 1px),linear-gradient(to right,color-mix(in srgb,var(--line) 53%,transparent) 1px,transparent 1px);background-size:var(--large) 100%,var(--small) 100%}
+#momentRuler span{position:absolute;top:2px;margin-left:4px;font:600 .7rem var(--mono);color:var(--dim)}
+#momentRuler button{position:absolute;top:16px;border:1px solid var(--line);height:20px;min-width:20px;max-width:42px;padding:0 4px;font-size:.72rem;background:var(--face);font-variant-numeric:tabular-nums;overflow:hidden;border-radius:6px;z-index:1}
+#momentRuler button:is(:hover,[aria-pressed=true]){background:var(--blue);color:var(--face)}
+#momentRuler .autoDash{position:absolute;min-width:5px;height:4px;background:var(--tone);border-radius:8px;pointer-events:none}
+.autoDash:before{content:"";position:absolute;top:-1px;left:-1px;width:6px;height:6px;background:inherit;border-radius:50%}
+#momentRuler{overflow:clip;overflow-clip-margin:2px}
+#momentPlayhead,.autoCursor{position:absolute;inset-block:0;pointer-events:none;border-left:2px dashed var(--blue)}
+#momentPlayhead{border-left:2px solid var(--orange);z-index:2}
+#momentPlayhead:before{content:"";position:absolute;top:0;left:-6px;border:5px solid transparent;border-top:7px solid var(--orange)}
+.momentDetails{align-items:flex-start;padding-top:7px;gap:14px}
+.autoWhen{font-weight:650;line-height:34px;min-width:88px;font-variant-numeric:tabular-nums}
+.momentRows{display:grid;flex:1;min-width:0;max-height:min(20dvh,175px);overflow:auto;overscroll-behavior:contain}
+.autoRow{min-height:39px;flex-wrap:wrap;gap:6px 12px;padding:3px 4px}
+.autoRow+.autoRow{border-top:1px solid var(--line)}
+.noMoment{line-height:34px}
+.autoTarget{min-width:130px;flex:1;max-width:420px}
+.autoTarget b,.autoTarget small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.autoTarget small{font-size:.8rem}
+.autoTarget .ico{color:var(--tone)}
+#moments .autoDelete{margin-left:auto;color:var(--dim)}
+#moments .autoDelete:hover{color:var(--danger)}
+#moments [data-add-start]{color:var(--blue)}
+#moments [data-change=duration]{width:75px}
+@media(max-width:850px){
+ #momentSummary{display:none}
+ #momentHead{padding-inline:6px;gap:4px}
+ #momentBody{padding-inline:12px}
+ .autoTarget{max-width:none;flex-basis:65%}
+ .autoRow{gap:4px 8px;display:grid;grid-template-columns:max-content auto 1fr max-content}
+ .autoTarget{grid-column:1/4;min-width:0}
+ #moments .autoDelete{grid-column:4;grid-row:1}
+ #moments [data-add-start]{grid-column:1/-1;justify-self:start}
+ #moments input{width:75px}
+ #moments label,#momentTools{gap:4px}
+}
+@media(max-width:590px){
+ #momentTools{order:3;flex:1 0 100%;justify-content:space-between}
+ #momentBody{padding-inline:9px}
+ .autoWhen{display:none}
+ .autoRow{grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto;gap:4px;padding-inline:0}
+ #moments .autoDelete{grid-column:3}
+ .autoTarget{grid-column:1/3}
+ #moments .autoRow input,#moments [data-change=duration]{width:62px;padding:3px}
+ #moments .autoRow select{padding-inline:3px}
+ .noMoment{line-height:1.4;padding:4px}
+}
+@media(max-height:560px){
+ #momentBody{max-height:30dvh;overflow:auto}
+ #momentHead{padding-block:1px;min-height:34px}
+}
+#moments #momentAdd{color:var(--blue);background:color-mix(in srgb,var(--blue) 12%,var(--face))}
+#moments #momentAdd[aria-pressed=true]{color:var(--face);background:var(--blue)}
+#rack .autoEligible{outline:2px dashed var(--blue);outline-offset:3px}
+#rack .autoEligible:hover,#rack .autoEligible:focus-visible{outline-style:solid}
+.autoPrompt{color:var(--blue);font-weight:600}
+@media(max-width:590px){#momentAdd{margin-left:auto}}
+#moments select:not([size]){
+ padding-right:29px;
+ background-image:linear-gradient(45deg,transparent 50%,currentColor 50%),linear-gradient(135deg,currentColor 50%,transparent 50%);
+ background-position:right 15px center,right 10px center;background-size:5px 5px;background-repeat:no-repeat
+}
+.autoWhen{line-height:20px}
+.autoWhen small{display:block;color:var(--dim);font:500 .72rem var(--mono)}
+@media(max-width:370px){#moments select:not([size]){font-size:.72rem;padding-right:21px;background-position:right 11px center,right 6px center}}

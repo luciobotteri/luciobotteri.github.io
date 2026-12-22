@@ -278,8 +278,9 @@ var PMCore = (function(exports) {
 		if (key === "notes" || key === "phrases") return key;
 		return key === "send" ? output : "audio";
 	}
-	function accepts(source, destination, key, target, modulated) {
-		return source === destination || source === "trigger" && key === "notes" && target !== "noteShift" && target !== "ahdsr" || source === "envelope" && (modulated || key === "in" && target === "scope");
+	function accepts(source, destination, key, rule, modulated) {
+		if (rule?.accepts) return rule.accepts.includes(source);
+		return source === destination || source === "trigger" && key === "notes" || source === "envelope" && modulated;
 	}
 	// core/pricing.ts
 	var list = freeze({

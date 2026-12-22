@@ -91,7 +91,7 @@ function configure(m){
  pick.onchange=update;update();
 }
 function setLocale(newLang){
- lang=Object.hasOwn(languages,newLang)?newLang:'en';relabel();
+ lang=Object.hasOwn(languages,newLang)?newLang:'en';relabel();momentsPanel.render();
  document.documentElement.lang=lang==='zh'?'zh-Hans':lang;
  document.title='Possible Music Studio · '+tr('app');$('meta[name=description]').content=tr('siteDescription');
  $('nav').setAttribute('aria-label',tr('app'));$('#desk').setAttribute('aria-label',tr('desk'));

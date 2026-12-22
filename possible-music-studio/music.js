@@ -14,8 +14,12 @@ function triggerOwner(m){
 function signal(m,k){
  return PMCore.portSignal(k,k==='send'?musicTypes.get(endLeaf(m).type)?.signal:undefined);
 }
+function socketRule(m,k){return types[startLeaf(m).type].sockets?.[k]}
+function occupiedInput(m,k,links){
+ return exclusiveInput(k)&&links.some(l=>l.to===m.id&&inputSlot(m,l.port)===inputSlot(m,k));
+}
 function compatible(a,k,b,p){
- return outputPort(k)&&!outputPort(p)&&PMCore.accepts(signal(a,k),signal(b,p),p,startLeaf(b).type,!!modKey(p));
+ return outputPort(k)&&!outputPort(p)&&PMCore.accepts(signal(a,k),signal(b,p),p,socketRule(b,p),!!modKey(p));
 }
 function portDetails(m){
  return Object.entries(portMap(m)).map(([key,[x,y]])=>({
@@ -28,12 +32,13 @@ function readInt(v,min,max){
 }
 // The two physical sockets drive one monophonic contour.
 function inputSlot(m,port){
- return (port==='notes'||port==='fire')&&startLeaf(m).type==='ahdsr'?'fire':port;
+ return socketRule(m,port)?.slot??port;
 }
 function validateEdges(items,links){
  const modules=new Map(items.map(m=>[m.id,m]));
  const incoming=new Set(),degree=new Map(items.map(m=>[m.id,0])),next=new Map();
  for(const l of links){
+  if(!compatible(modules.get(l.from),l.source||'send',modules.get(l.to),l.port))throw Error('wrongSignal');
   if(exclusiveInput(l.port)){
    const key=l.to+':'+inputSlot(modules.get(l.to),l.port);
    if(incoming.has(key))throw Error('input');incoming.add(key);

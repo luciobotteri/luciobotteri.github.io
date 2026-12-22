@@ -47,9 +47,13 @@ function musicRouter(ctx,nodes,clock){
   const now=ctx.currentTime,events=queues.get(n.route.key)||[];
   for(const param of n.params.freq){
    hold(param);
-   if(n.keys?.length)param.setTargetAtTime(pitch(n,n.keys.at(-1).note),now,.009);
+   if(n.keys?.length){
+    const note=n.keys.at(-1).note;
+    if(n.autoPitch)n.autoPitch(param,note,now);else param.setTargetAtTime(pitch(n,note),now,.009);
+   }
    for(const ev of events)if(ev.end>now){
     const played=shifted(n,ev);if(!played)continue;
+    if(n.autoPitch){n.autoPitch(param,played.note,Math.max(ev.time,now),ev.end);continue}
     const freq=pitch(n,played.note);
     if(ev.time<=now)param.setTargetAtTime(freq,now,.009);
     else param.setValueAtTime(freq,ev.time);
@@ -64,7 +68,9 @@ function musicRouter(ctx,nodes,clock){
   const time=Math.max(ctx.currentTime,event.time),duration=end-time;
   if(duration<=0)return;
   if(n.playNote)return n.playNote(event);
-  for(const param of n.params.freq)param.setValueAtTime(pitch(n,note),time);
+  for(const param of n.params.freq){
+   if(n.autoPitch)n.autoPitch(param,note,time,end);else param.setValueAtTime(pitch(n,note),time);
+  }
   const env=n.gate.gain;
   const held=event.time<time?env.value:0;
   env.cancelScheduledValues(time);
@@ -278,7 +284,9 @@ function musicRouter(ctx,nodes,clock){
    const keys=n.keys??=[];
    const key={note:played.note};keys.push(key);
    const soundKey=v=>{
-    for(const param of n.params.freq)param.setTargetAtTime(pitch(n,v),ctx.currentTime,.001);
+    for(const param of n.params.freq){
+     if(n.autoPitch)n.autoPitch(param,v,ctx.currentTime);else param.setTargetAtTime(pitch(n,v),ctx.currentTime,.001);
+    }
     n.gate.gain.setTargetAtTime(.78,ctx.currentTime,.003);
    };
    soundKey(key.note);

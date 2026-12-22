@@ -25,6 +25,8 @@ function decayPoints(curve,emit){
  }
 }
 function buildEnvelope({n,ctx,sources,item}){
+ // Sample timed envelope controls once per strike, including future attacks.
+ if(item.type==='ahdsr')n.atAttack=new Map();
  const source=ctx.createConstantSource(),amount=source.offset;
  source.offset.value=0;sources.push(source);n.out=source;
 
@@ -50,7 +52,12 @@ function buildEnvelope({n,ctx,sources,item}){
  {
   let generation=0;
   function play(event,trigger){
-   const p=envelopeParams(item),peak=event.velocity/127,t=Math.max(ctx.currentTime,event.time);
+   const peak=event.velocity/127,t=Math.max(ctx.currentTime,event.time);
+   let p=envelopeParams(item);
+   if(n.atAttack?.size){
+    p={...p};
+    for(const [key,read] of n.atAttack)p[key]=read(t);
+   }
    const top=t+p.attack/1000,fall=top+p.hold/1000,plateau=fall+p.decay/1000;
    const token=++generation;
    cut(t);
@@ -84,7 +91,7 @@ function envelopeFace(m){
 }
 musicTypes.set('envelope',{signal:'envelope',create:()=>readShape(null,true),read:v=>readShape(v,true),size:()=>[150,112],face:envelopeFace,build:buildEnvelope});
 module('ahdsr','modulators','Activity',baseEnvelope,
- {tone:'blue',ports:{notes:[0,30],fire:[0,46],send:[100,38]}});
+ {tone:'blue',sockets:{notes:{accepts:['notes'],slot:'fire'}},ports:{notes:[0,30],fire:[0,46],send:[100,38]}});
 function envelopeHasNotes(m){
  return patch().links.some(l=>l.to===m.id&&l.port==='notes');
 }

@@ -27,8 +27,8 @@ function module(type,family,ic,p,{group=family,mute,bypass=false,cartridge=false
   get desc(){return family==='beat'&&type!=='arp'?tr('rhythm'):words['desc_'+type]?tr('desc_'+type):Object.keys(p).filter(a=>spec[a]).map(a=>spec[a][0]).join(' · ')}
  };
 }
-module('soundModule','source','Radio',{level:70,tune:0},{cartridge:true,tone:'green',ports:{notes:[0,54],send:[100,54],level:[0,81]}});
-module('noteShift','noteTools','Music',{shiftOct:0,shiftSemi:0,shiftFine:0},{bypass:true,tone:'violet',ports:{notes:[0,54],send:[100,54]}});
+module('soundModule','source','Radio',{level:70,tune:0},{manualOnly:['tune'],cartridge:true,tone:'green',ports:{notes:[0,54],send:[100,54],level:[0,81]}});
+module('noteShift','noteTools','Music',{shiftOct:0,shiftSemi:0,shiftFine:0},{manualOnly:['shiftOct','shiftSemi','shiftFine'],sockets:{notes:{accepts:['notes']}},bypass:true,tone:'violet',ports:{notes:[0,54],send:[100,54]}});
 musicTypes.set('noteShift',{signal:'notes',create:()=>({}),read:()=>({}),
  size:(_,compact)=>[compact?288:320,190],
  face:m=>'<div class="params shiftParams">'+Object.keys(m.p).map(k=>knob(m,k)).join('')+'</div>'});
@@ -36,11 +36,11 @@ module('miniKeys','noteTools','KeyboardMusic',{},{tone:'violet',ports:{send:[100
 module('mix','utility','SlidersVertical',{a:78,b:56},{bypass:true,w:222,h:282});
 module('osc','source','AudioWaveform',{freq:220,shape:'sine',level:70},{h:204});
 module('filter','filters','ListFilter',{cutoff:800,res:2},{bypass:true,h:210});
-module('scope','utility','Activity',{time:2,scale:1},{w:355,h:266,ports:{in:[0,52]}});
+module('scope','utility','Activity',{time:2,scale:1},{w:355,h:266,sockets:{in:{accepts:['audio','envelope']}},ports:{in:[0,52]}});
 module('out','utility','Volume2',{volume:32},{mute:true,w:355,h:150,ports:{in:[0,54],volume:[0,83]}});
 module('lfo','source','Waves',{rate:.5,level:80,shape:'sine'},{group:'modulators',h:204});
 module('unison','source','AudioLines',{freq:165,spread:14});
-module('fm','source','Radio',{freq:220,index:3});
+module('fm','source','Radio',{freq:220,index:3},{manualOnly:['freq','index']});
 module('organ','source','KeyboardMusic',{freq:262,level:60});
 module('bass','source','Guitar',{freq:110,level:65});
 module('pad','source','Music',{freq:147,level:64});
@@ -51,12 +51,12 @@ for(const t of ['high','band','notch','allpass'])module(t,'filters','ListFilter'
 for(const t of ['peak','loweq','higheq'])module(t,'filters','ChartSpline',{center:t==='peak'?1000:t==='loweq'?250:3000,boost:6},{bypass:true,h:210});
 module('echo','fx','Copy',{delay:270,wet:38},{bypass:true});
 module('slap','fx','Timer',{delay:90,wet:42},{bypass:true});
-module('verb','fx','Waves',{size:2.4,wet:34},{bypass:true});
+module('verb','fx','Waves',{size:2.4,wet:34},{manualOnly:['size'],bypass:true});
 for(const [t,rate] of Object.entries({chorus:.8,flanger:.3,phaser:.6,tremolo:4,vibrato:5,autopan:.4}))module(t,'fx','Orbit',{rate,depth:55},{bypass:true});
 module('ring','fx','CircleDot',{freq:80,wet:75},{bypass:true});
-module('saturate','fx','Flame',{drive:28,wet:65},{bypass:true});
-module('fuzz','fx','Zap',{drive:60,wet:55},{bypass:true});
-module('crush','fx','Grid2x2',{bits:5,wet:82},{bypass:true});
+module('saturate','fx','Flame',{drive:28,wet:65},{manualOnly:['drive'],bypass:true});
+module('fuzz','fx','Zap',{drive:60,wet:55},{manualOnly:['drive'],bypass:true});
+module('crush','fx','Grid2x2',{bits:5,wet:82},{manualOnly:['bits'],bypass:true});
 module('compress','utility','SlidersHorizontal',{threshold:-22,ratio:4},{bypass:true});
 module('limit','utility','Gauge',{threshold:-8,release:120},{bypass:true});
 module('gain','utility','Volume2',{boost:3},{bypass:true});

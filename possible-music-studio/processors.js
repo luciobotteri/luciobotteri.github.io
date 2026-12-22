@@ -122,7 +122,7 @@ function makeProcessor(ctx,item,n,gain,sources,ramp,bpm=120){
    n.after.freq=v=>ramp(amount.gain,p.index*v);
   }else if(type==='unison'){
    for(const side of [-1,0,1])bind('spread',voice('sawtooth',1,.33).detune,v=>v*side);
-   n.custom.spread=v=>n.params.spread.forEach((x,i)=>ramp(x,v*(i-1)));
+   n.bindings.spread=n.params.spread.map((param,i)=>({param,convert:v=>v*(i-1)}));
   }else if(type==='organ'){
    [1,2,3,4,6,8].forEach((r,i)=>voice('sine',r,[.46,.21,.17,.08,.05,.03][i]));
   }else if(type==='bass'){
@@ -158,7 +158,7 @@ function makeProcessor(ctx,item,n,gain,sources,ramp,bpm=120){
  if('wet' in p){
   const dry=gain(1-pct(p.wet));input.connect(dry).connect(output);
   wet.gain.value=pct(p.wet);
-  n.custom.wet=v=>{ramp(dry.gain,1-pct(v));ramp(wet.gain,pct(v))};
+  n.bindings.wet=[{param:dry.gain,convert:v=>1-pct(v)},{param:wet.gain,convert:pct}];
  }
  if(type==='verb'){
   const reverb=ctx.createConvolver();reverb.buffer=impulse(ctx,p.size);
@@ -168,13 +168,13 @@ function makeProcessor(ctx,item,n,gain,sources,ramp,bpm=120){
  if(type==='echo'||type==='slap'){
   const d=ctx.createDelay(1.2);bind('delay',d.delayTime,v=>v/1000);
   const tap=delay=>input.connect(delay).connect(wet);
-  tap(d);
+  tap(d);n.bindings.delay=audioBindings(n,'delay');
   // Finite taps avoid feedback loops and allow the graph to release immediately.
   if(type==='echo'){
    for(let i=2;i<=6;i++){
     const tapDelay=ctx.createDelay(7);tapDelay.delayTime.value=p.delay*i/1000;
     input.connect(tapDelay).connect(gain(.49**(i-1))).connect(wet);
-    n.after.delay=((previous,j,delay)=>v=>{previous?.(v);ramp(delay.delayTime,v*j/1000)})(n.after.delay,i,tapDelay);
+    n.bindings.delay.push({param:tapDelay.delayTime,convert:v=>v*i/1000});
    }
   }
   return;
@@ -194,7 +194,8 @@ function makeProcessor(ctx,item,n,gain,sources,ramp,bpm=120){
    amount.connect(pan.pan);input.connect(pan).connect(wet);
  }else if(type==='tremolo'){
    const stage=gain(1-p.depth/200);bind('depth',amount.gain,v=>v/200);
-   n.after.depth=v=>ramp(stage.gain,1-v/200);amount.connect(stage.gain);
+   n.bindings.depth=[...audioBindings(n,'depth'),{param:stage.gain,convert:v=>1-v/200}];
+   amount.connect(stage.gain);
    input.connect(stage).connect(wet);
  }else if(type==='phaser'){
    let stage=input;

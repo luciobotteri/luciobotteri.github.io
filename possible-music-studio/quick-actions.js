@@ -12,7 +12,7 @@ function inspectPort({m,k}){
  const hint=kind==='notes'&&!out&&compatible(m,'trig0',m,k)?'triggerNotes':kind;
  const title=moduleName(m)+' · '+portLabel(m,k);
  const describe=l=>moduleName(byId(out?l.to:l.from))+' · '+portLabel(byId(out?l.to:l.from),out?l.port:l.source||'send');
- const busy=!out&&exclusiveInput(k)&&state.links.some(l=>l.to===m.id&&inputSlot(m,l.port)===inputSlot(m,k));
+ const busy=!out&&occupiedInput(m,k,state.links);
  dialog(title,'<p><b>'+tr(out?'socketOutput':'socketInput')+'</b> · '+tr('socket_'+hint)+'</p>'+
   '<button class="primary" id="connectTo" '+(busy?'disabled':'')+'>'+tr('connectTo')+'</button>'+
   (busy?' <small>'+tr('occupied')+'</small>':'')+

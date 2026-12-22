@@ -11,15 +11,14 @@ function instrumentRegistry(ctx,host,state){
       const port=gain();port.connect(input);port.connect(dry);return port;
     }
     for(const k of Object.keys(n.ins))n.ins[k]=tap(n.ins[k]);
-    n.custom.mode=mode=>{
-      ramp(processed.gain,mode?0:1);
-      ramp(dry.gain,mode==='bypass'?1:0);
-    };
+    n.bindings.mode=[{param:processed.gain,convert:mode=>mode?0:1},
+      {param:dry.gain,convert:mode=>mode==='bypass'?1:0}];
+    n.custom.mode=mode=>{for(const b of n.bindings.mode)ramp(b.param,b.convert(mode))};
     return tap;
   }
   function create(item){
     const sources=[],p=item.p;
-    const n={item,params:{},ins:{},voices:[],transforms:{},custom:{},after:{},sources};
+    const n={item,bindings:{},params:{},ins:{},voices:[],transforms:{},custom:{},after:{},sources};
     if(musicTypes.has(item.type)){
       musicTypes.get(item.type).build?.({ctx,item,n,gain,clock,sources});
     }else if(item.type==='osc'||item.type==='lfo'){
@@ -51,11 +50,12 @@ function instrumentRegistry(ctx,host,state){
         const gate=gain(item.mode==='mute'?0:1);
         n.an.connect(gate);
         n.sink=gate;
-        n.custom.mode=mode=>ramp(gate.gain,mode==='mute'?0:1);
+        n.bindings.mode=[{param:gate.gain,convert:mode=>mode==='mute'?0:1}];
       }else{
         n.an.connect(silent);
       }
     }
+    if(n.voices.length)n.bindings.shape=n.voices.map(voice=>({param:voice.amp.gain,convert:v=>voice.type===v?1:0}));
     if(n.out){
       const sum=n.out,tap=outputSwitch(item,n);
       if(item.type==='mix'){
@@ -126,8 +126,7 @@ function instrumentRegistry(ctx,host,state){
   }
   function update(n,k,v){
     if(n.custom[k]){n.custom[k](v);return}
-    if(k==='shape')for(const voice of n.voices)ramp(voice.amp.gain,voice.type===v?1:0);
-    else for(const param of n.params[k]||[])ramp(param,n.transforms[k]?n.transforms[k](v):[...channels,'level','volume'].includes(k)?v/100:v);
+    for(const {param,convert} of audioBindings(n,k))ramp(param,convert(v));
     n.after[k]?.(v);
   }
   return {nodes,reconcile,update};
