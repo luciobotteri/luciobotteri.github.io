@@ -92,7 +92,7 @@ function automaticPhrase(g,receivers){
  if(chart)chart.innerHTML=graphs(g);
  deskHistory.ignoreDraw(g,receivers);sessionStore.saveCurrent();
 }
-function generateNow(g){
+function generateNow(g,robot=false,record=true){
  if(g.mode==='mute')return notice(tr('mute'));
  const output=generateOutput(g.music);
  if(!output)return notice(tr(g.music.recipe.weights?'noWeights':'badRecipe'));
@@ -101,8 +101,8 @@ function generateNow(g){
  for(const m of targetsOf(g)){
   if(receivePhrase(m,m.music.selected,output,g.music.recipe))changed=true;
  }
- if(changed&&!sound.graph)sound.preview();
- save();
+ if(robot)deskHistory.ignoreDraw(g,targetsOf(g).map(m=>[m]));
+ else {if(changed&&!sound.graph)sound.preview();if(record)save()}
 }
 function recipeName(r){
  return (r.scale==='customScale'?'':tones[r.root]+' ')+tr(r.scale);
@@ -170,7 +170,7 @@ function presetShelf(m){
 function loadPreset(m,id){
  const found=cartridges().find(([key])=>key===id);if(!found)return;
  m.music.presetName=found[1];m.music.recipe=readRecipe(found[2]);
- changeMusic(m);
+ momentsPanel.take(m,'recipe');changeMusic(m);
 }
 function keepPreset(m){
  if(!canKeep())return;
@@ -198,6 +198,10 @@ function editRecipe(m){
   generatorClick(m,b.dataset);
  };
  box.oninput=e=>recipeInput(m,e.target);
+ box.onchange=e=>{
+  const k=e.target.name;
+  if(k&&k!=='presetName'&&!box.querySelector(':invalid'))momentsPanel.take(m,['density','root','min','max'].includes(k)?k:'recipe');
+ };
 }
 function recipeInput(m,field){
  const box=field.closest('.cartridgeBody');if(!box||!field.name)return;
@@ -233,10 +237,10 @@ function recipeInput(m,field){
 function generatorClick(m,d){
  const device=m.music,r=device.recipe;
  switch(d.music){
-  case 'generate':return generateNow(m);
+  case 'generate':return musicalControl(m,'generate',true);
   case 'keepPreset':return keepPreset(m);
-  case 'auto':device.auto=!device.auto;break;
-  case 'protect':device.locks[d.key]=!device.locks[d.key];break;
+  case 'auto':return musicalControl(m,'auto',!device.auto);
+  case 'protect':return musicalControl(m,d.key,!device.locks[d.key]);
   case 'otherLengths':if(extraLengths.has(m))extraLengths.delete(m);else extraLengths.add(m);break;
   case 'lengthChoice':{
    const set=new Set(r.durations),v=+d.value;
@@ -252,12 +256,16 @@ function generatorClick(m,d){
   }
   default:return;
  }
+ if(d.music==='tone'||d.music==='lengthChoice')momentsPanel.take(m,'recipe');
  changeMusic(m);
 }
 musicTypes.set('generator',{signal:'phrases',create:newGenerator,initialize:m=>generateOutput(m.music),read:readGenerator,readRecipe,toPM:recipePM,fromPM:recipeFromPM,
  cartridge:editRecipe,size:()=>[396,334],face:genFace,click:generatorClick});
 
 function initDeviceControls(){
+ rack.addEventListener('change',e=>{
+  if(e.target.dataset.device&&e.target.validity.valid)momentsPanel.take(modOf(e.target),e.target.dataset.device);
+ });
  rack.addEventListener('input',e=>{
   const field=e.target,key=field.dataset.device;
   if(!key||!field.validity.valid)return;

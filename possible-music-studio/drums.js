@@ -169,7 +169,9 @@ function editHit(m,j,i){
  const r=bankLoop(m).rows[j],h=r.hits[i];
  liveForm(escapeName(channelName(r))+' · '+(i+1),checkField('hit','hitOn',h.on)+checkField('lock','lockHit',h.locked)+
   numberField('vel','velocity',h.velocity,1,127)+numberField('chance','chance',h.chance,0,100),f=>{
-   Object.assign(h,{on:f.has('hit'),locked:f.has('lock'),velocity:+f.get('vel'),chance:+f.get('chance')});changeMusic(m);
+   const values={on:f.has('hit'),locked:f.has('lock'),velocity:+f.get('vel'),chance:+f.get('chance')};
+   const k=Object.keys(values).find(k=>values[k]!==h[k]);
+   if(k)musicalControl(m,k+'.'+m.music.selected+'.'+r.channel+'.'+i,values[k]);
   });
 }
 function kitClick(m,d,e){
@@ -177,12 +179,12 @@ function kitClick(m,d,e){
  const c=bankLoop(m),j=+d.rowkey,i=+d.pos,r=c.rows[j];
  switch(d.music){
   case 'row':return editDrumRow(m,j);
-  case 'muteRow':r.mute=!r.mute;break;
+  case 'muteRow':return musicalControl(m,'muteRow.'+m.music.selected+'.'+r.channel,!r.mute);
   case 'addRow':c.rows.push(drumRow(39,countClip(c),availableChannels(c)[0]));break;
   case 'editHit':if(hitEditing.has(m))hitEditing.delete(m);else hitEditing.add(m);redrawMusic(m);return;
   case 'hit':
    if(hitEditing.has(m)||e.shiftKey)return editHit(m,j,i);
-   r.hits[i].on=!r.hits[i].on;break;
+   return musicalControl(m,'on.'+m.music.selected+'.'+r.channel+'.'+i,!r.hits[i].on);
   case 'kit':
    dialog(tr('kit'),drumPresets.map(([label],k)=>`<button class="option" data-kit="${k}">${k===3?tr('emptyKit'):label}</button>`).join('')+'<p>'+tr('drumTip')+'</p>');
    for(const button of all('[data-kit]'))button.onclick=()=>{

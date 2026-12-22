@@ -3,10 +3,13 @@
 const momentsPanel=(()=>{
  let owner,open=false,beat=0,grid=1,armed=false;
  function highlight(){
+  const controls=['generate','loop','chain','protect','soundStep','shift','hit','muteRow','shuffle','turn','turnTo','redraw','lane','auto','muteVoice'];
+  const selectors=controls.map(k=>'[data-music="'+k+'"]').join(',')+',[data-oct],[data-pitch],[data-player],[data-device],[data-hits],[data-free],[data-program],.stepStrip input';
   for(const el of all('#rack .autoEligible'))el.classList.remove('autoEligible');
   if(!armed)return;
-  for(const el of all('#rack .dial,#rack .fader,#rack .quickMode,#rack [data-wave]')){
-   const m=modOf(el),parameter=el.dataset.key||(el.dataset.wave?'shape':'mode');
+  for(const el of rack.querySelectorAll(selectors))el.classList.add('autoEligible');
+  for(const el of all('#rack .dial,#rack .fader,#rack .quickMode,#rack [data-wave],#rack [data-local],#rack [data-set],#rack .steps button')){
+   const m=modOf(el),parameter=el.dataset.local||el.dataset.set||(el.closest('.steps')?'pattern':el.dataset.key)||(el.dataset.wave?'shape':'mode');
    if(deskAction(m,parameter)?.timed&&actionWindow(state,beat,{instrumentId:m.id,parameter})!==null)
     el.classList.add('autoEligible');
   }
@@ -19,9 +22,9 @@ const momentsPanel=(()=>{
   }
   return true;
  }
- function take(m,k){
+ function take(m,k,chosen){
   if(!armed||owner!==state||!canTake(m,k))return false;
-  const action={instrumentId:m.id,parameter:k,value:actionValue(m,k)};
+  const action={instrumentId:m.id,parameter:k,value:chosen===undefined?actionValue(m,k):chosen};
   // Recording another pass at the same address edits its destination.
   const prior=momentAt(state,beat).findLast(a=>addressOf(a)===addressOf(action));
   if(prior?.duration)action.duration=prior.duration;
@@ -42,8 +45,8 @@ const momentsPanel=(()=>{
  function tick(){
   if(!open)return;
   const marker=$('#momentPlayhead');if(!marker)return;
-  const x=(sound.position()-origin())/visible();
-  marker.hidden=!sound.graph||x<0||x>=1;
+  const x=(sound.scorePosition()-origin())/visible();
+  marker.hidden=!sound.score.running||x<0||x>=1;
   if(!marker.hidden)marker.style.left=x*100+'%';
  }
  function ruler(modules){
@@ -59,7 +62,7 @@ const momentsPanel=(()=>{
     const key=addressOf(action);
     if(!addresses.has(key))addresses.set(key,addresses.size);
     const y=addresses.get(key)%4;
-    titles.push(displayName(m)+' · '+caption(action.parameter));
+    titles.push(displayName(m)+' · '+caption(action.parameter,m));
     dashes.push('<i class="autoDash" style="--tone:'+color(m)+';top:'+(38+7*y)+'px;left:'+left+'%;width:'+((action.duration||0)*width)+'%"></i>');
    }
    if(left>=0)spots.push('<button data-at="'+moment.beat+'" title="'+escapeName(titles.join(' · '))+'" aria-label="'+
@@ -70,21 +73,34 @@ const momentsPanel=(()=>{
   return '<div id="momentRuler" style="--small:'+grid*width+'%;--large:'+4*width+'%" role="slider" tabindex="0" aria-label="'+tr('autoPosition')+'" aria-valuemin="0" aria-valuemax="'+lastBeat+'" aria-valuenow="'+beat+'" aria-valuetext="'+timeName(beat)+'">'+
    ticks+dashes.join('')+'<i class="autoCursor" style="left:'+(beat-first)*width+'%"></i>'+spots.join('')+'<i id="momentPlayhead" hidden></i></div>';
  }
- function caption(k){return k==='mode'?tr('autoMode'):parameterName(k)}
+ function caption(k,m){return deskAction(m,k)?.caption||(k==='mode'?tr('autoMode'):k==='running'?tr('runLocal'):k==='reset'?tr('resetLocal'):parameterName(k))}
  function option(v,name,on){return '<option value="'+v+'" '+(on?'selected':'')+'>'+name+'</option>'}
  function row(a,i,m,stored){
   if(!m)return '';
   const k=a.parameter,rule=deskAction(m,k);
   if(!rule?.timed)return '';
-  const name=moduleName(m),label=name+' · '+caption(k);
-  const title='<span class="autoTarget" style="--tone:'+color(m)+'">'+icon(types[m.type].ic)+'<b title="'+label+'">'+name+'</b><small>'+caption(k)+'</small>'+(stored?icon('Archive'):'')+'</span>';
+  const name=moduleName(m),label=name+' · '+caption(k,m);
+  const title='<span class="autoTarget" style="--tone:'+color(m)+'">'+icon(types[m.type].ic)+'<b title="'+label+'">'+name+'</b><small>'+caption(k,m)+'</small>'+(stored?icon('Archive'):'')+'</span>';
   const remove='<button class="autoDelete" title="'+tr('autoDelete')+'" aria-label="'+tr('autoDelete')+' · '+label+'" data-drop-action>'+icon('Trash2')+'</button>';
   const siblings=momentAt(state,beat).filter(b=>addressOf(a)===addressOf(b));
   const max=actionWindow(state,beat,a);
-  const kind=rule.choices?'<span class="autoKind">'+tr('autoSet')+'</span>':
+  const kind=rule.choices||rule.discrete?'<span class="autoKind">'+tr('autoSet')+'</span>':
    '<select aria-label="'+tr('autoKind')+'" data-change="kind" '+(siblings.length>1||!max?'disabled':'')+'>'+
     option('set',tr('autoSet'),!a.duration)+option('ramp',tr('autoRamp'),a.duration)+'</select>';
-  const value=rule.choices?'<select data-change="choice" aria-label="'+label+'">'+rule.choices.map(v=>option(v,k==='mode'?modeLabel(v):tr(v),a.value===v)).join('')+'</select>':
+  function choiceText(v){
+   if(k==='mode')return modeLabel(v);
+   if(k==='loop')return String.fromCharCode(65+v);
+   if(k==='program')return gmPrograms[v];
+   if(k==='bank')return gmCartridges[v].title;
+   if(k==='lane.0'||k==='lane.1'||k==='lane.2')return v?'On':'Off';
+   if(k.startsWith('mapping.'))return v===null?tr('followDrum'):kitName(v);
+   if(k==='division'||k.startsWith('division.'))return '1/'+v;
+   if(typeof v==='boolean')return v?'On':'Off';
+   return typeof v==='number'?v:escapeName(tr(v));
+  }
+  const value=rule.snapshot?'<span>'+escapeName(a.value.name||a.value.recipe.kind)+'</span>':
+   rule.command&&rule.choices.length===1?'<span>'+rule.caption+'</span>':
+   rule.choices?'<select data-change="choice" aria-label="'+label+'">'+rule.choices.map(v=>option(v,choiceText(v),a.value===v)).join('')+'</select>':
    '<label><input aria-label="'+label+'" type="number" step="any" min="'+rule.min+'" max="'+rule.max+'" value="'+a.value+'" data-change="value">'+rule.unit+'</label>';
   const duration=a.duration?'<label><input data-change="duration" type="number" min=".0625" max="'+max/4+'" step=".0625" value="'+a.duration/4+'" aria-label="'+tr('autoLength')+'">'+tr(a.duration===4?'autoOneBar':'autoBars')+'</label>':'';
   const start=a.duration&&siblings.length===1?'<button data-add-start>'+tr('autoStart')+'</button>':'';
@@ -106,7 +122,7 @@ const momentsPanel=(()=>{
   toggle.setAttribute('aria-expanded',String(open));
   toggle.innerHTML=icon(open?'ChevronDown':'ChevronUp')+tr('autoTitle');
   $('#momentSummary').textContent=moments.length?tr('autoTotal',moments.length,moments.reduce((n,m)=>n+m.actions.length,0)):'';
-  $('#momentTools').hidden=$('#momentBody').hidden=!open;
+  $('#scoreDeck').hidden=$('#momentTools').hidden=$('#momentBody').hidden=!open;
   if(!open)return;
   const modules=activeMusic(state.items),enabled=activeMusic(active());
   $('#momentTools').innerHTML='<label>'+tr('autoGrid')+'<select id="momentGrid">'+[1,.5,.25].map(step=>option(step,'1/'+4/step,grid===step)).join('')+'</select></label>'+
@@ -133,7 +149,7 @@ const momentsPanel=(()=>{
   const line=field.closest('[data-action-index]');if(!line)return;
   const a=momentAt(state,beat)[+line.dataset.actionIndex],copy={...a};
   switch(field.dataset.change){
-   case 'choice':copy.value=field.value;break;
+   case 'choice':copy.value=deskAction(activeMusic(state.items).get(a.instrumentId),a.parameter).choices[field.selectedIndex];break;
    case 'kind':
     if(field.value==='set')delete copy.duration;
     else copy.duration=Math.min(4,actionWindow(state,beat,a));

@@ -3,7 +3,7 @@
 
 const modulation = {freq: 1000, level: 1, cutoff: 6000, volume: 1};
 // The output chain and the transport belong to the running session.
-function audioHost(ctx,state,offline,offset){
+function audioHost(ctx,state,offline,offset,muted=false){
   const clock=timeline(ctx,state,offline,offset);
   const gain=(v=1)=>{const g=ctx.createGain();g.gain.value=v;return g};
   const ramp=(param,v)=>offline?param.value=v:param.setTargetAtTime(v,ctx.currentTime,.009);
@@ -14,10 +14,10 @@ function audioHost(ctx,state,offline,offset){
     limit.curve=Float32Array.from({length:4097},(_,i)=>.68*Math.tanh((i/2048-1)*1.6));
     bus.connect(dc).connect(gain(.65)).connect(limit).connect(master).connect(ctx.destination);
     silent.connect(ctx.destination);
-    ramp(master.gain,1);
+    if(!muted)ramp(master.gain,1);
   }
-  function stop(){
-    clock.stop();ramp(master.gain,0);
+  function stop(crossfade){
+    clock.stop();if(!crossfade)ramp(master.gain,0);
     setTimeout(()=>{master.disconnect();silent.disconnect()},100);
   }
   return {clock,gain,ramp,bus,silent,master,stop};
@@ -101,13 +101,13 @@ function audioCables(ctx,host){
   }
   return {edges,depth,reconcile,clear,add,remove,retiring};
 }
-function circuit(ctx,state,offline=false,offset=0,manual=false){
-  const host=audioHost(ctx,state,offline,offset);
-  const {clock,bus}=host;
+function circuit(ctx,state,offline=false,offset=0,manual=false,options={}){
+  const host=audioHost(ctx,state,offline,offset,options.muted||options.reset);
+  const {clock,bus}=host;clock.resuming=offset>0;
   const registry=instrumentRegistry(ctx,host,state),{nodes}=registry;
   const cables=audioCables(ctx,host),scopes=[];
   const music=musicRouter(ctx,nodes,clock);
-  const player=manual?null:automationPlayer(ctx,clock,state,nodes,music);
+  const player=manual?null:automationPlayer(ctx,clock,state,nodes,music,options.score);
   let bpm=state.bpm,first=true;
   function refreshRoutes(){
     const enabled=state.items.filter(m=>m.active);
@@ -121,7 +121,7 @@ function circuit(ctx,state,offline=false,offset=0,manual=false){
     scopes.length=0;
     for(const [id,n] of nodes)if(n.an&&!n.sink)scopes.push(id);
     const tempo=bpm!==state.bpm;
-    if(first)clock.rebase(offset,offline?0:.035);
+    if(first)clock.rebase(offset,offline?0:options.reset ? .008 : .035);
     else if(rewind||state.bpm!==bpm){
       if(rewind)clock.rebase(0,.01);else clock.tempo();
       for(const n of nodes.values()){
@@ -131,7 +131,7 @@ function circuit(ctx,state,offline=false,offset=0,manual=false){
       bpm=state.bpm;
     }
     music.reconcile(enabled,links,first,rewind,tempo);
-    player?.sync(first||rewind,tempo,first?offset:rewind?0:clock.now());
+    player?.sync(first||rewind,tempo);
     cables.reconcile(audioPaths(enabled,links,nodes,bus),first,feed);
     if(offline&&first&&scopes.length){
       const merge=ctx.createChannelMerger(scopes.length);
@@ -149,23 +149,24 @@ function circuit(ctx,state,offline=false,offset=0,manual=false){
       if(manual&&(patterns[n.item.type]||['white','pink','brown','lfo'].includes(n.item.type)))n.custom.mode('mute');
       n.start();
     }
-    if(!manual)clock.start();
+    clock.resuming=false;
+    if(!manual&&(!first||!options.score))clock.start();
     first=false;
   }
   reconcile();
   return {
-    scopes,nodes,clock,host,cables,player,reconcile,refreshRoutes,keyDown:music.keyDown,
-    update(id,k,v){
+    scopes,nodes,clock,host,cables,player,music,reconcile,refreshRoutes,keyDown:music.keyDown,
+    update(id,k,v,robot=false){
       const n=nodes.get(id);
       if(!n){if(k==='depth')cables.depth(id,v);return}
       if(n.item.type==='rack'){reconcile();return}
-      if(player?.override(id,k,v))return;
+      if(!robot&&player?.override(id,k,v))return;
       if(k==='freq'&&n.route)music.retune(n);
       else registry.update(n,k,v);
       if(k==='mode'&&musicTypes.has(n.item.type))refreshRoutes();
     },
-    fade(){
-      music.stop();host.stop();
+    fade(crossfade=false){
+      music.stop();host.stop(crossfade);
       for(const n of nodes.values())n.release?.();
       setTimeout(cables.clear,100);
     }
@@ -173,21 +174,74 @@ function circuit(ctx,state,offline=false,offset=0,manual=false){
 }
 class Sound {
   constructor(state,notice){
-    this.offset=0;this.state=state;this.notice=notice;this.frozen=new Map();this.generation=0;
+    this.score={running:false,beat:0};this.offset=0;this.state=state;this.notice=notice;this.frozen=new Map();this.generation=0;
   }
+  get powered(){return !!this.graph&&!this.suspended}
   position(){return this.graph?.clock.now()??this.offset}
+  scorePosition(){return this.graph?.player?.clock.now()??this.score.beat}
+  moveScore(running,rewind=false){
+    if(this.graph)this.graph.player.move(running,rewind);
+    else{
+      this.score.running=running;
+      if(rewind)this.score.beat=0;
+    }
+  }
+  monitor(muted){
+    this.muted=muted;
+    if(this.graph){
+      const gain=this.graph.host.master.gain;
+      gain.cancelScheduledValues(this.ctx.currentTime);
+      this.graph.host.ramp(gain,muted?0:1);
+    }
+  }
+  async powerOff(){
+    if(!this.powered)return;
+    await this.ctx.suspend();
+    this.suspended=true;
+    this.graph?.player?.reflect();
+    this.offset=this.position();
+  }
+  resetStudio(){
+    const old=this.graph;
+    this.score.beat=0;this.score.resume=false;this.offset=0;this.frozen.clear();
+    if(!old)return;
+    old.player?.reflect();
+    endKeyboardAudio();
+    if(this.suspended){
+      old.host.master.disconnect();old.fade();this.graph=null;
+      return;
+    }
+    // A single reset replaces all delay lines, voices and phase origins.
+    // Keep the old signal until the new sources share a start frame.
+    const next=circuit(this.ctx,this.state,false,0,false,{reset:true,muted:this.muted,score:this.score});
+    const edge=Math.max(this.ctx.currentTime,next.clock.timeAt(0));
+    for(const [graph,to] of [[old,0],[next,this.muted?0:1]]){
+      const p=graph.host.master.gain;
+      p.cancelScheduledValues(edge);
+      p.setValueAtTime(p.value,edge);
+      p.linearRampToValueAtTime(to,edge+.006);
+    }
+    this.graph=next;old.fade(true);next.clock.start();
+  }
   async start(){
     endKeyboardAudio();
     this.ctx ||= new (window.AudioContext||window.webkitAudioContext)();
     await this.ctx.resume();
-    this.graph=circuit(this.ctx,this.state,false,this.offset);
+    this.suspended=false;
+    if(this.graph){
+      this.graph.clock.start();return
+    }
+    this.graph=circuit(this.ctx,this.state,false,this.offset,false,{muted:this.muted,score:this.score});
+    this.graph.clock.start();
     this.generation++;
   }
   stop(pause=false){
     endKeyboardAudio();
     const beat=this.position();
-    this.graph?.player?.reflect(beat);
+    this.graph?.player?.reflect();
+    this.score={running:false,beat:0};this.suspended=false;
     this.offset=pause?beat:0;
+    if(this.ctx?.state==="suspended")this.graph?.host.master.disconnect();
     this.graph?.fade();this.graph=null;
     if(this.state===state&&state.automation&&sessionStore.current?.()?.patch===state)sessionStore.saveCurrent();
     this.preview();
@@ -203,8 +257,8 @@ class Sound {
     if(adding)cables.add(cablePath(link,nodes));
     else cables.remove(link.id);
   }
-  update(id,k,v){
-    if(this.graph)this.graph.update(id,k,v);
+  update(id,k,v,robot=false){
+    if(this.graph)this.graph.update(id,k,v,robot);
     else if(keyboardGraph)keyboardGraph.update(id,k,v);
     else this.preview();
   }

@@ -103,7 +103,7 @@ function endAudition(){
 }
 async function auditionKit(m,key){
  endAudition();
- if(key===null||sound.graph||m.mode==='mute')return;
+ if(!window.workshop||sound.suspended||key===null||sound.graph||m.mode==='mute')return;
  const mix=m.music.voices[key]||defaultKitMix(),id=auditionId;
  if(mix.mute||!mix.volume)return;
  try{
@@ -142,7 +142,7 @@ function changeKit(m,d){
   const form=liveForm(tr('channel')+' '+channel+' · '+tr('voice'),
    '<div class="pmWide voiceChoices">'+choices+'</div>',f=>{
     m.music.mapping[channel-1]=f.get('key')===''?null:+f.get('key');
-    commit();
+    momentsPanel.take(m,'mapping.'+(channel-1));commit();
     if(!sound.graph)auditionKit(m,kitRows(m)[channel-1].key);
    });
   const selected=form.querySelector(':checked');
@@ -151,13 +151,13 @@ function changeKit(m,d){
  }else if(key!==null){
   const v=m.music.voices[key]||defaultKitMix();
   if(d.music==='muteVoice'){
-   m.music.voices[key]={...v,mute:!v.mute};commit();
+   musicalControl(m,'mute.'+key,!v.mute);
   }else if(d.music==='voiceMix'){
    const slider=(k,min)=>`<div class="pmWide mixSlider"><div class="fieldTitle"><label for="field-${k}">${tr(k)}</label>${termHelp(k)}</div><output>${v[k]}%</output>
     <input type="range" id="field-${k}" name="${k}" min="${min}" max="100" value="${v[k]}"></div>`;
    liveForm(kitName(key),slider('volume',0)+slider('pan',-100),(form,target)=>{
     target.parentElement.querySelector('output').textContent=target.value+'%';
-    m.music.voices[key]={...v,volume:+form.get('volume'),pan:+form.get('pan')};commit();
+    m.music.voices[key]={...v,volume:+form.get('volume'),pan:+form.get('pan')};momentsPanel.take(m,target.name+'.'+key);commit();
    });
   }
  }

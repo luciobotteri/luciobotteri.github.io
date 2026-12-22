@@ -15,9 +15,9 @@ function readMoments(raw,items){
   const clean=actions.map(({instrumentId,parameter,value,duration})=>{
    const rule=deskAction(modules.get(instrumentId),parameter);
    if(!rule?.timed||!validAction(rule,value))throw Error('action');
-   const a={instrumentId,parameter,value};
+   const a={instrumentId,parameter,value:rule.snapshot?{name:value.name,recipe:readRecipe(value.recipe)}:value};
    if(duration!==undefined){
-    if(rule.choices||!beatValue(duration)||!duration||duration+beat>lastBeat)throw Error('duration');
+    if(rule.choices||rule.discrete||!beatValue(duration)||!duration||duration+beat>lastBeat)throw Error('duration');
     a.duration=duration;
    }
    const key=addressOf(a),event=key+(duration?':ramp':':set');
@@ -59,7 +59,7 @@ function pruneMoments(project){
  const modules=activeMusic(project.items);
  let changed=false;
  for(const m of project.automation){
-  const keep=m.actions.filter(a=>deskAction(modules.get(a.instrumentId),a.parameter)?.timed);
+  const keep=m.actions.filter(a=>validAction(deskAction(modules.get(a.instrumentId),a.parameter),a.value));
   if(keep.length!==m.actions.length){m.actions=keep;changed=true}
  }
  if(changed){

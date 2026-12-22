@@ -48,7 +48,10 @@ const deskHistory=(()=>{
   if(owner!==state)return;
   if(reference!==base){reference=base;baselineItems=activeMusic(base.items)}
   const copy=baselineItems.get(m.id);
-  if(copy&&copy.type===m.type)writeAction(copy,key,value);
+  if(copy&&copy.type===m.type){
+   if(deskAction(m,key)?.musical)copy.music=structuredClone(m.music);
+   else writeAction(copy,key,value);
+  }
  }
  function ignoreDraw(g,receivers){
   if(state!==owner)return;
@@ -91,6 +94,7 @@ const deskHistory=(()=>{
     const old=definitions(base.items).find(o=>o.id===m.id);
     if(!old||old.type!==m.type)continue;
     for(const k of Object.keys(m.p))if(m.p[k]!==old.p[k])sound.update(m.id,k,m.p[k]);
+    if(m.paused!==old.paused&&hasTransport(m))sound.graph?.music.control(m);
     if(old.mode!==m.mode)sound.update(m.id,'mode',m.mode||'');
     if(m.type==='soundModule')for(const k of ['bank','program'])if(old.music[k]!==m.music[k])sound.update(m.id,k,m.music[k]);
    }

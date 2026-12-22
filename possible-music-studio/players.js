@@ -15,11 +15,10 @@ function initPlayers(){
  });
  rack.addEventListener('change',e=>{
   const field=e.target,key=field.dataset.player;
+  if(field.matches('[data-hits]'))momentsPanel.take(modOf(field),'hits');
   if(!key)return;
   const m=modOf(field);
-  m.music[key]=typeof m.music[key]==='number'?Number(field.value):field.value;
-  if(field.value==="pulseRandom")m.music.order=shuffledSteps();
-  changeMusic(m);
+  musicalControl(m,key,typeof m.music[key]==='number'?Number(field.value):field.value);
  });
 }
 function liveFace(m){
@@ -54,7 +53,7 @@ function liveTick(context){
 function livePaint(m,{note,external,jump}){
  const unit=$('#m'+m.id+' .pmLive');if(!unit)return;
  const graph=unit.querySelector('svg.lawPlot'),line=graph.querySelector('line'),dot=graph.querySelector('circle');
- const d=m.music,r=d.recipe,phase=sound.position()%d.cycle/d.cycle;
+ const d=m.music,r=d.recipe,phase=(sound.graph?.music.transports.get(m.id)?.position()||0)%d.cycle/d.cycle;
  const contour=r.kind==='Contour',x=contour?26+phase*280:phase*312;
  graph.classList.add('running');
  for(const k of ['x1','x2'])line.setAttribute(k,x);
@@ -126,9 +125,8 @@ musicTypes.set('rhythmPulse',{
  face:rhythmFace,size:()=>[386,266],paint:paintPulse,
  click(m,b){
   const d=m.music;
-  if(b.music==='shuffle'){d.order=shuffledSteps();d.distribution='pulseRandom'}
-  else d.turn=b.music==='turnTo'?+b.pos:(d.turn+1)%16;
-  changeMusic(m);
+  if(b.music==='shuffle')return musicalControl(m,'shuffle',true);
+  musicalControl(m,'turn',b.music==='turnTo'?+b.pos:(d.turn+1)%16);
  },
  pulse({tick,item,time,trigger}){
   if(tick%2)return;
@@ -168,10 +166,9 @@ musicTypes.set('interplay',{
  face:interplayFace,size:()=>[396,306],
  click(m,b){
   const d=m.music;
-  if(b.music==='lane')d.silent[b.lane]^=1;
-  if(b.music==='redraw')d.rolls=drawRolls();
-  if(b.music==='auto')d.auto=!d.auto;
-  changeMusic(m);
+  if(b.music==='lane')return musicalControl(m,'lane.'+b.lane,d.silent[b.lane]^1);
+  if(b.music==='redraw')return musicalControl(m,'redraw',true);
+  if(b.music==='auto')musicalControl(m,'auto',!d.auto);
  },
  pulse({tick,item,time,trigger,offline}){
   if(tick%2)return;

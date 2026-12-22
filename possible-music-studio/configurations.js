@@ -98,7 +98,7 @@ function factorySettings(m){
 function resetForStorage(m){
  removeLinks(m.id);m.active=false;
  installSettings(m,checkedSettings(m,factorySettings(m)),false);
- for(const child of definitions([m]))delete child.mode;
+ for(const child of definitions([m])){delete child.mode;delete child.paused}
 }
 function rackDefaults(m){
  if(!m.items)return '';

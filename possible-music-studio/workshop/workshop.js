@@ -2,7 +2,7 @@
 const $=q=>document.querySelector(q);
 const frame=$('iframe');
 let api,items,details,selected='noteShift',count=2,section='Generale';
-const tabs=['Generale','Parametri','Porte','Prezzi','Dati'];
+const tabs=['Generale','Parametri','Porte','Prezzi','Dati','Automation'];
 const html=value=>String(value).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
 const row=(label,value)=>'<div class="row"><span>'+html(label)+'</span><span>'+html(value)+'</span></div>';
 const badge=t=>'<span class="tag" style="--tone:var(--'+t.tone+')">'+api.icon(t.icon)+'</span>';
@@ -102,6 +102,10 @@ function sheet(){
    '<h2>Traduzioni</h2>'+api.translations(d.id).map(t=>'<details><summary>'+html(t.name)+' · '+html(t.title||'—')+'</summary><p>'+html(t.description||'Descrizione dai parametri')+'</p></details>').join('')+
    '<h2>Scheda tecnica · JSON</h2>'+json(d);
  }else if(section==='Parametri')sheet.innerHTML=composition||parameters(d);
+ else if(section==='Automation'){
+  sheet.innerHTML=composition||'<h2>Automation</h2><p>Each row shows the supported gesture. Repeated controls use one example step or channel.</p>'+
+    api.actions(d.id,count).map(a=>row(a.label,a.kind)).join('');
+ }
  else if(section==='Porte')sheet.innerHTML=composition||ports(d);
  else if(section==='Prezzi'){
   sheet.innerHTML=row('Acquisto',credits(d.price))+row('Rivendita',credits(d.resale))+composition+

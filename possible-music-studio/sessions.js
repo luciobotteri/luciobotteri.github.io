@@ -127,7 +127,7 @@ const sessionStore=(()=>{
   drag=null;pointers.clear();cancelCatalogDrag();
   editors.length=0;selection.clear();selecting=false;
   if(row)book.current=row.id;
-  state=row?row.patch:guest||initial();sound.state=state;sound.offset=0;transportView();
+  state=row?row.patch:guest||initial();sound.state=state;sound.offset=0;sound.score={running:false,beat:0};sound.suspended=false;transportView();
   sound.frozen.clear();balance();setTab('desk');deskHistory.reset();
   const v=state.view;
   if(v&&v.small===compact){

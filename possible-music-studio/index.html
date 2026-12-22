@@ -14,51 +14,51 @@
 <link rel="icon" type="image/svg+xml" sizes="any" href="studio.svg?v=live1">
 <link rel="apple-touch-icon" sizes="180x180" href="studio-180.png">
 <meta property="og:image" content="https://luciobotteri.github.io/possible-music-studio/studio-512.png">
-<link rel="stylesheet" href="style.css?v=moments1">
+<link rel="stylesheet" href="style.css?v=power1">
 <script>document.documentElement.dataset.theme=matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light'</script>
-<script defer src="generated/core.js?v=moments1"></script>
+<script defer src="generated/core.js?v=power1"></script>
 <script defer src="icons.js"></script>
-<script defer src="generated/locales.js?v=moments1"></script>
-<script defer src="languages.js?v=loc1"></script>
-<script defer src="term-help.js?v=live1"></script>
-<script defer src="music.js?v=moments1"></script>
-<script defer src="modules.js?v=moments1"></script>
-<script defer src="panels.js?v=live1"></script>
-<script defer src="groups.js?v=bench2"></script>
-<script defer src="processors.js?v=moments1"></script>
-<script defer src="instruments.js?v=moments1"></script>
-<script defer src="audio.js?v=moments1"></script>
-<script defer src="catalog.js?v=moments1"></script>
+<script defer src="generated/locales.js?v=power1"></script>
+<script defer src="languages.js?v=power1"></script>
+<script defer src="term-help.js?v=power1"></script>
+<script defer src="music.js?v=power1"></script>
+<script defer src="modules.js?v=power1"></script>
+<script defer src="panels.js?v=power1"></script>
+<script defer src="groups.js?v=power1"></script>
+<script defer src="processors.js?v=power1"></script>
+<script defer src="instruments.js?v=power1"></script>
+<script defer src="audio.js?v=power1"></script>
+<script defer src="catalog.js?v=power1"></script>
 <script defer src="cloud-config.js"></script>
-<script defer src="phrase-controls.js?v=loc1"></script>
-<script defer src="sequencer.js?v=bench3"></script>
-<script defer src="routing.js?v=moments1"></script>
-<script defer src="cartridges.js?v=live1"></script>
-<script defer src="performance.js?v=live1"></script>
-<script defer src="generator.js?v=bench2"></script>
-<script defer src="players.js?v=loc1"></script>
-<script defer src="drums.js?v=bench3"></script>
-<script defer src="envelope.js?v=moments1"></script>
-<script defer src="drum-kit.js?v=groups2"></script>
-<script defer src="rhythm-format.js?v=live1"></script>
-<script defer src="mounts.js?v=bench2"></script>
-<script defer src="library.js?v=bench2"></script>
-<script defer src="sound-engine.js?v=live1"></script>
-<script defer src="sound-module.js?v=ahdsr1"></script>
-<script defer src="factory.js?v=live1"></script>
-<script defer src="history.js?v=moments1"></script>
-<script defer src="configurations.js?v=bench3"></script>
-<script defer src="layout.js?v=bench3"></script>
-<script defer src="quick-actions.js?v=moments1"></script>
-<script defer src="actions.js?v=moments1"></script>
-<script defer src="moments.js?v=moments1"></script>
-<script defer src="automation-player.js?v=moments1"></script>
-<script defer src="automation.js?v=moments1"></script>
-<script defer src="studio.js?v=moments1"></script>
-<script defer src="pitch-wheel.js?v=bench3"></script>
-<script defer src="mode-wheel.js?v=toggle1"></script>
-<script defer src="sessions.js?v=bench2"></script>
-<script defer src="account.js?v=bench2"></script>
+<script defer src="phrase-controls.js?v=power1"></script>
+<script defer src="sequencer.js?v=power1"></script>
+<script defer src="routing.js?v=power1"></script>
+<script defer src="cartridges.js?v=power1"></script>
+<script defer src="performance.js?v=power1"></script>
+<script defer src="generator.js?v=power1"></script>
+<script defer src="players.js?v=power1"></script>
+<script defer src="drums.js?v=power1"></script>
+<script defer src="envelope.js?v=power1"></script>
+<script defer src="drum-kit.js?v=power1"></script>
+<script defer src="rhythm-format.js?v=power1"></script>
+<script defer src="mounts.js?v=power1"></script>
+<script defer src="library.js?v=power1"></script>
+<script defer src="sound-engine.js?v=power1"></script>
+<script defer src="sound-module.js?v=power1"></script>
+<script defer src="factory.js?v=power1"></script>
+<script defer src="history.js?v=power1"></script>
+<script defer src="configurations.js?v=power1"></script>
+<script defer src="layout.js?v=power1"></script>
+<script defer src="quick-actions.js?v=power1"></script>
+<script defer src="actions.js?v=power1"></script>
+<script defer src="moments.js?v=power1"></script>
+<script defer src="automation-player.js?v=power1"></script>
+<script defer src="automation.js?v=power1"></script>
+<script defer src="studio.js?v=power1"></script>
+<script defer src="pitch-wheel.js?v=power1"></script>
+<script defer src="mode-wheel.js?v=power1"></script>
+<script defer src="sessions.js?v=power1"></script>
+<script defer src="account.js?v=power1"></script>
 </head>
 <body>
 <header>
@@ -66,17 +66,15 @@
  <nav aria-label="Studio"><button data-tab="desk" aria-pressed="true"><i data-i="Cable"></i>Banco</button><button data-tab="store"><i data-i="ShoppingBag"></i>Shop</button><button data-tab="shelf"><i data-i="Archive"></i>Armadio</button></nav>
  <div class="status">
  <span id="cash" title="Saldo virtuale"></span><label class="locale"><i data-i="Globe"></i><span id="langCode"></span><select id="lang"></select></label><button id="theme" class="square"></button>
- <button id="audio" aria-pressed="false"></button>
+
  <button id="account"></button>
  </div>
 </header>
 <div id="transport">
  <div class="deck">
+  <button id="audio" aria-pressed="false"></button><button id="monitor"></button>
   <button id="rewind"><svg class="ico" viewBox="0 0 24 24"><path d="M5 5v14M19 5 8 12l11 7z"/></svg></button>
-  <button id="play"></button>
-  <button id="halt"><svg class="ico" viewBox="0 0 24 24"><rect x="5" y="5" width="14" height="14" fill="currentColor" rx="2"/></svg></button>
-  <output id="position">001.1</output>
-  <label><input id="bpm" min="1" max="300" step="1" type="number" inputmode="numeric" aria-label="BPM">BPM</label>
+  <i id="pulseLamp" aria-hidden="true"></i><label><input id="bpm" min="1" max="300" step="1" type="number" inputmode="numeric" aria-label="BPM">BPM</label>
  </div>
  <div id="musicTools"></div>
  <div id="pmFocus" hidden></div>
@@ -101,6 +99,11 @@
 <section id="moments" aria-labelledby="momentsToggle">
  <div id="momentHead">
   <button id="momentsToggle" aria-expanded="false" aria-controls="momentBody"></button>
+  <div class="deck" id="scoreDeck" hidden>  <button id="scoreRewind"><svg class="ico" viewBox="0 0 24 24"><path d="M5 5v14M19 5 8 12l11 7z"/></svg></button>
+  <button id="play"></button>
+  <button id="halt"><svg class="ico" viewBox="0 0 24 24"><rect x="5" y="5" width="14" height="14" fill="currentColor" rx="2"/></svg></button>
+  <output id="position">001.1</output>
+</div>
   <span id="momentSummary"></span><div id="momentTools" hidden></div>
   <button id="momentAdd" hidden></button>
  </div>

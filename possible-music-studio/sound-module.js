@@ -41,7 +41,7 @@ function editSoundBank(m){
  box.onchange=e=>{
   if(!e.target.matches('[data-bank]'))return;
   m.music.bank=e.target.value;
-  bankRetries.delete(m);
+  momentsPanel.take(m,'bank');bankRetries.delete(m);
   redrawMusic(m);
   updateBank(m);
  };
@@ -57,11 +57,7 @@ function retryBank(m){
  updateBank(m);
 }
 function setProgram(m,p){
- m.music.program=(p+128)%128;
- const face=$('#m'+m.id+' .soundFace');
- face.querySelector('[data-program]').value=m.music.program;
- face.querySelector('.gmInfo small').textContent=gmCaption(m.music.program);
- sound.update(m.id,'program',m.music.program);save();
+ musicalControl(m,'program',(p+128)%128);
 }
 musicTypes.set('soundModule',{
  signal:'audio',create:()=>({bank:'fluid-mono-2.312',program:0}),
@@ -96,6 +92,7 @@ function releaseKey(id){
  if(!liveKeys.size&&keyboardGraph)keyboardIdle=setTimeout(endKeyboardAudio,Math.max(4500,...[...keyboardGraph.nodes.values()].map(n=>(n.item?.p.envRelease||0)+100)));
 }
 async function pressKey(id,button){
+ if(!sound.powered&&!window.workshop)return;
  if(liveKeys.get(id)?.button===button)return;
  releaseKey(id);clearTimeout(keyboardIdle);
  const item=modOf(button),press={button};
@@ -118,8 +115,7 @@ function initPlayableKeys(){
   if(d.gm)setProgram(modOf(b),modOf(b).music.program+(+d.gm));
   if('reload' in d)retryBank(modOf(b));
   if(d.oct){
-   const m=modOf(b);endKeyboardAudio();m.music.octave=clamp(m.music.octave+(+d.oct),-1,8);
-   redrawMusic(m);save();
+   const m=modOf(b);endKeyboardAudio();musicalControl(m,'octave',clamp(m.music.octave+(+d.oct),-1,8));
   }
  });
  rack.addEventListener('pointerdown',e=>{

@@ -1,5 +1,34 @@
 'use strict';
-// One timeline per transport. Its position is expressed in quarter notes.
+// The grid measures quarter notes. Each running instrument owns its origin.
+function hasTransport(m){
+ const spec=musicTypes.get(m.type);
+ return !!(spec?.play||spec?.pulse||Object.hasOwn(patterns,m.type));
+}
+function gridSize(m){
+ const d=m.music||{};
+ return 4/(d.division||d.loops?.[d.selected]?.division||16);
+}
+function localTransport(m,clock){
+ let running=!m.paused,base=0,start=0;
+ // Fresh purchases join the next grid line, not an arbitrary step in a song.
+ if(!clock.resuming&&!clock.offline&&clock.now()>0){
+  const step=gridSize(m);start=Math.ceil(clock.now()/step)*step;
+ }
+ function position(beat=clock.now()){return base+(running?Math.max(0,beat-start):0)}
+ function change(reset=false,beat=clock.now()){
+  const step=gridSize(m),active=!m.paused;
+  if(!reset&&active===running)return false;
+  base=reset?0:Math.ceil(position(beat)/step-1e-6)*step;
+  start=Math.ceil(beat/step-1e-6)*step;
+  running=active;
+  return true;
+ }
+ function tick(beat,resolution){
+  if(!running||beat<start-1e-6)return;
+  return Math.round(position(beat)/resolution);
+ }
+ return {change,tick,position};
+}
 // Clock state lives outside saved sessions, except for tempo.
 const musicTypes=new Map();
 const {outputPort,exclusiveInput}=PMCore;
@@ -88,7 +117,8 @@ function timeline(ctx,project,offline,offset){
   seek(now());tracks.set(id,{schedule,seek,priority});
  }
  function tick(){
-  const until=offline?ctx.length/ctx.sampleRate/period:now()+.085/period;
+  if(!offline&&ctx.state==="suspended")return;
+  const until=offline?ctx.length/ctx.sampleRate/period:Math.min(api.beforeTick?.()??Infinity,now()+.085/period);
   // Interleave the lookahead by 32nd, so a later generation cannot
   // overwrite a phrase before earlier attacks have been scheduled.
   const entries=[...tracks.values()].sort((a,b)=>a.priority-b.priority);
@@ -97,19 +127,20 @@ function timeline(ctx,project,offline,offset){
   for(const entry of entries)entry.schedule(until);
  }
  function start(){
+  if(!offline&&ctx.state==="suspended")return;
   tick();
-  if(!offline&&tracks.size&&!timer)timer=setInterval(tick,20);
+  if(!offline&&!timer)timer=setInterval(tick,12);
  }
  function untrack(id){
   tracks.delete(id);views.delete(id);
-  if(!tracks.size){clearInterval(timer);timer=null}
+
  }
- function clear(){for(const id of tracks.keys())untrack(id)}
- return {track,untrack,now,timeAt,beatAt,tempo,rebase,start,views,offline,tracks,clear,stop:clear};
+ function clear(){clearInterval(timer);timer=null;for(const id of tracks.keys())untrack(id)}
+ const api={track,untrack,now,timeAt,beatAt,tempo,rebase,start,views,offline,tracks,clear,stop:clear};return api;
 }
 function transportView(){
- const active=!!sound.graph;
- for(const [id,k] of [['rewind','rewind'],['halt','halt'],['play',active?'pauseClock':'runClock']]){
+ const active=sound.score.running;
+ for(const [id,k] of [['rewind','resetStudio'],['scoreRewind','rewind'],['halt','halt'],['play',active?'pauseClock':'runClock']]){
   const el=$('#'+id);el.title=tr(k);el.setAttribute('aria-label',el.title);
  }
  $('#play').setAttribute('aria-pressed',String(active));
@@ -118,22 +149,45 @@ function transportView(){
  $('#bpm').value=state.bpm;clockDisplay();
 }
 function clockDisplay(){
- const beat=Math.floor(sound.position()),out=$('#position');
+ const beat=Math.floor(sound.scorePosition()),out=$('#position');
  const label=String(Math.floor(beat/4)+1).padStart(3,'0')+'.'+(beat%4+1);
  if(out.textContent!==label)out.textContent=label;
+ $('#pulseLamp').classList.toggle('lit',sound.powered&&sound.position()%1<.15);
  refreshKitViews();
  if(sound.graph)for(const [id,view] of sound.graph.clock.views){
   const m=byId(id);if(m)musicTypes.get(m.type)?.paint?.(m,view);
  }
 }
 function initClock(){
- $('#play').onclick=()=>toggleAudio(true);
- $('#halt').onclick=()=>{endKeyboardAudio();if(sound.graph)toggleAudio();else{sound.offset=0;transportView()}};
- $('#rewind').onclick=()=>{sound.offset=0;sound.sync(true);clockDisplay()};
+ rack.addEventListener('click',e=>{
+  const b=e.target.closest('[data-local]');if(!b)return;
+  const m=modOf(b),key=b.dataset.local;
+  if(!momentsPanel.canTake(m,key))return;
+  performAction(m,key,key==='running'?!!m.paused:true);
+  if(!momentsPanel.take(m,key))save();
+ });
+ function move(run,restart){sound.moveScore(run,restart);transportView();momentsPanel.tick()}
+ $('#play').onclick=()=>move(!sound.score.running,false);
+ $('#halt').onclick=()=>move(false,true);
+ $('#scoreRewind').onclick=()=>move(sound.score.running,true);
+ $('#rewind').onclick=()=>{sound.resetStudio();resetPlayheads();paint();transportView()};
  $('#bpm').onchange=e=>{
   const bpm=clamp(Math.round(+e.target.value||state.bpm),1,300);
   if(state.bpm!==bpm){state.bpm=bpm;sound.sync();save()}
   e.target.value=bpm;
  };
  $('#bpm').onkeydown=e=>{if(e.key==='Enter')e.target.blur()};
+}
+
+function transportKeys(m){
+ if(!hasTransport(m))return '';
+ const key=(action,label,path,pressed='')=>'<button class="localKey" data-local="'+action+'" title="'+tr(label)+'" aria-label="'+tr(label)+'" '+pressed+'><svg class="ico" viewBox="0 0 24 24"><path d="'+path+'"/></svg></button>';
+ return '<span class="localKeys">'+key('running','runLocal','M6 4v16l13-8Z','aria-pressed="'+!m.paused+'"')+key('reset','resetLocal','M5 5v14M19 5 8 12l11 7z')+'</span>';
+}
+function setTransport(m,key,value){
+ writeAction(m,key,value);
+ sound.graph?.music.control(m,key==='reset');
+ const unit=$('#m'+m.id);
+ unit?.querySelector('[data-local=running]')?.setAttribute('aria-pressed',String(!m.paused));
+ if(key==='reset'&&unit&&m.music)redrawMusic(m);
 }

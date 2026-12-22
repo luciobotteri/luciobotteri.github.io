@@ -72,19 +72,21 @@ function makeProcessor(ctx,item,n,gain,sources,ramp,bpm=120){
  const pct=v=>v/100;
  if(type in patterns){
   n.out=gain();bind('level',n.out.gain,pct);
-  const gates=[];
+  const gates=[],run=gain(item.paused?0:1);
+  run.connect(n.out);
+  let paused=!!item.paused;
   for(let i=0;i<8;i++){
    const player=ctx.createBufferSource(),gate=gain(p.pattern&(1<<i)?1:0);
    player.buffer=percussion(ctx,type,i);player.loop=true;
    player.pmPattern=p.tempo/240;
-   bind('tempo',player.playbackRate,v=>v/120*bpm/120);
-   player.connect(gate).connect(n.out);sources.push(player);gates.push(gate);
+   bind('tempo',player.playbackRate,v=>paused?0:v/120*bpm/120);
+   player.connect(gate).connect(run);sources.push(player);gates.push(gate);
   }
   n.setBpm=value=>{
    bpm=value;
    for(const rate of n.params.tempo){
     rate.cancelScheduledValues(ctx.currentTime);
-    rate.setValueAtTime(p.tempo/120*bpm/120,ctx.currentTime);
+    rate.setValueAtTime(paused?0:p.tempo/120*bpm/120,ctx.currentTime);
    }
   };
   // Buffer sources are one-shot. On an explicit rewind replace only the
@@ -93,11 +95,26 @@ function makeProcessor(ctx,item,n,gain,sources,ramp,bpm=120){
    for(const [i,old] of sources.entries()){
     const src=ctx.createBufferSource();
     src.buffer=old.buffer;src.loop=true;src.pmPattern=p.tempo/240;
-    src.playbackRate.value=p.tempo/120*bpm/120;
+    src.playbackRate.value=paused?0:p.tempo/120*bpm/120;
     old.stop(when);src.connect(gates[i]);src.start(when);
     sources[i]=src;n.params.tempo[i]=src.playbackRate;
    }
   };
+  n.runPattern=(reset,when)=>{
+   const changed=paused!==!!item.paused;
+   paused=!!item.paused;
+   const at=paused?ctx.currentTime:Math.max(ctx.currentTime,when);
+   if(changed){
+    run.gain.cancelScheduledValues(ctx.currentTime);
+    run.gain.setTargetAtTime(paused?0:1,at,.003);
+    for(const rate of n.params.tempo){
+     rate.cancelScheduledValues(ctx.currentTime);
+     rate.setValueAtTime(paused?0:p.tempo/120*bpm/120,at);
+    }
+   }
+   if(reset)n.rewind(at);
+  };
+  n.custom.tempo=v=>{if(!paused)for(const rate of n.params.tempo)ramp(rate,v/120*bpm/120)};
   n.custom.pattern=bits=>gates.forEach((g,i)=>ramp(g.gain,bits&(1<<i)?1:0));return;
  }
  if(['pink','white','brown'].includes(type)){

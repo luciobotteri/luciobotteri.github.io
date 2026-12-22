@@ -62,6 +62,9 @@ function redrawLaw(m){
  }
 }
 function initSurfaces(){
+ document.addEventListener('change',e=>{
+  if(e.target.matches('[data-free]'))momentsPanel.take(owner(e.target),'freedom');
+ });
  const owner=el=>el.closest('#cartridgeEditor')?.source||modOf(el);
  document.addEventListener('input',e=>{
   if(!e.target.matches('[data-free]'))return;
@@ -93,6 +96,6 @@ function initSurfaces(){
   }
   svg.setPointerCapture(e.pointerId);paintPoint(e);
   svg.onpointermove=ev=>{if(ev.pointerId===e.pointerId)paintPoint(ev)};
-  svg.onlostpointercapture=()=>{svg.onpointermove=null;save()};
+  svg.onlostpointercapture=()=>{svg.onpointermove=null;momentsPanel.take(m,'recipe');save()};
  },true);
 }

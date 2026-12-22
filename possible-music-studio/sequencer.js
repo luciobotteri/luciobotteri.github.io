@@ -231,8 +231,7 @@ function canShift(clip,delta){
 function transposeLoop(m,delta){
  const clip=bankLoop(m);
  if(!canShift(clip,delta))return;
- for(const note of clip.notes)note.value+=delta;
- changeMusic(m);
+ musicalControl(m,'transpose',delta);
 }
 function seqFace(m){
  const clip=bankLoop(m),start=getPage(clip)*8;
@@ -304,6 +303,13 @@ function editStep(m,i){
  $('#m'+m.id+' button[data-index="'+i+'"]')?.focus({preventScroll:true});
 }
 function initStepControls(){
+ rack.addEventListener('change',e=>{
+  const strip=e.target.closest('.stepStrip');
+  if(strip&&e.target.validity.valid){
+   const m=modOf(strip);
+   momentsPanel.take(m,e.target.name+'.'+m.music.selected+'.'+strip.dataset.index);
+  }
+ });
 rack.addEventListener('input',e=>{
  const field=e.target,strip=field.closest('.stepStrip');
  if(!strip||!field.validity.valid)return;
@@ -335,7 +341,9 @@ function configureLoop(m){
  const form=liveForm(tr('loopSetup'),`<label class="pmWide">${tr('sequence')}<input type="text" name="name" maxlength="80" value="${escapeName(loopText(m))}"></label>`+
  numberField('count','steps',countClip(c),1,c.kind==='drums'?128:64)+selectField('division','speed',c.division,(c.kind==='drums'?[2,4,8,16,32,64]:[2,4,8,16,32]).map(v=>[v,'1/'+v]))+
  checkField('chain','chain',bank.chain),f=>{
+  const previous=c.division;
   c.name=f.get('name').trim();c.division=+f.get('division');bank.chain=f.has('chain');
+  if(previous!==c.division)momentsPanel.take(m,'division.'+bank.selected);
   const count=+f.get('count');
   if(count!==countClip(c)){
    if(c.kind==='seq')c.notes=Array.from({length:count},(_,i)=>original.notes[i]||noteAt(60,true));
@@ -362,17 +370,17 @@ function musicClick(e){
  if(action==='recipe'||action==='bank')return musicTypes.get(m.type).cartridge(m);
  if(!m.music.loops)return musicTypes.get(m.type).click?.(m,d);
  const c=bankLoop(m);
- if(action==='loop'){m.music.selected=+d.loop;changeMusic(m)}
+ if(action==='loop')musicalControl(m,'loop',+d.loop);
  else if(action==='addLoop')appendClip(m,musicTypes.get(m.type).empty(c));
- else if(action==='chain'){m.music.chain=!m.music.chain;changeMusic(m)}
+ else if(action==='chain')musicalControl(m,'chain',!m.music.chain);
  else if(action==='configure')configureLoop(m);
  else if(action==='prev'||action==='next'){
   const pages=Math.ceil(countClip(c)/pageSteps(c));pageIndex.set(c,(getPage(c)+pages+(action==='next'?1:-1))%pages);redrawMusic(m);
  }
  else if(action==='protect'||action==='soundStep'){
   const n=c.notes[+(d.key??d.step)];
-  if(action==='protect')n.locked=!n.locked;else n.isPause=!n.isPause;
-  changeMusic(m);
+  const k=action==='protect'?'locked':'isPause';
+  musicalControl(m,k+'.'+m.music.selected+'.'+(d.key??d.step),!n[k]);
  }
  else if(action==='note')editStep(m,+d.index);
  else if(action==='shift')transposeLoop(m,+d.delta);

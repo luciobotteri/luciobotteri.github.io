@@ -3,6 +3,32 @@
 // destinations whose source changed need their pending automation replaced.
 function musicRouter(ctx,nodes,clock){
  let routes,players=new Map();
+ const transports=new Map();
+ function control(item,reset=false,beat=clock.now()){
+  if(Object.hasOwn(patterns,item.type)){
+   const when=clock.timeAt(Math.ceil(beat*2-1e-6)/2);
+   nodes.get(item.id)?.runPattern?.(reset,when);
+   return;
+  }
+  const t=transports.get(item.id);
+  if(!t?.change(reset,beat))return;
+  heads.delete(item);
+  const memory=memories.get(item);
+  if(memory)for(const key of Object.keys(memory))delete memory[key];
+  const track=clock.tracks.get(item.id);
+  track?.seek(beat);clock.views.delete(item.id);
+  for(const [key,q] of queues)if(key.startsWith(item.id+':')){
+   for(const e of q)if(e.time>=ctx.currentTime)cancel(e);
+   queues.delete(key);
+   for(const n of nodes.values()){
+    if(n.route?.key===key){
+     if(n.playNote)n.silence();
+     else if(n.gate)setVoice(n,n.route,false);
+    }
+    if(n.driver===key)n.cancelPulses?.();
+   }
+  }
+ }
  const queues=new Map(),memories=new WeakMap();
  function prune(queue){
   for(let i=queue.length-1;i>=0;i--)if(queue[i].end<=ctx.currentTime)queue.splice(i,1);
@@ -124,7 +150,8 @@ function musicRouter(ctx,nodes,clock){
   if(note==null)for(const [id,route] of routes.pulses)if(route.key===key){
    const attack=musicTypes.get(route.env.type).attack;
    if(attack){
-    const beat=event.beat,seconds=clock.timeAt(beat+.125)-time;
+    if(route.env.paused)continue;
+    const beat=transports.get(id)?.position(event.beat)??event.beat,seconds=clock.timeAt(event.beat+.125)-time;
     attack({item:route.env,time,seconds,trigger,beat,memory:memories.get(route.env)});
    }else nodes.get(id).fire(event);
   }
@@ -196,17 +223,25 @@ function musicRouter(ctx,nodes,clock){
  }
  function register(item){
   if(item.type==='generator')return registerGenerator(item);
+  const transport=localTransport(item,clock);
+  transports.set(item.id,transport);
+  function local(step,fn,priority){
+   clock.track(item.id,step,null,(i,...args)=>{
+    const tick=transport.tick(i*step,step);
+    if(tick!==undefined)return fn(tick,...args);
+   },priority);
+  }
   const pulse=musicTypes.get(item.type).pulse;
   if(pulse){
    const memory={};memories.set(item,memory);
-   return clock.track(item.id,.125,null,(tick,time,seconds)=>pulse({
+   return local(.125,(tick,time,seconds)=>pulse({
     item,tick,time,seconds,memory,trigger,beat:tick/8,offline:clock.offline,external:routes.pulses.has(item.id)
    }),musicTypes.get(item.type).attack?2:1);
   }
-  resumeMelody(item);
+  if(!item.paused&&clock.resuming)resumeMelody(item);
   const player=musicTypes.get(item.type).play;
   const resolution=item.type==='drums'?2:1;
-  clock.track(item.id,.125/resolution,null,(i,time,seconds)=>{
+  local(.125/resolution,(i,time,seconds)=>{
    if(item.type==='seq')return melodyTick(item,i,time,seconds);
    const bank=item.music;
    const {index,pos}=locateLoop(bank,i/resolution),clip=bank.loops[index];
@@ -219,8 +254,8 @@ function musicRouter(ctx,nodes,clock){
  function reconcile(items,links,initial,reset,tempo){
   routes=musicRoutes(items,links);
   const next=new Map(leaves(items).filter(m=>musicTypes.get(m.type)?.play||musicTypes.get(m.type)?.pulse||(!clock.offline&&m.type==="generator")).map(m=>[m.id,m]));
-  for(const id of players.keys())if(!next.has(id))clock.untrack(id);
-  for(const [id,item] of next)if(!players.has(id))register(item);
+  for(const id of players.keys())if(!next.has(id)){clock.untrack(id);transports.delete(id)}
+  for(const [id,item] of next)if(!players.has(id))register(item);else control(item,reset);
   players=next;
   for(const [key,queue] of queues){
    prune(queue);
@@ -300,5 +335,5 @@ function musicRouter(ctx,nodes,clock){
   }
   return ()=>releases.forEach(fn=>fn());
  }
- return {reconcile,retune,stop,keyDown};
+ return {reconcile,retune,stop,keyDown,control,transports};
 }

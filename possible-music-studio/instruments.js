@@ -82,7 +82,7 @@ function instrumentRegistry(ctx,host,state){
       const beat=clock.now(),time=Math.max(ctx.currentTime,clock.timeAt(beat));
       for(const src of sources){
         if(src.pmPattern)src.start(time,beat*src.pmPattern%2);
-        else src.start();
+        else src.start(time);
       }
     };
     n.release=()=>{

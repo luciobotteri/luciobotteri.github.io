@@ -139,6 +139,7 @@ document.addEventListener('keydown',e=>{
  }
 },true);
 window.workshop=Object.freeze({
+ actions:(type,count)=>registry.get(type).assembly?[]:actionCatalog(factory.configured(1,type,1,count)),
  categories:()=>groups.map(id=>[id,tr(id)]),
  listen,silence,focusPart,swapVoice,examples:examples.map(({build,...entry})=>entry),
  starterMix:()=>Object.values(registry.get("mix").p).map(n=>n+"%").join(" / "),

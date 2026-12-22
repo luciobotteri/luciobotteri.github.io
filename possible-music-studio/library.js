@@ -192,7 +192,7 @@ function demoDialog(){
   if(member)sessionStore.addRecord(tr('musicDemo'),patch);
   else{
    if(sound.graph)sound.stop();
-   clearTimeout(viewTimer);sound.state=state=patch;sound.offset=0;sound.frozen.clear();
+   clearTimeout(viewTimer);sound.state=state=patch;sound.offset=0;sound.score={running:false,beat:0};sound.suspended=false;sound.frozen.clear();
    setTab('desk');deskHistory.reset();balance();transportView();audioLabel();
   }
   toggleAudio();
