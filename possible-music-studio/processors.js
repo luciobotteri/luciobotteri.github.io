@@ -148,6 +148,7 @@ function makeProcessor(ctx,item,n,gain,sources,ramp,bpm=120){
   return;
  }
  const input=n.ins.in=gain(),output=n.out=gain();
+ if(type==='tape'||type==='tapePro')return makeTape(ctx,item,n,gain,sources,input,output);
  if(type in filters){
   const f=ctx.createBiquadFilter();f.type=filters[type];
   if('cutoff' in p){
@@ -229,4 +230,65 @@ function makeProcessor(ctx,item,n,gain,sources,ramp,bpm=120){
    if(type!=='vibrato'){input.connect(gain(.55)).connect(output);wet.gain.value=.45}
    input.connect(d).connect(wet);
  }
+}
+
+// Wear moves the same eight controls as Tape Pro. Every mapping is affine
+// so panel gestures and scheduled linear ramps use identical units.
+function makeTape(ctx,item,n,gain,sources,input,output){
+ function bind(key,param,amount,base=0){
+  const control=item.type==='tape'?'wear':key,convert=v=>base+amount*v/100;
+  param.value=convert(item.p[control]);
+  (n.bindings[control]??=[]).push({param,convert});
+ }
+ function loop(buffer){
+  const src=ctx.createBufferSource();
+  src.buffer=buffer;src.loop=true;sources.push(src);return src;
+ }
+ input.channelCount=2;input.channelCountMode='explicit';
+ const dry=gain(),colour=gain(),shape=ctx.createWaveShaper(),tone=ctx.createBiquadFilter();
+ shape.curve=Float32Array.from({length:4097},(_,i)=>.65*Math.tanh(2.6*(i/2048-1)));
+ shape.oversample='none';
+ bind('saturation',dry.gain,-1,1);bind('saturation',colour.gain,1);
+ tone.type='highshelf';tone.frequency.value=3100;bind('dullness',tone.gain,-18);
+ input.connect(dry).connect(tone);input.connect(shape).connect(colour).connect(tone);
+
+ // Non-negative, slowly varying read delay. Zero depth means zero delay.
+ const transport=ctx.createDelay(.05);
+ tone.connect(transport);
+ function motion(key,depth,freqs){
+  const mix=gain(),dc=ctx.createConstantSource();
+  dc.offset.value=1;sources.push(dc);dc.connect(mix);
+  freqs.forEach((hz,i)=>{
+   const osc=ctx.createOscillator();osc.frequency.value=hz;sources.push(osc);
+   osc.connect(gain([.58,.27,.15][i])).connect(mix);
+  });
+  bind(key,mix.gain,depth);mix.connect(transport.delayTime);
+ }
+ motion('wow',.008,[.54,.87,1.31]);motion('flutter',.00042,[6.7,10.9,14.4]);
+
+ const noise=ctx.createBuffer(2,ctx.sampleRate*3,ctx.sampleRate),rand=randomSource(3847);
+ for(let c=0;c<2;c++){
+  const data=noise.getChannelData(c);
+  for(let i=0;i<data.length;i++)data[i]=rand();
+ }
+ const hp=ctx.createBiquadFilter(),hiss=gain(),level=gain();
+ hp.type='highpass';hp.frequency.value=1800;bind('hiss',hiss.gain,.012);
+ transport.connect(level);loop(noise).connect(hp).connect(hiss).connect(level);
+ // Short smooth losses of contact, with silence at both loop boundaries.
+ const dips=ctx.createBuffer(1,8000*23,8000),data=dips.getChannelData(0),depth=gain();
+ for(let i=4800;i<data.length-1000;i+=Math.floor(15200+rand()*10500)){
+  const length=Math.floor(500+rand()*350),amount=.68+.3*rand();
+  for(let j=0;j<length;j++)data[i+j]=-amount*Math.sin(Math.PI*j/length)**2;
+ }
+ bind('dropouts',depth.gain,1);loop(dips).connect(depth).connect(level.gain);
+
+ const split=ctx.createChannelSplitter(2),join=ctx.createChannelMerger(2),lfo=ctx.createOscillator();
+ lfo.frequency.value=.23;sources.push(lfo);level.connect(split);
+ for(let c=0;c<2;c++){
+  const side=gain(),balance=gain(),direct=gain(),cross=gain();
+  bind('drift',balance.gain,c?.22:-.22);lfo.connect(balance).connect(side.gain);
+  bind('bleed',direct.gain,-.32,1);bind('bleed',cross.gain,.32);
+  split.connect(side,c);side.connect(direct).connect(join,0,c);side.connect(cross).connect(join,0,1-c);
+ }
+ join.connect(output);
 }

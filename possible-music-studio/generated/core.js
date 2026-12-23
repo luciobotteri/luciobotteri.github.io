@@ -27,6 +27,51 @@ var PMCore = (function(exports) {
 	}
 	// core/parameters.ts
 	var ranges = {
+		wear: [
+			0,
+			100,
+			"%"
+		],
+		saturation: [
+			0,
+			100,
+			"%"
+		],
+		dullness: [
+			0,
+			100,
+			"%"
+		],
+		wow: [
+			0,
+			100,
+			"%"
+		],
+		flutter: [
+			0,
+			100,
+			"%"
+		],
+		hiss: [
+			0,
+			100,
+			"%"
+		],
+		dropouts: [
+			0,
+			100,
+			"%"
+		],
+		drift: [
+			0,
+			100,
+			"%"
+		],
+		bleed: [
+			0,
+			100,
+			"%"
+		],
 		attack: [
 			1,
 			4e3,
@@ -315,6 +360,8 @@ var PMCore = (function(exports) {
 		peak: 24,
 		loweq: 24,
 		higheq: 24,
+		tape: 22,
+		tapePro: 42,
 		echo: 26,
 		slap: 18,
 		verb: 36,

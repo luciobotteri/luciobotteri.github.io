@@ -846,6 +846,10 @@ button.termHelp:is(:hover,:focus-visible){color:var(--blue);background:var(--wel
 .ahControls .dial{width:47px;height:47px}
 .ahControls .keyGate{align-self:center;text-align:center;color:var(--dim);font:13px/1.6 var(--mono)}
 .compact .ahControls{grid-template-columns:repeat(3,1fr)}
+.ahControls.tapePanel{grid-template-columns:repeat(4,1fr);row-gap:16px}
+.ahControls.tapeWear{grid-template-columns:1fr auto 1fr;align-items:start;text-align:center}
+.tapeWear>span{margin-top:24px;color:var(--dim);font-size:13px}
+.tapeWear .dial{width:64px;height:64px}
 .compact .ahDisplay>div{gap:50px}
 .ahControls .value>span{display:flex;align-items:center;font-size:12px}
 .ahControls button.termHelp{height:20px;width:19px}

@@ -362,6 +362,8 @@ function contents(m){
  const p=m.p;
  if(musicTypes.has(m.type))return musicTypes.get(m.type).face(m);
  switch(m.type){
+ case 'tape':return '<div class="ahControls tapeWear"><span>'+tr('tapeClean')+'</span>'+knob(m,'wear',false,undefined,true)+'<span>'+tr('tapeWorn')+'</span></div>';
+ case 'tapePro':return '<div class="ahControls tapePanel">'+Object.keys(types.tapePro.p).map(k=>knob(m,k,false,undefined,true)).join('')+'</div>';
  case 'rack':return rackFace(m);
  case 'lfo':case 'osc':return waveButtons(p)+'<div class="params">'+knob(m,m.type==='osc'?'freq':'rate')+knob(m,'level')+'</div>';
  case 'mix':return '<div class="pair'+(m.inputs>2?' multi':'')+'">'+inputs(m).map(k=>knob(m,k,true)).join('')+'</div>';

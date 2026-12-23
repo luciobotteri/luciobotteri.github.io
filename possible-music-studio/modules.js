@@ -49,6 +49,8 @@ for(const t of ['white','pink','brown'])module(t,'source','ChartNoAxesColumn',{l
 for(const [t,bits] of Object.entries(patterns))module(t,'beat',t==='arp'?'ListMusic':t==='hat'?'Disc':'Drum',{tempo:120,level:60,pattern:bits},{gestureControls:['tempo'],group:t==='arp'?'noteTools':'beat',h:216,w:335});
 for(const t of ['high','band','notch','allpass'])module(t,'filters','ListFilter',{cutoff:800,res:2},{bypass:true,h:210});
 for(const t of ['peak','loweq','higheq'])module(t,'filters','ChartSpline',{center:t==='peak'?1000:t==='loweq'?250:3000,boost:6},{bypass:true,h:210});
+module('tape','fx','Disc',{wear:40},{bypass:true,w:280,h:182});
+module('tapePro','fx','Disc',{saturation:40,dullness:40,wow:40,flutter:40,hiss:40,dropouts:40,drift:40,bleed:40},{bypass:true,w:422,h:302});
 module('echo','fx','Copy',{delay:270,wet:38},{bypass:true});
 module('slap','fx','Timer',{delay:90,wet:42},{bypass:true});
 module('verb','fx','Waves',{size:2.4,wet:34},{gestureControls:['size'],bypass:true});
@@ -119,7 +121,7 @@ function dimensions(m,compact){
  }
  if(m.type==='mix'&&m.inputs>2)return [compact?250:310,87+m.inputs*38];
  const t=types[m.type];
- if(!compact)return [t.w,t.h];
+ if(!compact||m.type==='tape'||m.type==='tapePro')return [t.w,t.h];
  if(m.type in patterns)return [294,219];
  if(m.type==='scope'||m.type==='spectrum')return [422,170];
  return ({osc:[186,201],mix:[180,201],out:[180,201]})[m.type]||[240,t.h>=200?224:171];
