@@ -13,8 +13,7 @@ function downloadPM(title,documentData){
 }
 const maxProjectBytes=16*1024*1024;
 let guestProjectName='';
-async function exportProject(){
- const name=sessionStore.current()?.title||guestProjectName||'Session';
+async function exportProject(name=sessionStore.current()?.title||guestProjectName||'Session'){
  try{
   const doc={format:'pm-studio',version:2,name,patch:encodeRecord(state)};
   importDocument(doc);
@@ -24,7 +23,8 @@ async function exportProject(){
   const a=document.createElement('a');a.href=URL.createObjectURL(file);
   a.download=name.replace(/[^\p{L}\p{N} _.-]/gu,'_').slice(0,80)+'.pms';
   document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),30000);
- }catch{notice(tr('badFile'))}
+  return true;
+ }catch{notice(tr('badFile'));return false}
 }
 async function readProjectText(file){
  if(file.size>maxProjectBytes+65536)throw Error('size');
@@ -217,4 +217,68 @@ function initMusicTools(){
   if(cmd==='session')exportProject();
   if(cmd==='login')$('#account').click();
  });
+}
+
+// Shared patch builder for the Workshop and new sessions.
+function rehearsal(bpm=104){
+ const project={items:[],links:[],next:1,bpm,cash:0};
+ function add(type,x=0,y=0,params={},count=2){
+  const n=1+project.items.filter(m=>m.type===type).length;
+  const m=factory.purchase(project.next++,type,n,count);
+  Object.assign(m,{x,y,cx:x,cy:y});Object.assign(m.p,params);
+  project.items.push(m);
+  return m;
+ }
+ function wire(a,b,port='in',source='send',depth){
+  const l={id:project.next++,from:a.id,to:b.id,port,source};
+  if(depth!=null)l.depth=depth;
+  tuneCable(l,b);project.links.push(l);
+  return b;
+ }
+ function melody(m,values=[60,67,63,70,65,63,58,55]){
+  bankLoop(m).notes=values.map(n=>noteAt(Math.abs(n),n<0));
+  return m;
+ }
+ function output(m,x=0,y=0){return wire(m,add('out',x,y,{volume:22}))}
+ return {project,add,wire,melody,output};
+}
+
+function starterPatch(kind){
+ const {project,add,wire,output}=rehearsal(kind==='band'?100:120);
+ function phrase(y,program,min,max,division,level,name){
+  const g=add('generator',0,y),seq=wire(g,add('seq',456,y),'phrases');
+  const voice=wire(seq,add('soundModule',936,y,{level}),'notes');
+  voice.music.program=program;
+  if(name)voice.alias=name;
+  const device=g.music,clip=bankLoop(seq);
+  Object.assign(device.recipe,{min,max,density:100});
+  delete device.presetName;
+  clip.division=division;
+  clip.notes=generateOutput(device).map(n=>({...n,locked:false}));
+  clip.recipe=structuredClone(device.recipe);
+  return voice;
+ }
+ if(kind==='empty')add('out');
+ else if(kind==='piano')output(phrase(0,0,48,72,8,70),1380,80);
+ else if(kind==='synth'){
+  const live=add('generatorLive',0,186),mix=add('mix',840,258,{},3);
+  for(const [i,shape] of ['sawtooth','triangle','square'].entries()){
+   const osc=add('osc',460,260*i,{shape,freq:[220,221,110][i],level:[52,48,26][i]});
+   wire(live,osc,'notes');tuneCable(project.links.at(-1),osc,220);
+   wire(osc,mix,channels[i]);
+  }
+  const low=wire(mix,add('filter',1130,255,{cutoff:1150,res:4}));
+  const tape=wire(low,add('tape',1500,270,{wear:23}));
+  wire(tape,add('scope',1840,60));output(tape,1840,390);
+ }else if(kind==='band'){
+  const mix=add('mix',1390,655,{},4);
+  const gap=phone()?574:415;
+  wire(phrase(0,73,60,79,8,46,'Lead'),mix,'a');
+  wire(phrase(gap,24,48,60,8,51,'Rhythm'),mix,'b');
+  wire(phrase(2*gap,48,36,55,4,43,'Strings'),mix,'c');
+  const drum=add('drums',0,3*gap),kit=wire(drum,add('drumKit',936,3*gap),'kitIn');
+  wire(kit,mix,'d');output(mix,1700,690);
+ }else throw Error('Unknown template');
+ project.cash=99999;
+ return readPatch(project);
 }

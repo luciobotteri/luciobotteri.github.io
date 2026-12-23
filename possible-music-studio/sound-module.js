@@ -67,12 +67,14 @@ musicTypes.set('soundModule',{
  },
  cartridge:editSoundBank,face:soundFace,size:()=>[384,298],build:buildSoundModule
 });
+const pianoLetters='AWSEDFTGYHUJK';
+let computerKeys=null;
 function keysFace(m){
  const oct=m.music.octave,base=(oct+1)*12;
- const key=(step,black,at)=>'<button data-play="'+(base+step)+'" aria-label="'+pitchName(base+step)+'" class="'+(black?'sharp':'natural')+'" style="left:'+at+'%">'+(step%12===0?pitchName(base+step):'')+'</button>';
+ const key=(step,black,at)=>'<button data-play="'+(base+step)+'" aria-label="'+pitchName(base+step)+'" class="'+(black?'sharp':'natural')+'" style="left:'+at+'%">'+'<span>'+pianoLetters[step]+'</span>'+(step%12===0?pitchName(base+step):'')+'</button>';
  const naturals=[0,2,4,5,7,9,11,12].map((s,i)=>key(s,false,i*12.5)).join('');
  const sharps=[1,3,6,8,10].map((s,i)=>key(s,true,[1,2,4,5,6][i]*12.5-3.8)).join('');
- return '<div class="pmFace miniKeys"><div class="octave"><button data-oct="-1" '+(oct<=-1?'disabled':'')+' aria-label="'+tr('keyOctave')+' −1">−</button>'+
+ return '<div class="pmFace miniKeys'+(computerKeys===m?' keyTarget':'')+'"><div class="octave"><button data-oct="-1" '+(oct<=-1?'disabled':'')+' aria-label="'+tr('keyOctave')+' −1">−</button>'+
   tr('keyOctave')+' '+oct+'<button data-oct="1" '+(oct>=8?'disabled':'')+' aria-label="'+tr('keyOctave')+' +1">+</button></div><div class="piano">'+naturals+sharps+'</div></div>';
 }
 musicTypes.set('miniKeys',{signal:'notes',create:()=>({octave:4}),read:v=>({octave:readInt(v.octave,-1,8)}),face:keysFace,size:()=>[382,228]});
@@ -106,6 +108,25 @@ async function pressKey(id,button){
  }catch(e){releaseKey(id);notice(tr('noaudio'));console.warn(e)}
 }
 function initPlayableKeys(){
+ function target(e){
+  const unit=e.target.closest('.unit');
+  if(!unit?.querySelector('.miniKeys'))return;
+  computerKeys=modOf(unit);
+  for(const el of rack.querySelectorAll('.miniKeys'))el.classList.toggle('keyTarget',unit.contains(el));
+ }
+ rack.addEventListener('pointerdown',target,true);
+ rack.addEventListener('focusin',target);
+ document.addEventListener('keydown',e=>{
+  if(e.defaultPrevented||e.metaKey||e.ctrlKey||e.altKey||e.isComposing||modal.open||termDialog.open||
+     e.target.closest('input,textarea,select,[contenteditable]')||document.querySelector('dialog[open]'))return;
+  const step=pianoLetters.indexOf(e.key.toUpperCase());
+  if(step<0||e.key.length!==1)return;
+  const panels=[...rack.querySelectorAll('.miniKeys')].filter(el=>el.getClientRects().length);
+  const panel=panels.length===1?panels[0]:panels.find(el=>modOf(el)===computerKeys);
+  if(!panel){if(panels.length>1&&!e.repeat)notice(tr('pickKeyboard'));return}
+  e.preventDefault();
+  if(!e.repeat)pressKey(e.code||pianoLetters[step],panel.querySelector('[data-play="'+((modOf(panel).music.octave+1)*12+step)+'"]'));
+ });
  rack.addEventListener('change',e=>{
   if(e.target.matches('[data-program]'))setProgram(modOf(e.target),+e.target.value);
  });
@@ -133,7 +154,7 @@ function initPlayableKeys(){
    e.preventDefault();if(!e.repeat)pressKey(e.code,e.target);
   }
  });
- document.addEventListener('keyup',e=>releaseKey(e.code));
+ document.addEventListener('keyup',e=>releaseKey(e.code||e.key.toUpperCase()));
  window.addEventListener('blur',endKeyboardAudio);
  document.addEventListener('visibilitychange',()=>{if(document.hidden)endKeyboardAudio()});
 }

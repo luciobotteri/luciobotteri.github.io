@@ -153,6 +153,11 @@ function musicalGesture(m,key){
   if(k==='relation')return field(d,k,{choices:relations},'Relation');
   if(k==='redraw')return command('Draw',()=>d.rolls=drawRolls());
  }
+ if(m.type==='noteArp'){
+  const options={order:arpOrders,count:arpCounts,arpScale:Object.keys(intervals),stride:arpSteps,division:divisions};
+  if(k==='holdRoot')return field(d,k,bool,tr('arpHold'));
+  if(Object.hasOwn(options,k))return field(d,k,{choices:options[k]},tr({order:'arpOrder',count:'arpCount',arpScale:'scale',stride:'arpSteps',division:'liveDivision'}[k]));
+ }
  if(m.type==='miniKeys'&&k==='octave')return field(d,k,num(-1,8),tr('keyOctave'));
  if(m.type==='soundModule'){
   if(k==='program')return field(d,k,{choices:gmPrograms.map((_,i)=>i)},'Program');

@@ -14,8 +14,10 @@ function catalog(){
  $('#catalog').setAttribute('aria-label',tr(tab));
  $('#catalog').innerHTML='<div class="list"><div class="intro"><div class="panelTitle"><h1>'+tr(tab)+' <span class="count"></span></h1>'+actions+'</div><p>'+tr(full?(shop?'purchases':'half'):(shop?'dragBuy':'dragPlace'))+'</p>'+
  (shop?'<label class="search">'+icon('Search')+'<input type="search" autocomplete="off" placeholder="'+tr('search')+'" aria-label="'+tr('search')+'"></label>':'')+'</div>'+
+ (shop?'':'<button class="secondary" id="storeAll" '+(state.items.some(m=>m.active)?'':'disabled')+'>'+icon('Archive')+tr('storeAll')+'</button>')+
  (shop?'<div class="groups">'+['all',...groups].map(g=>'<button data-group="'+g+'" aria-pressed="'+(g===group)+'">'+tr(g)+'</button>').join('')+'</div>':'')+
  '<div class="products'+(shop?' shop':'')+'"></div></div>';
+ if(!shop)$('#storeAll').onclick=()=>storeInCabinet(state.items.filter(m=>m.active),true);
  if(shop){
   const search=$('.search input');search.value=query;
   search.oninput=()=>{query=search.value;showProducts()};

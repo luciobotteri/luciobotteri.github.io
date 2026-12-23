@@ -331,6 +331,7 @@ var PMCore = (function(exports) {
 	var list = freeze({
 		soundModule: 48,
 		noteShift: 16,
+		noteArp: 28,
 		miniKeys: 12,
 		mix: 16,
 		osc: 24,

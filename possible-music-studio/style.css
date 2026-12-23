@@ -129,6 +129,7 @@ dialog::backdrop{background:#10182b55}
 .dialogHead{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:-6px -8px 15px 0}
 dialog p{font-size:.94rem}
 dialog .actions{justify-content:flex-end;margin-top:22px}
+dialog:has(#keepDesk) .actions{flex-wrap:wrap}
 dialog hr{margin:17px 0;border:none;border-top:1px solid var(--line)}
 dialog label{font-size:.9rem;color:var(--dim)}
 dialog input{accent-color:var(--blue)}
@@ -450,7 +451,7 @@ main{--panel:clamp(355px,30vw,420px)}
 .sessionLine[data-active=true] .openSession{color:var(--blue);background:color-mix(in srgb,var(--blue) 8%,var(--face))}
 .sessionFooter{margin-top:16px;justify-content:flex-end}
 #library[data-phase=guest]:before{background:var(--orange)}
-#library[data-phase=guest] .ico{display:none}
+#library[data-phase=guest] .ico{display:block}
 .guestTip{font-size:.86rem}
 .provider,.wideAction{display:flex;width:100%;margin-top:10px}
 .provider{border:1px solid var(--line)}
@@ -767,6 +768,9 @@ button.termHelp:is(:hover,:focus-visible){color:var(--blue);background:var(--wel
 .piano button{position:absolute;top:0;padding:0;touch-action:none;display:flex;justify-content:center;align-items:flex-end}
 .piano .natural{width:calc(12.5% - 2px);height:100%;background:#fafbfc;color:#51596a;border:1px solid #bfc5ce;border-bottom-width:4px;padding-bottom:7px;font:11px var(--mono)}
 .piano .sharp{width:7.6%;height:61%;background:#262a35;border:1px solid #111622;border-bottom:5px solid #111622;border-radius:4px 4px 6px 6px}
+.piano button>span{position:absolute;bottom:22px;font:600 12px var(--mono);pointer-events:none}
+.piano button.sharp>span{bottom:6px;color:white}
+.miniKeys.keyTarget .piano{outline:2px solid var(--violet);outline-offset:3px;border-radius:6px}
 .piano button.held{background:var(--tone);border-color:var(--tone);color:var(--face);transform:translateY(2px)}
 
 .cartridge .pmRecipe .ico{flex:none;transform:rotate(-90deg)}
@@ -965,3 +969,22 @@ button.termHelp:is(:hover,:focus-visible){color:var(--blue);background:var(--wel
 #scoreDeck button{padding:0 6px}
 #scoreDeck output{font-size:.77rem}
 @media(max-width:600px){#momentHead{gap:4px;padding-inline:6px}#momentSummary{display:none}#scoreDeck output{display:none}}
+
+.sessionActions{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}
+.starterGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-bottom:16px}
+.starterGrid label{position:relative;cursor:pointer;margin:0}
+.starterGrid input[type=radio]{position:absolute;width:1px;height:1px;opacity:0}
+.starterGrid label>span{display:flex;height:100%;flex-direction:column;align-items:flex-start;gap:7px;border:2px solid var(--line);border-radius:12px;padding:13px;color:var(--ink);background:var(--paper)}
+.starterGrid input:checked+span{border-color:var(--blue);background:var(--face)}
+.starterGrid input:focus-visible+span{outline:2px solid var(--blue);outline-offset:2px}
+.starterGrid .ico{width:32px;height:32px;color:var(--blue)}
+.starterGrid label:nth-child(2) .ico{color:var(--violet)}
+.starterGrid label:nth-child(3) .ico{color:var(--orange)}
+.starterGrid label:last-child .ico{color:var(--green)}
+.starterGrid small{color:var(--dim);line-height:1.4}
+#sessionEdit #sessionName{display:block;width:100%;margin-top:6px}
+.arpFace{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 12px}
+.arpFace label{display:grid;gap:4px;min-width:0;color:var(--dim);font-size:13px}
+.arpFace select{width:100%;min-width:0;height:36px;font-size:14px}
+.arpFace button{align-self:end;height:36px;background:var(--well)}
+.arpFace button[aria-pressed=true]{background:var(--tone);color:var(--face)}

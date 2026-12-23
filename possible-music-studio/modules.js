@@ -23,7 +23,7 @@ function module(type,family,ic,p,{group=family,mute,bypass=false,cartridge=false
  if(Object.hasOwn(types,type))throw Error('Duplicate instrument '+type);
  types[type]={group,ic,p,ports,tone,w:310,h:158,...options,
   capabilities:{mute:mute??(!options.assembly&&'send' in (options.ports||ports)),bypass,cartridge},
-  get label(){return tr(type)},
+  get label(){return tr(type==='arp'?'arpLoop':type)},
   get desc(){return family==='beat'&&type!=='arp'?tr('rhythm'):words['desc_'+type]?tr('desc_'+type):Object.keys(p).filter(a=>spec[a]).map(a=>spec[a][0]).join(' · ')}
  };
 }

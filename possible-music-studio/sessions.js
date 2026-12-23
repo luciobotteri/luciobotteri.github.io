@@ -122,6 +122,7 @@ const sessionStore=(()=>{
   row.patch=state;changed(row);
  }
  function activate(row,guest){
+  endKeyboardAudio();computerKeys=null;
   clearTimeout(viewTimer);
   if(sound.graph){sound.stop();audioLabel()}
   drag=null;pointers.clear();cancelCatalogDrag();
@@ -156,11 +157,13 @@ const sessionStore=(()=>{
  function action(id,cmd,ic,label){
   return '<button class="square" title="'+tr(label)+'" aria-label="'+tr(label)+'" data-session="'+cmd+'" data-row="'+id+'">'+icon(ic)+'</button>';
  }
+ function sessionActions(){
+  return '<div class="sessionActions"><button class="primary" data-session="new">'+icon('Plus')+tr('newSession')+'</button><button class="secondary" data-session="save">'+tr('saveDesk')+'</button><button class="secondary" data-session="as">'+tr('saveDeskAs')+'</button></div>';
+ }
  function library(){
-  if(!book.user)return dialog(tr('sessions'),'<button class="option" data-files="import">'+tr('openLocal')+'</button><button class="option" data-files="session">'+tr('saveLocal')+'</button><hr><button class="option" data-files="login">'+tr('signIn')+'</button>');
+  if(!book.user)return dialog(tr('sessions'),sessionActions()+'<button class="option" data-files="import">'+tr('openLocal')+'</button><button class="option" data-files="session">'+tr('saveLocal')+'</button><hr><button class="option" data-files="login">'+tr('signIn')+'</button>');
   const rows=available().sort((a,b)=>b.stamp-a.stamp);
-  dialog(tr('sessions'),'<section id="sessionPanel"><div class="sessionTop"><span id="syncState"></span>'+
-   '<button class="primary" data-session="new">'+icon('Plus')+tr('newSession')+'</button></div><div class="sessionList">'+
+  dialog(tr('sessions'),'<section id="sessionPanel"><span id="syncState"></span>'+sessionActions()+'<div class="sessionList">'+
    rows.map(r=>'<div class="sessionLine" data-active="'+(r.id===book.current)+'">'+
     '<button class="openSession" data-session="open" data-row="'+r.id+'"><strong>'+escapeName(r.title)+'</strong><small>'+stamp(r.stamp)+'</small></button>'+
     action(r.id,'rename','Pencil','rename')+action(r.id,'copy','Copy','duplicate')+
@@ -169,20 +172,20 @@ const sessionStore=(()=>{
   paintHeader();
  }
  function editSession(cmd,row){
-  const renaming=cmd==='rename',copying=cmd==='copy';
-  const label=tr(renaming?'rename':copying?'duplicate':'newSession');
+  const renaming=cmd==='rename';
+  const label=tr(renaming?'rename':'duplicate');
   dialog(label,'<form id="sessionEdit"><label for="sessionName">'+tr('sessionName')+'</label>'+
    '<input id="sessionName" maxlength="80" required type="text" autocomplete="off">'+
    '<div class="actions"><button type="button" class="secondary" data-session="list">'+tr('cancel')+'</button>'+
    '<button class="primary">'+tr('apply')+'</button></div></form>');
   const input=$('#sessionName');
-  input.value=renaming?row.title:copying?(row.title.slice(0,66)+' · '+tr('copyName')).slice(0,80):tr('untitled')+' '+(available().length+1);
+  input.value=renaming?row.title:(row.title.slice(0,66)+' · '+tr('copyName')).slice(0,80);
   input.select();
   $('#sessionEdit').onsubmit=e=>{
    e.preventDefault();
    const title=input.value.trim();if(!title){input.focus();return}
    if(renaming){row.title=title;changed(row);library();return}
-   const r=rowFor(title,copying?structuredClone(row.patch):initial());
+   const r=rowFor(title,structuredClone(row.patch));
    book.rows.push(r);modal.close();schedule();activate(r);
   };
  }
@@ -199,14 +202,68 @@ const sessionStore=(()=>{
   };
  }
  modal.addEventListener('click',e=>{
-  if(!book.user)return;
   const b=e.target.closest('[data-session]');if(!b)return;
+  if(b.dataset.session==='new')return newDesk();
+  if(b.dataset.session==='save')return saveDesk();
+  if(b.dataset.session==='as')return saveAs();
+  if(!book.user)return;
   const cmd=b.dataset.session,r=available().find(row=>row.id===b.dataset.row);
   if(cmd==='open'&&r){modal.close();if(r!==current())activate(r)}
   else if(cmd==='list')library();
   else if(cmd==='sync')sync();
   else if(cmd==='delete'&&r)remove(r);
-  else if(cmd==='new'||r)editSession(cmd,r);
+  else if(r)editSession(cmd,r);
+ });
+ function chooseTemplate(){
+  const cards=[['empty','Volume2'],['piano','KeyboardMusic'],['synth','AudioWaveform'],['band','Drum']];
+  dialog(tr('newSession'),'<form id="sessionEdit"><div class="starterGrid">'+cards.map(([id,ic],i)=>{
+   const key=id[0].toUpperCase()+id.slice(1);
+   return '<label><input type="radio" name="starter" value="'+id+'" '+(i?'':'checked')+'><span>'+icon(ic)+'<strong>'+tr('start'+key)+'</strong><small>'+tr('hint'+key)+'</small></span></label>';
+  }).join('')+'</div><label>'+tr('sessionName')+'<input id="sessionName" type="text" maxlength="80" required></label><div class="actions"><button type="button" class="secondary" data-close>'+tr('cancel')+'</button><button class="primary">'+tr('createDesk')+'</button></div></form>');
+  $('#sessionName').value=tr('untitled')+' '+(available().length+1);
+  $('#sessionEdit').onsubmit=e=>{
+   e.preventDefault();
+   const title=$('#sessionName').value.trim();if(!title)return;
+   const patch=starterPatch(new FormData(e.target).get('starter'));
+   modal.close();
+   if(book.user)addRecord(title,patch);
+   else{guestProjectName=title;activate(null,patch)}
+  };
+ }
+ async function saveDesk(next){
+  const before=state,b=book,source=modal.firstElementChild;
+  if(!book.user){
+   if(!await exportProject())return;
+  }else{
+   const row=current();saveCurrent();await sync();
+   if(row.dirty&&b===book&&before===state)await sync();
+   if(row.dirty&&b===book&&source===modal.firstElementChild&&modal.open){dialog(tr('saveDesk'),'<p>'+tr(book.phase)+'</p><button class="option" data-files="session">'+tr('saveLocal')+'</button>');return}
+  }
+  if(b!==book||state!==before||!modal.open||source!==modal.firstElementChild)return;
+  modal.close();if(next)next();else if(book.user)notice(tr('synced'));
+ }
+ function saveAs(){
+  dialog(tr('saveDeskAs'),'<form id="sessionEdit"><label>'+tr('sessionName')+'<input id="sessionName" type="text" required maxlength="80"></label><div class="actions"><button type="button" class="secondary" data-close>'+tr('cancel')+'</button><button class="primary">'+tr('saveDesk')+'</button></div></form>');
+  const input=$('#sessionName');input.value=((current()?.title||guestProjectName||tr('untitled')).slice(0,66)+' · '+tr('copyName')).slice(0,80);input.select();
+  $('#sessionEdit').onsubmit=async e=>{
+   e.preventDefault();const title=input.value.trim();if(!title)return;
+   if(book.user){modal.close();addRecord(title,structuredClone(state));sync()}
+   else if(await exportProject(title)){guestProjectName=title;paintHeader();modal.close()}
+  };
+ }
+ function newDesk(){
+  if(!deskHistory.canUndo())return chooseTemplate();
+  dialog(tr('saveBefore'),'<p>'+tr(book.user?'keepAuto':'guestDownload')+'</p><div class="actions"><button class="secondary" data-close>'+tr('cancel')+'</button><button id="skipSave" class="secondary">'+tr(book.user?'skipDeskSave':'skipGuest')+'</button><button id="keepDesk" class="primary">'+tr('saveDesk')+'</button></div>');
+  $('#skipSave').onclick=chooseTemplate;
+  $('#keepDesk').onclick=()=>saveDesk(chooseTemplate);
+ }
+ document.addEventListener('keydown',e=>{
+  if(!(e.ctrlKey||e.metaKey)||e.altKey||e.key.toLowerCase()!=='s'||modal.open||termDialog.open)return;
+  e.preventDefault();
+  if(e.repeat)return;
+  if(e.shiftKey)saveAs();
+  else if(book.user){library();saveDesk()}
+  else exportProject();
  });
  $('#library').onclick=()=>{library();if(book.user)sync()};
 

@@ -235,8 +235,8 @@ function musicRouter(ctx,nodes,clock){
   if(pulse){
    const memory={};memories.set(item,memory);
    return local(.125,(tick,time,seconds)=>pulse({
-    item,tick,time,seconds,memory,trigger,beat:tick/8,offline:clock.offline,external:routes.pulses.has(item.id)
-   }),musicTypes.get(item.type).attack?2:1);
+    item,node:nodes.get(item.id),tick,time,seconds,memory,trigger,beat:tick/8,offline:clock.offline,external:routes.pulses.has(item.id)
+   }),musicTypes.get(item.type).priority??(musicTypes.get(item.type).attack?2:1));
   }
   if(!item.paused&&clock.resuming)resumeMelody(item);
   const player=musicTypes.get(item.type).play;

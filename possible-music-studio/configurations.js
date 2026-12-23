@@ -109,10 +109,15 @@ const cabinetWarning={
  get hidden(){try{return localStorage.getItem(this.key())==='off'}catch{return false}},
  set hidden(v){try{if(v)localStorage.setItem(this.key(),'off');else localStorage.removeItem(this.key())}catch{}}
 };
-function storeInCabinet(items){
+function storeInCabinet(items,everything=false){
  function commit(){
   for(const item of items)resetForStorage(item);
   clearSelection();sound.sync();save();refresh();
+ }
+ if(everything){
+  dialog(tr('storeAll'),'<p>'+tr('storeAllTip')+'</p><div class="actions"><button class="secondary" data-close>'+tr('cancel')+'</button><button class="primary" id="storeParts">'+tr('storeAll')+'</button></div>');
+  $('#storeParts').onclick=()=>{modal.close();endKeyboardAudio();commit()};
+  return;
  }
  if(cabinetWarning.hidden)return commit();
  dialog(tr('put'),'<p>'+tr('resetWarning')+'</p><label class="checkRow"><input id="skipWarning" type="checkbox"> '+tr('skipWarning')+'</label>'+

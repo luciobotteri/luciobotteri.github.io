@@ -114,5 +114,5 @@ const deskHistory=(()=>{
   const finish=e=>{if(e.pointerId===pointer){pointer=null;if(pending)record()}};
   for(const name of ['pointerup','pointercancel'])document.addEventListener(name,finish);
  }
- return {init,reset,record,follow,ignoreDraw,replay,batch};
+ return {canUndo:()=>back.length>0,init,reset,record,follow,ignoreDraw,replay,batch};
 })();

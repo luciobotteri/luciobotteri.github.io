@@ -1,27 +1,5 @@
 'use strict';
 // Every example is a temporary Studio graph, built entirely from catalog products.
-function rehearsal(bpm=104){
- const project={items:[],links:[],next:1,bpm,cash:0};
- function add(type,x=0,y=0,params={},count=2){
-  const n=1+project.items.filter(m=>m.type===type).length;
-  const m=factory.purchase(project.next++,type,n,count);
-  Object.assign(m,{x,y,cx:x,cy:y});Object.assign(m.p,params);
-  project.items.push(m);
-  return m;
- }
- function wire(a,b,port='in',source='send',depth){
-  const l={id:project.next++,from:a.id,to:b.id,port,source};
-  if(depth!=null)l.depth=depth;
-  tuneCable(l,b);project.links.push(l);
-  return b;
- }
- function melody(m,values=[60,67,63,70,65,63,58,55]){
-  bankLoop(m).notes=values.map(n=>noteAt(Math.abs(n),n<0));
-  return m;
- }
- function output(m,x=0,y=0){return wire(m,add('out',x,y,{volume:22}))}
- return {project,add,wire,melody,output};
-}
 function listeningPatch(type,count,voice){
  const {project,add,wire,melody,output}=rehearsal();
  const main=add(type==='drumMachine'?'drums':type,0,0,{},count);
@@ -41,6 +19,10 @@ function listeningPatch(type,count,voice){
    end=playNotes(seq);hint='Premi Genera per cambiare la frase. Blocca Note per conservarne le altezze.';break;
   }
   case 'seq':melody(main);end=playNotes(main);hint='Cambia una nota o silenzia un passo mentre il loop suona.';break;
+  case 'noteArp':{
+   const src=melody(add('seq'),[60,65,57,55]);bankLoop(src).division=2;
+   wire(src,main,'notes');end=playNotes(main);hint='Long notes set the root. Try changing the scale and direction.';break;
+  }
   case 'noteShift':wire(line(),main,'notes');end=playNotes(main);hint='Prova un’ottava sopra, poi riporta la trasposizione a zero.';break;
   case 'generatorLive':end=playNotes(main);hint='Disegna una salita su Contour. Aumenta Libertà e ascolta il giro successivo.';break;
   case 'miniKeys':end=playNotes(main);hint='Suona direttamente i tasti. Ascolta esegue una breve prova di tre note.';break;

@@ -186,3 +186,55 @@ musicTypes.set('interplay',{
   paintPulse(m,view);
  }
 });
+
+// A pitched input supplies the root. Only the settings belong in the session.
+const arpOrders=['arpUp','arpDown','arpBounce','arpRandom'];
+const arpSteps=['arpThirds','arpScale'];
+const arpCounts=Array.from({length:15},(_,i)=>i+2);
+function arpFace(m){
+ const d=m.music;
+ return '<div class="pmFace arpFace">'+
+  playerSelect('order','arpOrder',d.order,arpOrders,tr)+
+  playerSelect('count','arpCount',d.count,arpCounts,String)+
+  playerSelect('arpScale','scale',d.arpScale,Object.keys(intervals),tr)+
+  playerSelect('stride','arpSteps',d.stride,arpSteps,tr)+
+  playerSelect('division','liveDivision',d.division,divisions,n=>'1/'+n)+
+  editButton('holdRoot',tr('arpHold'),tr('arpHold'),'aria-pressed="'+d.holdRoot+'"')+'</div>';
+}
+function arpPitch(root,d,i){
+ const scale=intervals[d.arpScale],count=d.count;
+ let pos=i%count;
+ if(d.order==='arpBounce')pos=count-1-Math.abs(i%(2*count-2)-(count-1));
+ if(d.order==='arpRandom'&&i)pos=Math.floor(Math.random()*count);
+ const degree=pos*(d.stride==='arpThirds'?2:1)*(d.order==='arpDown'?-1:1);
+ return root+12*Math.floor(degree/scale.length)+scale[(degree%scale.length+scale.length)%scale.length];
+}
+function buildArpeggiator({n,ctx,item}){
+ let held=[],root,index=0;
+ n.silence=()=>{held=[];root=null};
+ n.playNote=event=>{
+  const key={note:event.note,velocity:event.velocity,time:event.time,end:event.end};
+  held.push(key);
+  return ()=>{key.end=ctx.currentTime};
+ };
+ n.advance=({tick,time,seconds,trigger})=>{
+  const d=item.music,period=32/d.division;
+  // Capture taps shorter than a clock tick when Hold is armed.
+  const attack=d.holdRoot&&held.findLast(k=>k.time<=time+1e-6);
+  held=held.filter(k=>k.end>time);
+  const latest=held.findLast(k=>k.time<=time+1e-6)||attack;
+  if(latest!==root&&(latest||!d.holdRoot)){root=latest;index=0}
+  if(!root||tick%period)return;
+  const note=arpPitch(root.note,d,index++);
+  if(note>=0&&note<=127)trigger(item,'send',note,time,seconds*period*.85,root.velocity);
+ };
+}
+module('noteArp','noteTools','ListMusic',{}, {tone:'violet',sockets:{notes:{accepts:['notes']}},ports:{notes:[0,54],send:[100,54]}});
+musicTypes.set('noteArp',{
+ signal:'notes',size:()=>[362,284],face:arpFace,
+ create:()=>({order:'arpUp',count:4,arpScale:'majorScale',stride:'arpThirds',division:16,holdRoot:false}),
+ read:d=>({order:choice(d.order,arpOrders),count:choice(d.count,arpCounts),arpScale:choice(d.arpScale,Object.keys(intervals)),
+  stride:choice(d.stride,arpSteps),division:choice(d.division,divisions),holdRoot:choice(d.holdRoot,[true,false])}),
+ build:buildArpeggiator,pulse:context=>context.node.advance(context),priority:3,
+ click(m,d){if(d.music==='holdRoot')musicalControl(m,'holdRoot',!m.music.holdRoot)}
+});
