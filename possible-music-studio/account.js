@@ -92,7 +92,11 @@
     if(event==='SIGNED_OUT'){
      resetting=false;sessionStore.switchUser(null,null);return;
     }
-    if(!session?.user||session.user.is_anonymous){sessionStore.switchUser(null,null);return}
+    if(!session?.user||session.user.is_anonymous){
+     sessionStore.switchUser(null,null);
+     if(event==='INITIAL_SESSION'&&!returned.has('code')&&!returned.has('error'))sessionStore.welcome();
+     return;
+    }
     const different=sessionStore.user()?.id!==session.user.id;
     if(different)sessionStore.switchUser(session.user,client);
     if(event==='PASSWORD_RECOVERY'){resetting=true;form('newPw');return}
@@ -112,6 +116,6 @@
   else form();
  };
  if(configured){
-  loading=init();loading.catch(()=>notice(tr('authError')));
- }
+  loading=init();loading.catch(()=>{notice(tr('authError'));sessionStore.welcome()});
+ }else sessionStore.welcome();
 })();

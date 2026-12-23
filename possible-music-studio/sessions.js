@@ -214,12 +214,46 @@ const sessionStore=(()=>{
   else if(cmd==='delete'&&r)remove(r);
   else if(r)editSession(cmd,r);
  });
- function chooseTemplate(){
+ function starterCards(welcome=false){
   const cards=[['empty','Volume2'],['piano','KeyboardMusic'],['synth','AudioWaveform'],['band','Drum']];
-  dialog(tr('newSession'),'<form id="sessionEdit"><div class="starterGrid">'+cards.map(([id,ic],i)=>{
+  return '<div class="starterGrid">'+cards.map(([id,ic],i)=>{
    const key=id[0].toUpperCase()+id.slice(1);
-   return '<label><input type="radio" name="starter" value="'+id+'" '+(i?'':'checked')+'><span>'+icon(ic)+'<strong>'+tr('start'+key)+'</strong><small>'+tr('hint'+key)+'</small></span></label>';
-  }).join('')+'</div><label>'+tr('sessionName')+'<input id="sessionName" type="text" maxlength="80" required></label><div class="actions"><button type="button" class="secondary" data-close>'+tr('cancel')+'</button><button class="primary">'+tr('createDesk')+'</button></div></form>');
+   const face='<span>'+icon(ic)+'<strong>'+tr('start'+key)+'</strong><small>'+tr('hint'+key)+'</small></span>';
+   if(welcome)return '<button data-start="'+id+'">'+face+'</button>';
+   return '<label><input type="radio" name="starter" value="'+id+'" '+(i?'':'checked')+'>'+face+'</label>';
+  }).join('')+'</div>';
+ }
+ function welcome(){
+  if(book.user||modal.open||location.hash==='#desk'||deskHistory.canUndo())return;
+  const seen='possibleMusicStudio.welcome.v1';
+  const preview=location.hash==='#welcome';
+  if(preview)history.replaceState(null,'',location.pathname+location.search);
+  try{if(!preview&&localStorage.getItem(seen))return}catch{}
+  dialog(tr('welcomeStudio'),'<section id="welcome"><button id="openStarter">'+icon('FolderOpen')+'<strong>'+tr('haveSession')+'</strong><span>'+tr('dropSession')+'</span></button>'+
+   '<p role="alert" hidden></p><h3>'+tr('startIdea')+'</h3>'+starterCards(true)+
+   '<footer><span>'+tr('guestLocal')+'</span><button data-files="login">'+tr('signIn')+'</button></footer></section>');
+  const panel=$('#welcome'),drop=$('#openStarter');
+  function remember(){try{localStorage.setItem(seen,'1')}catch{}}
+  modal.addEventListener('close',remember,{once:true});
+  panel.onclick=e=>{
+   const start=e.target.closest('[data-start]');
+   if(start){
+    const patch=starterPatch(start.dataset.start);
+    modal.close();guestProjectName=start.querySelector('strong').textContent;activate(null,patch);
+   }
+  };
+  drop.onclick=()=>importFile(null,null,panel);
+  drop.ondragover=e=>{if(e.dataTransfer.types.includes('Files')){e.preventDefault();drop.classList.add('over')}};
+  drop.ondragleave=e=>{if(!drop.contains(e.relatedTarget))drop.classList.remove('over')};
+  drop.ondrop=e=>{
+   e.preventDefault();e.stopPropagation();drop.classList.remove('over');
+   if(e.dataTransfer.files.length===1)importFile(null,e.dataTransfer.files[0],panel);
+   else welcomeError(panel);
+  };
+  drop.focus({preventScroll:true});
+ }
+ function chooseTemplate(){
+  dialog(tr('newSession'),'<form id="sessionEdit">'+starterCards()+'<label>'+tr('sessionName')+'<input id="sessionName" type="text" maxlength="80" required></label><div class="actions"><button type="button" class="secondary" data-close>'+tr('cancel')+'</button><button class="primary">'+tr('createDesk')+'</button></div></form>');
   $('#sessionName').value=tr('untitled')+' '+(available().length+1);
   $('#sessionEdit').onsubmit=e=>{
    e.preventDefault();
@@ -366,6 +400,6 @@ const sessionStore=(()=>{
  // Back/forward cache can resurrect a previous visit, even after sign-out in another tab.
  window.addEventListener('pageshow',e=>{if(e.persisted)location.reload()});
  paintHeader();
- return {settings,storedSettings,openGuest:patch=>{if(!book.user)activate(null,patch)},current,presets,storedPreset,clips,editClip,addRecord,storedClip,saveCurrent,savePreferences,switchUser,paintHeader,library,sync,
+ return {welcome,settings,storedSettings,openGuest:patch=>{if(!book.user)activate(null,patch)},current,presets,storedPreset,clips,editClip,addRecord,storedClip,saveCurrent,savePreferences,switchUser,paintHeader,library,sync,
   user:()=>book.user,unsaved:()=>book.rows.some(r=>r.dirty),status:()=>book.phase};
 })();

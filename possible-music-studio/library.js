@@ -112,7 +112,11 @@ function applyClip(c,m){
   state.cash-=cost;state.items.push(module);modal.close();place(module);
  };
 }
-function importFile(m,dropped){
+function welcomeError(panel){
+ const message=panel.querySelector('[role=alert]');
+ message.hidden=false;message.textContent=tr('badSession');
+}
+function importFile(m,dropped,welcome){
  if(m&&!canKeep())return;
  const user=sessionStore.user(),original=state,input=document.createElement('input');
  input.type='file';input.accept=m?'.json,application/json':'.pms,.json,application/json';
@@ -122,6 +126,11 @@ function importFile(m,dropped){
    const raw=await readProjectText(file);
    if(user!==sessionStore.user()||original!==state)return;
    const {title,patch,clip}=importDocument(JSON.parse(raw));
+   if(welcome){
+    if(!modal.open||!welcome.isConnected||user)return;
+    if(!patch)throw Error('session required');
+    modal.close();guestProjectName=title;sessionStore.openGuest(patch);return;
+   }
    if(clip&&!user)return canKeep();
    if(patch&&m||clip&&m&&clip.kind!==m.type)throw Error('kind');
    dialog(tr('importStudioFile'),`<p>${escapeName(title)} · ${patch?patch.items.length+' '+tr('unitCount')+' · '+patch.bpm+' BPM'+(!user?'<br>'+tr('guestReplace'):''):types[clip.kind].label+' · '+countClip(clip)+' '+tr('steps')}</p>
@@ -133,7 +142,10 @@ function importFile(m,dropped){
     sessionStore.addRecord(title,patch||sessionStore.storedClip(clip));
     if(clip){if(m)applyClip(clip,m);else phraseLibrary()}
    };
-  }catch{dialog(tr('importStudioFile'),'<p>'+tr('badFile')+'</p>')}
+  }catch{
+   if(welcome)return welcomeError(welcome);
+   dialog(tr('importStudioFile'),'<p>'+tr('badFile')+'</p>');
+  }
  };
  if(dropped)input.onchange();else input.click();
 }
