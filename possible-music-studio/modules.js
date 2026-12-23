@@ -47,6 +47,8 @@ module('pad','source','Music',{freq:147,level:64});
 for(const t of ['osc','unison','fm','organ','bass','pad'])types[t].ports.notes=[0,57];
 for(const t of ['white','pink','brown'])module(t,'source','ChartNoAxesColumn',{level:35});
 for(const [t,bits] of Object.entries(patterns))module(t,'beat',t==='arp'?'ListMusic':t==='hat'?'Disc':'Drum',{tempo:120,level:60,pattern:bits},{gestureControls:['tempo'],group:t==='arp'?'noteTools':'beat',h:216,w:335});
+// Keep decoding existing audio patches without offering this retired loop.
+Object.defineProperty(types,'arp',{enumerable:false});
 for(const t of ['high','band','notch','allpass'])module(t,'filters','ListFilter',{cutoff:800,res:2},{bypass:true,h:210});
 for(const t of ['peak','loweq','higheq'])module(t,'filters','ChartSpline',{center:t==='peak'?1000:t==='loweq'?250:3000,boost:6},{bypass:true,h:210});
 module('tape','fx','Disc',{wear:40},{bypass:true,w:280,h:182});

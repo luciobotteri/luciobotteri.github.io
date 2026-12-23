@@ -51,6 +51,7 @@ function installSettings(m,data,live){
  if(m.items){m.items.forEach((c,i)=>installSettings(c,data.parts[i],live));return}
  if(m.type==='envelope'){m.music={...data.content,parameters:{...data.params}};return}
  const prev={...m.p};Object.assign(m.p,data.params);
+ if(m.type==='miniKeys')releaseKeyboard(m);
  if(m.music)m.music=structuredClone(data.content);
  if(!live)return;
  for(const k of Object.keys(m.p))if(m.p[k]!==prev[k])sound.update(m.id,k,m.p[k]);

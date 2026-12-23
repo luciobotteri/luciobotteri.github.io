@@ -96,6 +96,7 @@ const deskHistory=(()=>{
     for(const k of Object.keys(m.p))if(m.p[k]!==old.p[k])sound.update(m.id,k,m.p[k]);
     if(m.paused!==old.paused&&hasTransport(m))sound.graph?.music.control(m);
     if(old.mode!==m.mode)sound.update(m.id,'mode',m.mode||'');
+    if(m.type==='miniKeys'&&!m.music.holdKeys)releaseKeyboard(m,true);
     if(m.type==='soundModule')for(const k of ['bank','program'])if(old.music[k]!==m.music[k])sound.update(m.id,k,m.music[k]);
    }
    for(const l of state.links)if(l.depth!=null&&base.links.find(o=>o.id===l.id)?.depth!==l.depth)sound.update(l.id,'depth',l.depth);
