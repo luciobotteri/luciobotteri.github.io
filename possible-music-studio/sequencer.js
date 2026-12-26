@@ -200,7 +200,7 @@ function editButton(cmd,content,label,extra=''){
  return `<button type="button" data-music="${cmd}" title="${title}" aria-label="${title}" ${extra}>${content}</button>`;
 }
 const countClip=c=>c.kind==='seq'?c.notes.length:c.rows[0].hits.length;
-const pageSteps=c=>c.kind==='drums'&&!compact?16:8;
+const pageSteps=c=>c.kind==='drums'?16:8;
 const getPage=c=>Math.min(Math.floor((countClip(c)-1)/pageSteps(c)),pageIndex.get(c)||0);
 const btn=(k,name,label=k,attrs='')=>editButton(k,icon(name),tr(label),attrs);
 function loopBar(m){
@@ -395,5 +395,5 @@ function musicClick(e){
  else musicTypes.get(m.type).click?.(m,d,e);
 }
 musicTypes.set('seq',{signal:'notes',create:()=>newBank(newPhrase()),read:r=>readBank(r,'seq'),
- size:m=>[420,(compact?504:356)+(stepStrip(bankLoop(m))?76:0)],face:seqFace,paint:markPlayhead,play:playMelody,
+ size:m=>[420,356+(stepStrip(bankLoop(m))?76:0)],face:seqFace,paint:markPlayhead,play:playMelody,
  empty:c=>({...newPhrase(),division:c.division,notes:c.notes.map(()=>noteAt(60,true))})});

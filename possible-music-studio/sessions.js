@@ -197,7 +197,7 @@ const sessionStore=(()=>{
   state=row?row.patch:guest||initial();sound.state=state;sound.offset=0;sound.score={running:false,beat:0};sound.suspended=false;transportView();
   sound.frozen.clear();balance();setTab('desk');deskHistory.reset();
   const v=state.view;
-  if(v&&v.small===compact){
+  if(v&&v.small===phone()){
    const old=scene;scene={x:v.x,y:v.y,z:v.z};apply();
    const field=$field.getBoundingClientRect();
    if(!all('.unit').some(el=>{
@@ -324,7 +324,7 @@ const sessionStore=(()=>{
   const preview=location.hash==='#welcome';
   if(preview)history.replaceState(null,'',location.pathname+location.search);
   try{if(!preview&&localStorage.getItem(seen))return}catch{}
-  dialog('<span class="brandText">Possible Music <span>Studio</span></span><small>'+tr('welcomeTitle')+'</small>','<section id="welcome"><button id="openStarter">'+icon('FolderOpen')+'<strong>'+tr('haveSession')+'</strong><span>'+tr('dropSession')+'</span></button>'+
+  dialog('<span class="brandText">Possible Music <span>Studio</span></span>','<section id="welcome"><button id="openStarter">'+icon('FolderOpen')+'<strong>'+tr('haveSession')+'</strong><span>'+tr('dropSession')+'</span></button>'+
    '<p role="alert" hidden></p><h3>'+tr('startIdea')+'</h3>'+starterCards(true)+
    '<footer><span>'+tr('guestLocal')+'</span><button data-files="login">'+tr('signIn')+'</button></footer></section>');
   const mark=$('.brand img').cloneNode();mark.width=50;

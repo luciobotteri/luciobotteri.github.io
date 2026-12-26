@@ -30,7 +30,7 @@ function module(type,family,ic,p,{group=family,mute,bypass=false,cartridge=false
 module('soundModule','source','Radio',{level:70,tune:0},{gestureControls:['tune'],cartridge:true,tone:'green',ports:{notes:[0,54],send:[100,54],level:[0,81]}});
 module('noteShift','noteTools','Music',{shiftOct:0,shiftSemi:0,shiftFine:0},{gestureControls:['shiftOct','shiftSemi','shiftFine'],sockets:{notes:{accepts:['notes']}},bypass:true,tone:'violet',ports:{notes:[0,54],send:[100,54]}});
 musicTypes.set('noteShift',{signal:'notes',create:()=>({}),read:()=>({}),
- size:(_,compact)=>[compact?288:320,190],
+ size:()=>[320,190],
  face:m=>'<div class="params shiftParams">'+Object.keys(m.p).map(k=>knob(m,k)).join('')+'</div>'});
 module('miniKeys','noteTools','KeyboardMusic',{},{tone:'violet',ports:{send:[100,56]}});
 module('mix','utility','SlidersVertical',{a:78,b:56},{bypass:true,w:222,h:282});
@@ -114,21 +114,27 @@ function portMap(m){
 function rackHeight(count,audio){
  return count?146+62*count+Math.max(0,audio-2)*38:Math.max(176,(audio+1)*38);
 }
-function dimensions(m,compact){
- if(musicTypes.has(m.type))return musicTypes.get(m.type).size(m,compact);
+function dimensions(m){
+ if(musicTypes.has(m.type))return musicTypes.get(m.type).size(m);
  if(m.type==='rack'){
   const audio=Object.keys(portMap(firstOf(m))).filter(k=>!outputPort(k)&&!modKey(k)).length;
   const count=m.controls?.length||0;
-  return [count?(compact?306:350):(compact?264:310),rackHeight(count,audio)];
+  return [count?350:310,rackHeight(count,audio)];
  }
- if(m.type==='mix'&&m.inputs>2)return [compact?250:310,87+m.inputs*38];
+ if(m.type==='mix'&&m.inputs>2)return [310,87+m.inputs*38];
  const t=types[m.type];
- if(!compact||m.type==='tape'||m.type==='tapePro')return [t.w,t.h];
- if(m.type in patterns)return [294,219];
- if(m.type==='scope'||m.type==='spectrum')return [422,170];
- return ({osc:[186,201],mix:[180,201],out:[180,201]})[m.type]||[240,t.h>=200?224:171];
+ return [t.w,t.h];
 }
 function newMixParams(n){
  const p={};for(const k of channels.slice(0,n))p[k]=65;
  return p;
+}
+
+function mixStrips(m,raw=m.strips){
+ const result={};
+ for(const k of inputs(m))result[k]={mute:raw?.[k]?.mute===true,solo:raw?.[k]?.solo===true};
+ return result;
+}
+function audibleStrip(m,k){
+ return !m.strips?.[k]?.mute&&(m.strips?.[k]?.solo||!inputs(m).some(ch=>m.strips?.[ch]?.solo));
 }

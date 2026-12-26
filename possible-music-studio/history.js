@@ -36,7 +36,7 @@ const deskHistory=(()=>{
   if(!changes.length)return;
   const label=changes.some(c=>c.path[0]==='automation')?'Automation':changes.some(c=>c.path[0]==='cash')?'Inventory':changes.some(c=>c.path[0]==='links')?'Connections':
    changes.some(c=>c.path.includes('music'))?'Music':changes.some(c=>c.path.includes('p'))?'Parameter':
-   changes.some(c=>['x','y','cx','cy'].includes(c.path.at(-1)))?'Move':'Edit';
+   changes.some(c=>['x','y'].includes(c.path.at(-1)))?'Move':'Edit';
   const size=JSON.stringify(changes).length*2;
   for(const entry of forward)bytes-=entry.size;
   forward.length=0;back.push({changes,label,size});bytes+=size;
@@ -49,7 +49,8 @@ const deskHistory=(()=>{
   if(reference!==base){reference=base;baselineItems=activeMusic(base.items)}
   const copy=baselineItems.get(m.id);
   if(copy&&copy.type===m.type){
-   if(deskAction(m,key)?.musical)copy.music=structuredClone(m.music);
+   if(m.type==='mix'&&key.includes('.'))copy.strips=structuredClone(m.strips);
+   else if(deskAction(m,key)?.musical)copy.music=structuredClone(m.music);
    else writeAction(copy,key,value);
   }
  }
@@ -87,7 +88,7 @@ const deskHistory=(()=>{
    if(v===undefined)delete target[k];else target[k]=k==='items'?v.map(restore):v;
   }
   while(inside()&&!definitions(state.items).includes(inside()))editors.pop();
-  const simple=entry.changes.every(({path})=>['x','y','cx','cy','alias','defaultConfig','configName'].includes(path.at(-1)));
+  const simple=entry.changes.every(({path})=>['x','y','alias','defaultConfig','configName'].includes(path.at(-1)));
   if(!simple){
    sound.sync();
    for(const m of leaves(active())){

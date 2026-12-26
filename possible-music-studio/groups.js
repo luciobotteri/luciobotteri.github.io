@@ -59,7 +59,7 @@ function fold(){
 function createRack(result,name,controls){
  const {first,last,inner,incoming,outgoing,items}=result;
  const n=1+Math.max(0,...definitions(state.items).filter(m=>m.type==='rack').map(m=>m.n));
- const composite=make(state.next++,'rack',n,first.x,first.y,first.cx,first.cy);
+ const composite=make(state.next++,'rack',n,first.x,first.y,0,0);
  if(name)composite.alias=name;
  composite.controls=controls;composite.items=items;composite.links=inner;composite.defaultConfig=getSettings(composite);
  state.items=state.items.filter(m=>!selection.has(m.id));

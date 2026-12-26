@@ -3,12 +3,12 @@
 function createInstrumentFactory(registry,behaviors){
  function create(id,type,n,x,y,cx,cy,params={},saved=null){
   const definition=registry.get(type);
-  const m={id,type,n,active:true,x,y,cx,cy,p:{...definition.p,...params}};
+  const m={id,type,n,active:true,x,y,p:{...definition.p,...params}};
   const behavior=behaviors.get(type);
   if(behavior)m.music=saved?behavior.read(saved.music):behavior.create();
   return m;
  }
- function restore(id,m){return create(id,m.type,m.n,m.x,m.y,m.cx,m.cy,{},m)}
+ function restore(id,m){return create(id,m.type,m.n,m.x,m.y,0,0,{},m)}
  function configured(id,type,n,count=2){
   const m=create(id,type,n,0,0,0,0);
   if(type==='mix'){

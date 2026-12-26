@@ -450,8 +450,7 @@ var PMCore = (function(exports) {
 				parts: parts ?? [],
 				ports: m ? d.ports(m) : [],
 				state: m?.music,
-				desktop: m ? d.dimensions(m, false) : null,
-				compact: m ? d.dimensions(m, true) : null
+				size: m ? d.dimensions(m) : null
 			});
 		}
 		return freeze({

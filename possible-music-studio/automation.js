@@ -4,7 +4,7 @@ const momentsPanel=(()=>{
  let owner,open=false,beat=0,grid=1,armed=false;
  function highlight(){
   const controls=['generate','loop','chain','protect','soundStep','shift','hit','muteRow','shuffle','turn','turnTo','redraw','lane','auto','muteVoice'];
-  const selectors=controls.map(k=>'[data-music="'+k+'"]').join(',')+',[data-oct],[data-pitch],[data-player],[data-device],[data-hits],[data-free],[data-program],.stepStrip input';
+  const selectors=controls.map(k=>'[data-music="'+k+'"]').join(',')+',[data-strip],[data-oct],[data-pitch],[data-player],[data-device],[data-hits],[data-free],[data-program],.stepStrip input';
   for(const el of all('#rack .autoEligible'))el.classList.remove('autoEligible');
   if(!armed)return;
   for(const el of rack.querySelectorAll(selectors))el.classList.add('autoEligible');

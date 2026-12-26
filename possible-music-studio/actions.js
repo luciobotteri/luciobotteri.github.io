@@ -86,6 +86,12 @@ function audioBindings(n,k){
 // Musical controls have their own bounded addresses. Never walk arbitrary
 // object paths supplied by an imported score.
 function musicalGesture(m,key){
+ if(m.type==='mix'){
+  const [mode,k]=key.split('.');
+  if(!/^(mute|solo)\.[a-l]$/.test(key)||!inputs(m).includes(k))return;
+  return {choices:[true,false],caption:tr(mode==='mute'?'stripMute':'stripSolo',k.toUpperCase()),
+   read:()=>!!m.strips?.[k]?.[mode],apply:v=>{m.strips=mixStrips(m);m.strips[k][mode]=v}};
+ }
  const d=m.music;
  if(!d)return;
  const [k,a,b,c,extra]=key.split('.');
@@ -178,6 +184,28 @@ function musicalControl(m,key,value){
 function performMusic(m,key,v,rule,robot){
  if(key==='generate'){rule.apply(robot);return true}
  rule.apply(v);
+ if(m.type==='mix'){
+  sound.update(m.id,'strips');
+  $('#m'+m.id+' [data-strip="'+key+'"]')?.setAttribute('aria-pressed',String(v));
+  return true;
+ }
+ if(m.type==='drums'&&key.startsWith('on.')){
+  const [,loop,channel,pos]=key.split('.');
+  if(+loop===m.music.selected){
+   const rows=bankLoop(m).rows,j=rows.findIndex(r=>r.channel===+channel);
+   const target=$('#m'+m.id+' [data-hit][data-rowkey="'+j+'"][data-pos="'+pos+'"]');
+   if(target){
+    const playing=target.classList.contains('pmPlaying');
+    const template=document.createElement('template');
+    template.innerHTML=hitButton(rows[j],j,+pos);
+    const next=template.content.firstElementChild;
+    if(playing)next.classList.add('pmPlaying');
+    const focus=document.activeElement===target;
+    target.replaceWith(next);if(focus)next.focus({preventScroll:true});
+   }
+  }
+  return true;
+ }
  if(m.type==='soundModule')sound.update(m.id,key,v);
  if(m.type==='drumKit'){
   if(key.startsWith('mapping.'))sound.graph?.refreshRoutes();
@@ -192,6 +220,7 @@ function performMusic(m,key,v,rule,robot){
 function actionCatalog(m){
  const keys=new Set([...Object.keys(m.p),'mode','running','reset',...Object.keys(m.music||{}),
   ...Object.keys(m.music?.locks||{}),'generate','shuffle','redraw','freedom','root','min','max','density']);
+ if(m.type==='mix')for(const k of inputs(m))keys.add('mute.'+k).add('solo.'+k);
  if(m.music?.loops)keys.add('loop').add('division.0');
  if(m.type==='seq'){
   keys.add('transpose');

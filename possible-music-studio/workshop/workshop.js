@@ -121,7 +121,7 @@ function show(id){
   $('#summary .identity').insertAdjacentHTML('afterend','<label class="price"><small>Ingressi</small><select id="inputs">'+api.mixers.map(n=>'<option '+(count===n?'selected':'')+'>'+n+'</option>').join('')+'</select></label>');
   $('#inputs').onchange=e=>{count=+e.target.value;show(id);$('#inputs').focus()};
  }
- frame.style.height=(d.assembly?510:Math.min(690,Math.max(300,d.desktop[1]+60)))+'px';
+ frame.style.height=(d.assembly?510:Math.min(690,Math.max(300,d.size[1]+60)))+'px';
  loadTrial();
  sheet();
 }
@@ -139,7 +139,7 @@ function sheet(){
   sheet.innerHTML=row('ID tecnico',d.id)+row('Tipo',d.assembly?'Assemblaggio':'Elementare')+composition+
    (d.assembly?'':row('Stati',modes.join(' · '))+row('Cartuccia',d.capabilities.cartridge?'Sì':'No')+
    row('Ingressi / uscite',d.ports.filter(p=>!p.output).length+' / '+d.ports.filter(p=>p.output).length)+
-   row('Pannello esteso',d.desktop.join(' × ')+' px')+row('Pannello compatto',d.compact.join(' × ')+' px'))+
+   row('Pannello',d.size.join(' × ')+' px'))+
    row('Icona',d.icon)+row('Colore',d.tone);
  }else if(section==='Dati'){
   sheet.innerHTML='<h2>Controlli della definizione</h2>'+api.checks(d.id,count).map(([name,ok])=>row(name,ok?'✓ OK':'⚠ Da verificare')).join('')+

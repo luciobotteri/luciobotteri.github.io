@@ -22,20 +22,18 @@ function alignMounts(part){
  const map=new Map(part.items.map(m=>[m.id,m]));
  for(const l of part.links)if(l.dock){
   const host=map.get(l.from),child=map.get(l.to);
-  for(const small of [false,true]){
-   const [w,h]=dimensions(host,small);
-   const x=small?'cx':'x',y=small?'cy':'y';
-   if(child.type==='drumKit'){
-    child[x]=host[x]+w+(small?80:60);child[y]=host[y]+(h-dimensions(child,small)[1])*portMap(child).kitIn[1]/100;
-   }else{
-    const index=Number(l.source.slice(4));
-    child[x]=host[x]+w*(index+1)/9-mountedSize(small)[0]/2;
-    child[y]=host[y]+h+(small?60:44);
-   }
+  const [w,h]=dimensions(host);
+
+  if(child.type==='drumKit'){
+   child.x=host.x+w+60;child.y=host.y+(h-dimensions(child)[1])*portMap(child).kitIn[1]/100;
+  }else{
+   const index=Number(l.source.slice(4));
+   child.x=host.x+w*(index+1)/9-mountedSize()[0]/2;
+   child.y=host.y+h+44;
   }
  }
 }
-const mountedSize=small=>[small?50:74,102];
+const mountedSize=()=>[74,102];
 
 // Only the link knows whether its endpoints can make physical contact.
 function canChangeMount(l){
@@ -75,7 +73,7 @@ function applyMount(id,action){
  refresh();
  // Keep the current scale and bring the moved part into view if needed.
  const [x,y]=pos(m),[w,h]=size(m);
- const border=24,foot=compact?75:80;
+ const border=24,foot=phone()?75:80;
  const pan=(origin,extent,limit)=>extent<=limit-border?
   clamp(origin,border,limit-extent)-origin:0;
  scene.x+=pan(x*scene.z+scene.x,w*scene.z,$field.clientWidth-border);
@@ -83,16 +81,13 @@ function applyMount(id,action){
  apply();save();
 }
 function releasePart(m,host){
-  for(const small of [false,true]){
-   const x=small?'cx':'x',y=small?'cy':'y';
-   const [w,h]=dimensions(host,small);
-   if(m.type==='drumKit')m[x]=host[x]+w+100;
-   else {m[x]+=mountedSize(small)[0]/2-75;m[y]=host[y]+h+159}
-   const [cw,ch]=dimensions(m,small);
-   for(const other of active().filter(o=>o!==m).sort((a,b)=>a[y]-b[y])){
-    const [ow,oh]=isEnv(other)&&attached(state,other)?mountedSize(small):dimensions(other,small);
-    if(m[x]+cw+18>other[x]&&m[x]<other[x]+ow+18&&m[y]+ch+18>other[y]&&m[y]<other[y]+oh+18)m[y]=other[y]+oh+30;
-   }
+  const [w,h]=dimensions(host);
+  if(m.type==='drumKit')m.x=host.x+w+100;
+  else {m.x+=mountedSize()[0]/2-75;m.y=host.y+h+159}
+  const [cw,ch]=dimensions(m);
+  for(const other of active().filter(o=>o!==m).sort((a,b)=>a.y-b.y)){
+   const [ow,oh]=isEnv(other)&&attached(state,other)?mountedSize():dimensions(other);
+   if(m.x+cw+18>other.x&&m.x<other.x+ow+18&&m.y+ch+18>other.y&&m.y<other.y+oh+18)m.y=other.y+oh+30;
   }
 }
 function mountWires(m,keys){
@@ -119,15 +114,14 @@ function buyMachine(drop){
  const nextN=type=>1+Math.max(0,...definitions(state.items).filter(m=>m.type===type).map(m=>m.n));
  const drum=make(state.next++,'drums',nextN('drums'),0,0,0,0);
  const kit=make(state.next++,'drumKit',nextN('drumKit'),0,0,0,0);
- for(const small of [false,true]){
-  const x=small?'cx':'x',y=small?'cy':'y';
-  const [w,h]=dimensions(drum,small);
-  const point=small===compact?drop:null;
-  drum[x]=point?point[0]-w/2:0;
-  drum[y]=point?point[1]-h/2:0;
-  if(!point)for(const other of active().sort((a,b)=>a[y]-b[y])){
-   const [ow,oh]=dimensions(other,small);
-   if(drum[x]+w+320>other[x]&&drum[x]<other[x]+ow+36&&drum[y]+h+160>other[y]&&drum[y]<other[y]+oh+36)drum[y]=other[y]+oh+60;
+ {
+  const [w,h]=dimensions(drum);
+  const point=drop;
+  drum.x=point?point[0]-w/2:0;
+  drum.y=point?point[1]-h/2:0;
+  if(!point)for(const other of active().sort((a,b)=>a.y-b.y)){
+   const [ow,oh]=dimensions(other);
+   if(drum.x+w+320>other.x&&drum.x<other.x+ow+36&&drum.y+h+160>other.y&&drum.y<other.y+oh+36)drum.y=other.y+oh+60;
   }
  }
  state.items.push(drum,kit);

@@ -5,6 +5,29 @@ function disconnectCables(links){
  for(const l of links)if(l.dock)releasePart(byId(l.to),byId(l.from));
  sound.sync();refresh();save();
 }
+// One input per existing cable. Prefer the smallest adequate cabinet mixer.
+function mixerOption(m,k,wires){
+ if(inside()||outputPort(k)||modKey(k)||signal(m,k)!=='audio'||!compatible({type:'mix'},'send',m,k))return;
+ const count=Math.max(2,wires.length);
+ if(count>channels.length)return {blocked:true};
+ const stored=state.items.filter(i=>!i.active&&i.type==='mix'&&(i.inputs||2)>=count)
+  .sort((a,b)=>(a.inputs||2)-(b.inputs||2))[0];
+ const cost=stored?0:deskCost(mixPrice(count));
+ const label=tr(stored?'useStoredMixer':cost?'buyMixerHere':'addMixerHere',stored?.inputs||count)+costLabel(cost);
+ return {label,cost,insert(){
+  if(cost>state.cash)return;
+  const n=1+Math.max(0,...definitions(state.items).filter(i=>i.type==='mix').map(i=>i.n));
+  const mixer=stored||factory.purchase(state.next++,'mix',n,count);
+  if(!stored){mixer.active=false;state.items.push(mixer);state.cash-=cost}
+  wires.forEach((wire,i)=>{
+   mixer.p[channels[i]]=100;
+   Object.assign(wire,{to:mixer.id,port:channels[i]});
+  });
+  state.links.push({id:state.next++,from:mixer.id,to:m.id,port:k});
+  const [w]=size(mixer);
+  modal.close();place(mixer,[m.x-w/2-70,m.y+size(m)[1]*portPos(m,k)[1]/100]);
+ }};
+}
 function inspectPort({m,k}){
  const out=outputPort(k);
  const wires=state.links.filter(l=>out?l.from===m.id&&(l.source||'send')===k:l.to===m.id&&l.port===k);
@@ -12,12 +35,15 @@ function inspectPort({m,k}){
  const hint=kind==='notes'&&!out&&compatible(m,'trig0',m,k)?'triggerNotes':kind;
  const title=moduleName(m)+' · '+portLabel(m,k);
  const describe=l=>moduleName(byId(out?l.to:l.from))+' · '+portLabel(byId(out?l.to:l.from),out?l.port:l.source||'send');
+ const mix=mixerOption(m,k,wires);
  const busy=!out&&occupiedInput(m,k,state.links);
  dialog(title,'<p><b>'+tr(out?'socketOutput':'socketInput')+'</b> · '+tr('socket_'+hint)+'</p>'+
   '<button class="primary" id="connectTo" '+(busy?'disabled':'')+'>'+tr('connectTo')+'</button>'+
   (busy?' <small>'+tr('occupied')+'</small>':'')+
+  (mix?.blocked?'<p>'+tr('tooManyInputs')+'</p>':mix?'<button class="option" id="insertMixer" '+(mix.cost>state.cash?'disabled':'')+'>'+icon('SlidersVertical')+mix.label+'</button>':'')+
   wires.map((l,i)=>'<div class="portRow"><span>'+describe(l)+'</span><button class="secondary danger" data-unplug="'+i+'">'+tr('cut')+'</button></div>').join('')+
   (wires.length>1?'<button class="option danger" id="unplugAll">'+tr('cutAll')+'</button>':''));
+ if(mix?.insert)$('#insertMixer').onclick=mix.insert;
  $('#connectTo').onclick=()=>{
   modal.close();const el=$('#m'+m.id+' [data-port="'+k+'"]');
   el.focus({preventScroll:true});choose(endpoint(el));

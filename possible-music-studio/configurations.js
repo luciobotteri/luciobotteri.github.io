@@ -17,6 +17,7 @@ function supportsSettings(m){
 function getSettings(m){
  const name=m.type==='rack'?m.configName:m.alias;
  const data={model:settingsKey(m),name:name||''};
+ if(m.type==='mix')data.strips=mixStrips(m);
  if(isEnv(m))return {...data,params:{...envelopeParams(m)},content:{curve:m.music.curve}};
  if(m.items)data.parts=m.items.map(getSettings);
  else {data.params={...m.p};if(m.music)data.content=structuredClone(m.music)}
@@ -34,6 +35,7 @@ function checkedSettings(m,raw){
   if(raw.parts?.length!==m.items.length)throw Error('parts');
   result.parts=m.items.map((c,i)=>checkedSettings(c,raw.parts[i]));
  }else{
+  if(m.type==='mix')result.strips=mixStrips(m,raw.strips||{});
   result.params={};
   for(const k of Object.keys(m.p)){
    const v=raw.params[k],choices=parameterOptions(m.type,k);
@@ -50,6 +52,7 @@ function installSettings(m,data,live){
  if(data.name)m[nameKey]=data.name;else delete m[nameKey];
  if(m.items){m.items.forEach((c,i)=>installSettings(c,data.parts[i],live));return}
  if(m.type==='envelope'){m.music={...data.content,parameters:{...data.params}};return}
+ if(m.type==='mix'){m.strips=mixStrips(m,data.strips||{});if(live)sound.update(m.id,'strips')}
  const prev={...m.p};Object.assign(m.p,data.params);
  if(m.type==='miniKeys')releaseKeyboard(m);
  if(m.music)m.music=structuredClone(data.content);
@@ -147,6 +150,7 @@ let settingsClipboard=null;
 function settingFields(m,data){
  const fields=[['name',tr('presetTitle')]];
  if(m.items)return fields.concat(m.items.map((c,i)=>['part.'+i,displayName(c)]));
+ if(m.type==='mix')fields.push(['strips','Mute / Solo']);
  for(const k in data.params)fields.push(['param.'+k,m.type==='mix'?k.toUpperCase():parameterName(k)]);
  if(isEnv(m))fields.push(['content.curve',tr('curve')]);
  else if(m.type==='seq'||m.type==='drums'){
@@ -161,6 +165,7 @@ function mergeSettings(m,source,keys){
  const dest=getSettings(m);
  for(const key of keys){
   const [kind,field]=key.split('.');
+  if(kind==='strips')dest.strips=source.strips;
   if(kind==='name')dest.name=source.name;
   if(kind==='part')dest.parts[field]=source.parts[field];
   if(kind==='param')dest.params[field]=source.params[field];

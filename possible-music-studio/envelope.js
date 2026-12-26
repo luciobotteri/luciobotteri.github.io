@@ -119,7 +119,7 @@ function ahdsrFace(m){
   '<svg class="contourShape" role="slider" tabindex="0" aria-valuemin="0" aria-valuemax="100" aria-valuenow="'+Math.round(m.music.curve*100)+'"  viewBox="-4 0 308 92" preserveAspectRatio="none" aria-label="'+tr('curve')+'" aria-description="'+tr('shapeHint')+'">'+ahdsrCurve(m)+'</svg><span>ENV</span></div>'+
   '<div class="ahControls">'+Object.keys(m.p).map(k=>notes&&k==='envTime'?'<div class="keyGate">Time<br>↔<br>Note</div>':knob(m,k,false,null,true)).join('')+'</div>';
 }
-musicTypes.set('ahdsr',{signal:'envelope',create:()=>({curve:1}),read:v=>readShape(v,false),size:(_,small)=>small?[318,397]:[490,286],face:ahdsrFace,build:buildEnvelope});
+musicTypes.set('ahdsr',{signal:'envelope',create:()=>({curve:1}),read:v=>readShape(v,false),size:()=>[490,286],face:ahdsrFace,build:buildEnvelope});
 
 function upgradePrice(m){return deskCost(pricing.getPrice('ahdsr')-pricing.resale(m))}
 function upgradeButton(m){
@@ -131,7 +131,7 @@ function upgradeEnvelope(m){
  const cost=upgradePrice(m);
  if(inside()||m.type!=='envelope'||state.cash<cost)return;
  const n=1+Math.max(0,...definitions(state.items).filter(x=>x.type==='ahdsr').map(x=>x.n));
- const next=make(m.id,'ahdsr',n,m.x,m.y,m.cx,m.cy);
+ const next=make(m.id,'ahdsr',n,m.x,m.y,0,0);
  installSettings(next,getSettings(m),false);
  if(m.mode)next.mode=m.mode;
  next.active=m.active;

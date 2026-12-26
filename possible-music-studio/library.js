@@ -239,7 +239,7 @@ function rehearsal(bpm=104){
  function add(type,x=0,y=0,params={},count=2){
   const n=1+project.items.filter(m=>m.type===type).length;
   const m=factory.purchase(project.next++,type,n,count);
-  Object.assign(m,{x,y,cx:x,cy:y});Object.assign(m.p,params);
+  Object.assign(m,{x,y});Object.assign(m.p,params);
   project.items.push(m);
   return m;
  }
@@ -286,7 +286,7 @@ function starterPatch(kind){
   wire(tape,add('scope',1840,60));output(tape,1840,390);
  }else if(kind==='band'){
   const mix=add('mix',1390,655,{},4);
-  const gap=phone()?574:415;
+  const gap=415;
   wire(phrase(0,73,60,79,8,46,'Lead'),mix,'a');
   wire(phrase(gap,24,48,60,8,51,'Rhythm'),mix,'b');
   wire(phrase(2*gap,48,36,55,4,43,'Strings'),mix,'c');

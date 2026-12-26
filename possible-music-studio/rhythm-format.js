@@ -46,7 +46,9 @@ function expandRhythm(clip){
 }
 function encodeRecord(patch){
  if(patch.clip)return {...patch,version:patch.clip.kind==='drums'?2:1,clip:encodeClip(patch.clip)};
- return {...patch,items:patch.items.map(m=>{
+ return {...patch,items:patch.items.map(item=>{
+  // Version 2 readers before the unified desk expect a second pair.
+  const m={...item,cx:item.x,cy:item.y};
   if(m.type==='rack')return encodeRecord(m);
   if(m.type!=='drums')return m;
   return {...m,music:{...m.music,loops:m.music.loops.map(encodeClip)}};

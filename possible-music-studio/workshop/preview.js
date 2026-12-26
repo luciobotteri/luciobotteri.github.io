@@ -85,7 +85,7 @@ async function listen(){
  }
 }
 function inspect(type,count=2,voice='osc'){
- silence();modal.close();termDialog.close();clearSelection();choose(null);compact=false;
+ silence();modal.close();termDialog.close();clearSelection();choose(null);
  sound.frozen.clear();clipClipboard=null;
  const lesson=examples.find(x=>x.id===type);
  if(lesson){

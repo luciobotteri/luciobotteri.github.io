@@ -40,10 +40,10 @@ function instrumentBase(){
 function initial(){
  const project=instrumentBase();
  for(let i=0;i<2;i++){
-  const y=i*(phone()?620:434),osc=project.items[i];
+  const y=i*434,osc=project.items[i];
   const generator=make(project.next++,'generator',i+1,-930,y,-906,y);
   const seq=make(project.next++,'seq',i+1,-495,y,-484,y);
-  osc.y=y+38;osc.cy=y+38;
+  osc.y=y+38;
   // Complementary registers keep the two voices distinct at concert tuning.
   const device=generator.music,clip=bankLoop(seq);
   if(i){device.recipe=bassRecipe();device.presetName='Mattino basso'}
@@ -55,7 +55,6 @@ function initial(){
   project.items.push(generator,seq);
   project.links.push({id:project.next++,from:generator.id,to:seq.id,port:'phrases'},notes);
  }
- project.items[3].cy=618;
  return project;
 }
 function readPatch(raw){
@@ -69,7 +68,7 @@ function readPatch(raw){
   if(depth>60||!Array.isArray(part.items)||!Array.isArray(part.links))throw Error('patch');
   const items=part.items.map(m=>{
    if(typeof m.type!=='string'||!Object.hasOwn(types,m.type)||types[m.type].assembly||!Number.isSafeInteger(m.n)||m.n<1||
-      ![m.x,m.y,m.cx,m.cy].every(Number.isFinite)||typeof m.active!=='boolean')throw Error('module');
+      ![m.x,m.y].every(Number.isFinite)||typeof m.active!=='boolean')throw Error('module');
    const item=factory.restore(unique(m.id),m);
    item.active=m.active;
    if(typeof m.alias==='string')item.alias=m.alias.slice(0,60);
@@ -86,6 +85,7 @@ function readPatch(raw){
     item.inputs=m.inputs??2;
     if(!Number.isInteger(item.inputs)||item.inputs<2||item.inputs>12)throw Error('inputs');
     item.p=newMixParams(item.inputs);
+    if(m.strips)item.strips=mixStrips(item,m.strips);
    }
    for(const k of Object.keys(item.p)){
     const v=m.p[k];
@@ -137,20 +137,24 @@ function readPatch(raw){
  return result;
 }
 const phone=()=>innerWidth<740&&innerHeight>innerWidth*.94;
-let state=initial(),tab='desk',compact=phone(),scene={x:0,y:0,z:1},selected=null,drag=null,toastTimer,topIndex=3;
+function firstVisit(){
+ if(location.hash==='#desk')return false;
+ try{return location.hash==='#welcome'||!localStorage.getItem('possibleMusicStudio.welcome.v1')}catch{return true}
+}
+let state=firstVisit()?{items:[make(1,'out',1,0,0,0,0)],links:[],next:2,bpm:120,cash:99999}:initial(),tab='desk',scene={x:0,y:0,z:1},selected=null,drag=null,toastTimer,topIndex=3;
 function notice(message,duration=2800){
  const toast=$('#message');clearTimeout(toastTimer);
  toast.textContent=message;toast.hidden=!message;
  if(duration)toastTimer=setTimeout(()=>toast.hidden=true,duration);
 }
 function save(){
- if(!inside()&&tab==='desk')state.view={...scene,small:compact};
+ if(!inside()&&tab==='desk')state.view={...scene,small:phone()};
  pruneMoments(state);deskHistory.record();sessionStore.saveCurrent();
 }
 const sound=new Sound(state,notice);
 initPlayableKeys();
-const size=m=>isEnv(m)&&attached(patch(),m)?mountedSize(compact):dimensions(m,compact);
-const pos=m=>compact?[m.cx,m.cy]:[m.x,m.y];
+const size=m=>isEnv(m)&&attached(patch(),m)?mountedSize():dimensions(m);
+const pos=m=>[m.x,m.y];
 function move(m,x,y){
  if(m.type==='rack'){
   const [a,b]=pos(m);
@@ -158,7 +162,7 @@ function move(m,x,y){
    const [u,v]=pos(child);move(child,u+x-a,v+y-b);
   }
  }
- if(compact){m.cx=x;m.cy=y}else{m.x=x;m.y=y}
+ m.x=x;m.y=y;
 }
 function setTheme(next){
  document.documentElement.dataset.theme=next;
@@ -291,31 +295,26 @@ function place(m,drop=null,wireId=null){
  const add=!!drop||!m.active;
  if(!add){resetForStorage(m)}
  else{
-  // Find a free slot in both layouts, including when restoring on another device size.
-  const layout=compact;
-  for(const mode of [false,true]){
-   compact=mode;
    const [w,h]=size(m),others=active().filter(o=>o!==m);
    const free=(x,y)=>others.every(o=>{
     const [a,b]=pos(o),[u,v]=size(o);
     return !collision({x,y,w,h},{x:a,y:b,w:u,h:v});
    });
-   if(drop&&mode===layout){
+   if(drop){
     move(m,drop[0]-w/2,drop[1]-h/2);
    }
-   if(!(drop&&mode===layout)&&!free(...pos(m))){
+   if(!drop&&!free(...pos(m))){
     let spots=[];
     for(const o of others){
      const [a,b]=pos(o),[u,v]=size(o);
      spots.push([a,b+v+deskGap],[a,b-h-deskGap],[a+u+deskGap,b],[a-w-deskGap,b]);
     }
-    const aim=drop&&mode===layout?drop:[mode?210:545,mode?310:225];
-    const score=([x,y])=>Math.hypot((x+w/2-aim[0])*(mode?2:1),y+h/2-aim[1]);
+    const aim=[545,225];
+    const score=([x,y])=>Math.hypot((x+w/2-aim[0]),y+h/2-aim[1]);
     const point=spots.filter(p=>free(...p)).sort((a,b)=>score(a)-score(b))[0];
     if(point)move(m,...point);
    }
-  }
-  compact=layout;m.active=true;settleDesk([m]);
+  m.active=true;settleDesk([m]);
   if(m.type==='soundModule'&&!sound.graph&&!reposition)primeBank(m);
  }
  const feed=wireId&&insertOnCable(m,wireId);
@@ -348,6 +347,12 @@ function fromRatio(k,f){
  const v=k==='freq'?(f<=.2?a*(20/a)**(f/.2):20*(b/20)**((f-.2)/.8)):log?a*(b/a)**f:a+(b-a)*f;
  return ['res','index','size'].includes(k)||(log&&v<20)?Math.round(v*100)/100:Math.round(v);
 }
+function stripButtons(m,k){
+ return '<span class="stripButtons">'+['mute','solo'].map(mode=>{
+  const label=tr(mode==='mute'?'stripMute':'stripSolo',k.toUpperCase());
+  return '<button data-strip="'+mode+'.'+k+'" aria-label="'+label+'" title="'+label+'" aria-pressed="'+!!m.strips?.[k]?.[mode]+'">'+(mode==='mute'?'M':'S')+'</button>';
+ }).join('')+'</span>';
+}
 function knob(m,k,rail=false,caption,help=false){
  const [native,min,max]=spec[k],label=caption||native,v=m.p[k],str=value(m,k);
  const locked=lockedInstrument(m);
@@ -355,7 +360,7 @@ function knob(m,k,rail=false,caption,help=false){
  const val='<button class="num" '+(locked?'disabled ':'')+'data-edit="'+k+'" title="'+tr("edit")+" "+label+'">'+str+'</button>';
  if(caption)return '<div class="bindingDial">'+val+slider+'</div>';
  const title=help?'<span>'+label+termHelp(k)+'</span>':k==='freq'?tr('short'):label;
- return rail?'<div class="channel" style="--tone:'+variable(k==='a'?'blue':'orange')+'"><b>'+k.toUpperCase()+'</b>'+slider+val+'</div>':
+ return rail?'<div class="channel" style="--tone:'+variable(k==='a'?'blue':'orange')+'"><b>'+k.toUpperCase()+'</b>'+slider+val+stripButtons(m,k)+'</div>':
  '<div class="param">'+slider+'<div class="value">'+title+val+'</div></div>';
 }
 function pick(m,k,options){
@@ -407,9 +412,6 @@ function setParam(m,k,v){performAction(m,k,v)}
 
 function portPos(m,k){
  if(isEnv(m)&&attached(patch(),m))return k==='send'?[50,100]:[50,0];
- if(compact&&m.type==='ahdsr')return {notes:[0,21],fire:[0,37],send:[100,29]}[k];
- if(compact&&['scope','spectrum'].includes(m.type))return [52,0];
- if(compact&&m.type==='mix'&&k==='send')return [49,100];
  return portMap(m)[k];
 }
 function ports(m){
@@ -446,7 +448,6 @@ function setAudioMode(m,kind){
 function renderDesk(){
  momentsPanel.render();
  settleDesk();
- world.classList.toggle('compact',compact);
  $('#empty').hidden=active().length>0;
  rack.innerHTML=visibleItems().map(m=>{
   const [x,y]=pos(m),[w,h]=size(m);
@@ -556,7 +557,7 @@ function fit(){
  const a=Math.min(...items.map(m=>pos(m)[0])),b=Math.min(...items.map(m=>pos(m)[1]));
  const w=Math.max(...items.map(m=>pos(m)[0]+size(m)[0]))-a,h=Math.max(...items.map(m=>pos(m)[1]+size(m)[1]))-b;
  const head=inside()?68:0;
- const W=$field.clientWidth,H=$field.clientHeight-head,foot=items.some(isEnv)?128:compact?68:74;
+ const compact=phone(),W=$field.clientWidth,H=$field.clientHeight-head,foot=items.some(isEnv)?128:compact?68:74;
  const z=Math.max(.15,Math.min((W-(compact?34:88))/w,(H-foot-28)/h,compact?1.12:1.26));
  scene={x:(W-w*z)/2-a*z,y:head+(H-foot*(foot===128?1:.7)-h*z)/2-b*z,z};apply();
 }
@@ -573,7 +574,7 @@ function focusTools(){
 function focusModule(m){
  const [x,y]=pos(m),[w,h]=size(m),W=$field.clientWidth,H=$field.clientHeight;
  // Leave room for the connection itself when zooming to either end on a phone.
- const link=compact&&patch().links.find(l=>l.port==='kitIn'&&l.dock&&(l.from===m.id||l.to===m.id));
+ const link=phone()&&patch().links.find(l=>l.port==='kitIn'&&l.dock&&(l.from===m.id||l.to===m.id));
  const extra=link?76:0,dx=link?.to===m.id?-extra:extra;
  const z=clamp(Math.min((W-(link?16:36))/(w+extra),(H-(inside()?145:90))/h),.15,1.45);
  scene={x:W/2-(x+(w+dx)/2)*z,y:(H-34)/2-(y+h/2)*z,z};apply();saveView();
@@ -591,8 +592,7 @@ $field.onwheel=e=>{
  zoom(scene.z*Math.exp(-e.deltaY*.0018),e.clientX-rect.left,e.clientY-rect.top);
 };
 function resize(){
- const mode=phone();
- if(mode!==compact){compact=mode;choose(null);renderDesk()}
+ 
  if(!$('#desk').hidden)fit();
 }
 window.addEventListener('resize',resize);
@@ -767,6 +767,10 @@ document.addEventListener('click',e=>{
  else if('step' in d&&b.closest('.steps')){
   const m=modOf(b),bit=1<<Number(d.step);
   performAction(m,'pattern',m.p.pattern^bit);if(!momentsPanel.take(m,'pattern'))save();
+ }
+ else if(d.strip){
+  const m=modOf(b);
+  musicalControl(m,d.strip,!actionValue(m,d.strip));
  }
  else if(d.resize)configure(byId(d.resize));
  else if(d.wave){

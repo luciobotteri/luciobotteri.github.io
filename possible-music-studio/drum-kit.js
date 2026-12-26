@@ -186,7 +186,7 @@ function upgradeDrums(raw){
    if(lastOf(part)===drum)external.push(...inherited);
    if(drum.type==='rack'){convert(drum,external);continue}
    if(!legacy(drum))continue;
-   const kit=make(project.next++,'drumKit',drum.n,drum.x+770,drum.y,drum.cx+540,drum.cy);
+   const kit=make(project.next++,'drumKit',drum.n,drum.x+770,drum.y,0,0);
    kit.active=drum.active;
    const bank=readBank(drum.music,'drums');
    for(const c of bank.loops)for(const row of c.rows){

@@ -60,18 +60,23 @@ function instrumentRegistry(ctx,host,state){
       const sum=n.out,tap=outputSwitch(item,n);
       if(item.type==='mix'){
         const channels=new Map();
+        n.custom.strips=()=>{
+          for(const [k,gate] of channels)ramp(gate.gain,audibleStrip(item,k)?1:0);
+        };
         n.resize=()=>{
           const wanted=inputs(item);
-          for(const [k,fader] of channels)if(!wanted.includes(k)){
+          for(const [k,gate] of channels)if(!wanted.includes(k)){
             const port=n.ins[k];
             delete n.ins[k];delete n.params[k];channels.delete(k);
-            setTimeout(()=>{port.disconnect();fader.disconnect()},60);
+            setTimeout(()=>{port.disconnect();gate.disconnect()},60);
           }
           for(const k of wanted)if(!channels.has(k)){
             const fader=gain(item.p[k]/100);
-            channels.set(k,fader);fader.connect(sum);
+            const gate=gain(audibleStrip(item,k)?1:0);
+            channels.set(k,gate);fader.connect(gate).connect(sum);
             n.ins[k]=tap(fader);n.params[k]=[fader.gain];
           }
+          n.custom.strips();
         };
       }
       if(types[item.type].ports.notes&&!n.playNote){

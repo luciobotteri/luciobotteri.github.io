@@ -110,6 +110,11 @@ function drumPorts(){
 const channelName=row=>row.label||tr('channel')+' '+row.channel;
 const availableChannels=(clip,current)=>Array.from({length:8},(_,i)=>i+1)
  .filter(channel=>!clip.rows.some(row=>row!==current&&row.channel===channel));
+function hitButton(r,j,i){
+ const h=r.hits[i];
+ return editButton('hit',(h.on?h.chance<100?'<span class="hitOdds" style="--chance:'+h.chance+'%">'+h.chance+'%</span>':'●':'·')+(h.locked?'<span style="color:#473408;background:#ffda64;border-radius:4px">'+lockGlyph(true)+'</span>':''),channelName(r)+' · '+(i+1)+' · '+tr(h.on?'hitOn':'hit0')+' · '+tr('chanceStep')+' '+h.chance+'%',
+  'data-hit="'+Number(h.on)+'" aria-pressed="'+h.on+'" data-rowkey="'+j+'" data-pos="'+(i)+'"');
+}
 function drumFace(m){
  const clip=bankLoop(m),span=pageSteps(clip),start=getPage(clip)*span;
  return `<div class="pmFace pmDrums">
@@ -117,8 +122,7 @@ function drumFace(m){
  <div class="pmDrumGrid">${clip.rows.map((r,j)=>`<div class="pmDrumRow" style="--cols:${span}">
  ${editButton('row',r.channel+(r.label?' '+escapeName(r.label):'  ·  '+kitName(r.key)),channelName(r)+' · '+tr('edit'),'data-rowkey="'+j+'"')}
  ${editButton('muteRow',r.mute?'▶':r.solo?'S':'Ⅱ',tr(r.mute?'runClock':'pauseClock'),'data-rowkey="'+j+'" aria-pressed="'+r.mute+'"')}
- ${r.hits.slice(start,start+span).map((h,i)=>editButton('hit',(h.on?'●':'·')+(h.locked?'<span style="color:#473408;background:#ffda64;border-radius:4px">'+lockGlyph(true)+'</span>':''),channelName(r)+' · '+(start+i+1)+' · '+tr(h.on?'hitOn':'hit0'),
-  'data-hit="'+Number(h.on)+'" aria-pressed="'+h.on+'" data-rowkey="'+j+'" data-pos="'+(start+i)+'"')).join('')}</div>`).join('')}</div>
+ ${r.hits.slice(start,start+span).map((h,i)=>hitButton(r,j,start+i)).join('')}</div>`).join('')}</div>
  <div class="pmLine">${loopBar(m)}${loopFooter(m)}</div>
  <div class="pmLine">${editButton('kit',tr('kit'),tr('kit'))}${clip.rows.length<8?btn('addRow','Plus','addRow'):''}${editButton('editHit',icon('Pencil')+' '+tr('detail'),tr('detail'),'aria-pressed="'+hitEditing.has(m)+'"')}</div>
  <div class="pmOutputs">${Array.from({length:8},(_,i)=>'<small>'+(i+1)+'</small>').join('')}</div>
@@ -128,17 +132,39 @@ const hitEditing=new WeakSet();
 function kitChange(m){changeMusic(m)}
 // Long press opens the same editor as a shift-click.
 function initDrumGestures(){
- let timer;
+ let stroke,timer;
+ const clear=()=>{clearTimeout(timer);stroke=null};
  rack.addEventListener('pointerdown',e=>{
-  clearTimeout(timer);
-  const el=e.target.closest('[data-hit]');if(!el||e.button!==0)return;
+  if(!e.isPrimary){clear();return}
+  clear();
+  const el=e.target.closest('[data-hit]');if(!el||e.button!==0||e.shiftKey)return;
+  const m=modOf(el);if(hitEditing.has(m))return;
+  const j=+el.dataset.rowkey,i=+el.dataset.pos,row=bankLoop(m).rows[j];
+  // The face can be redrawn while the pointer is down. Keep the original cells.
+  const cells=Array.from(el.parentElement.querySelectorAll('[data-hit]'),b=>({i:+b.dataset.pos,box:b.getBoundingClientRect()}));
+  stroke={pointer:e.pointerId,m,row,j,i,cells,x:e.clientX,y:e.clientY,on:!row.hits[i].on};
   timer=setTimeout(()=>{
-   if(el.isConnected&&!modal.open)editHit(modOf(el),+el.dataset.rowkey,+el.dataset.pos);
+   if(el.isConnected&&!modal.open)editHit(m,j,i);
+   clear();
   },440);
  });
- for(const type of ['pointerup','pointercancel','pointermove'])rack.addEventListener(type,e=>{
-  if(type!=='pointermove'||Math.abs(e.movementX)+Math.abs(e.movementY)>5)clearTimeout(timer);
+ rack.addEventListener('pointermove',e=>{
+  const s=stroke;if(!s||s.pointer!==e.pointerId)return;
+  if(!s.painting&&Math.hypot(e.clientX-s.x,e.clientY-s.y)<5)return;
+  clearTimeout(timer);
+  if(bankLoop(s.m).rows[s.j]!==s.row||modal.open)return clear();
+  const cell=s.cells.find(({box})=>e.clientX>=box.left&&e.clientX<=box.right&&e.clientY>=box.top&&e.clientY<=box.bottom);
+  if(!cell||cell.i===s.i)return;
+  if(!s.painting){rack.setPointerCapture(e.pointerId);s.painting=true}
+  // Fill skipped cells even when a fast stroke produces just one move event.
+  for(let i=Math.min(s.i,cell.i);i<=Math.max(s.i,cell.i);i++){
+   if(s.row.hits[i].on!==s.on)musicalControl(s.m,'on.'+s.m.music.selected+'.'+s.row.channel+'.'+i,s.on);
+  }
+  s.i=cell.i;
  });
+ for(const type of ['pointerup','pointercancel'])document.addEventListener(type,e=>{
+  if(e.pointerId===stroke?.pointer)clear();
+ },true);
  rack.addEventListener('contextmenu',e=>{if(e.target.closest('[data-hit]'))e.preventDefault()});
 }
 function editDrumRow(m,j){
@@ -204,7 +230,7 @@ function kitClick(m,d,e){
 }
 musicTypes.set('drums',{signal:'kitBus',create:()=>newBank(kitClip()),read:r=>readBank(r,'drums'),decode:decodeDrums,
  toPM:drumsPM,fromPM:drumsFromPM,ports:drumPorts,
- size:(m,small)=>[small?490:720,248+bankLoop(m).rows.length*36],face:drumFace,paint:markPlayhead,
+ size:m=>[720,248+bankLoop(m).rows.length*36],face:drumFace,paint:markPlayhead,
  play:playKit,click:kitClick,empty:c=>({...kitClip(3),division:c.division,rows:c.rows.map(r=>({...r,hits:r.hits.map(()=>drumHit())}))}),
  resize(c,count){for(const r of c.rows)r.hits=Array.from({length:count},(_,i)=>r.hits[i]||drumHit())}
 });

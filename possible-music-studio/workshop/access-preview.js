@@ -22,5 +22,5 @@
  }
  guestProjectName=demo==='piano'?'Piano':'Nastro';
  sessionStore.openGuest(demo==='piano'?starterPatch('piano'):nastro());
- if(compact&&demo!=='piano')focusModule(state.items.find(m=>m.type==='tapePro'));
+ if(phone()&&demo!=='piano')focusModule(state.items.find(m=>m.type==='tapePro'));
 })();

@@ -114,6 +114,7 @@ function configure(m){
     modal.close();state.cash-=charge;
     state.links=state.links.filter(l=>!removed.includes(l));m.inputs=n;
     m.p=Object.fromEntries(inputs(m).map(k=>[k,m.p[k]??65]));
+    m.strips=mixStrips(m);
     m.active=false;
     place(m);balance();
   };
