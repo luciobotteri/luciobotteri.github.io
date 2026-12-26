@@ -52,6 +52,24 @@ function reviseMoments(project,old,beat,action){
  const result=readMoments(moments.filter(m=>m.actions.length).sort((a,b)=>a.beat-b.beat),project.items);
  if(result.length)project.automation=result;else delete project.automation;
 }
+// Use the very same validity rule for the warning and the eventual cleanup.
+// "next" contains only the instruments about to change. Missing means removal.
+function actionFits(m,a){
+ return validAction(deskAction(m,a.parameter),a.value);
+}
+function actionLoss(next,removing=false){
+ if(!studioAccess.enabled()||!state.automation)return 0;
+ const parts=new Map(next.map(m=>[m.id,m]));
+ let count=0;
+ for(const {actions} of state.automation)for(const a of actions){
+  const m=parts.get(a.instrumentId);
+  if(m&&(removing||!actionFits(m,a)))count++;
+ }
+ return count;
+}
+function confirmActionLoss(count){
+ return !count||confirm(tr('proActionLoss',count));
+}
 // Storage only suspends the part. Selling or removing a mixer strip removes
 // its targets in the same undo entry as the physical change.
 function pruneMoments(project){
@@ -59,7 +77,7 @@ function pruneMoments(project){
  const modules=activeMusic(project.items);
  let changed=false;
  for(const m of project.automation){
-  const keep=m.actions.filter(a=>validAction(deskAction(modules.get(a.instrumentId),a.parameter),a.value));
+  const keep=m.actions.filter(a=>actionFits(modules.get(a.instrumentId),a));
   if(keep.length!==m.actions.length){m.actions=keep;changed=true}
  }
  if(changed){

@@ -98,6 +98,12 @@ const momentsPanel=(()=>{
    if(typeof v==='boolean')return v?'On':'Off';
    return typeof v==='number'?v:escapeName(tr(v));
   }
+  if(studioAccess.limited()){
+   const value=rule.snapshot?escapeName(a.value.name||a.value.recipe.kind):
+    rule.command&&rule.choices.length===1?'':rule.choices?choiceText(a.value):number(a.value)+rule.unit;
+   const duration=a.duration?' · '+number(a.duration/4)+' '+tr(a.duration===4?'autoOneBar':'autoBars'):'';
+   return '<div class="autoRow proEvent">'+title+'<span>'+tr(a.duration?'autoRamp':'autoSet')+' '+value+duration+'</span></div>';
+  }
   const value=rule.snapshot?'<span>'+escapeName(a.value.name||a.value.recipe.kind)+'</span>':
    rule.command&&rule.choices.length===1?'<span>'+rule.caption+'</span>':
    rule.choices?'<select data-change="choice" aria-label="'+label+'">'+rule.choices.map(v=>option(v,choiceText(v),a.value===v)).join('')+'</select>':
@@ -110,9 +116,10 @@ const momentsPanel=(()=>{
   const panel=$('#moments');if(!panel)return;
   if(owner!==state){owner=state;beat=0;open=false;grid=1;armed=false}
   panel.hidden=$('#desk').hidden;
-  if(!open||panel.hidden)armed=false;
+  const limited=studioAccess.limited();
+  if(!open||panel.hidden||limited)armed=false;
   const add=$('#momentAdd');
-  add.hidden=!open;add.setAttribute('aria-pressed',String(armed));
+  add.hidden=!open||limited;add.setAttribute('aria-pressed',String(armed));
   add.innerHTML=icon(armed?'X':'Plus')+tr(armed?'cancel':'autoAdd');
   add.title=armed?tr('cancel'):tr('autoAt',timeName(beat));
   highlight();
@@ -120,20 +127,40 @@ const momentsPanel=(()=>{
   const stamp=String(Math.floor(beat/4)+1).padStart(3,'0')+'.'+(beat%4+1);
   const toggle=$('#momentsToggle');
   toggle.setAttribute('aria-expanded',String(open));
-  toggle.innerHTML=icon(open?'ChevronDown':'ChevronUp')+tr('autoTitle');
+  toggle.innerHTML=icon(open?'ChevronDown':'ChevronUp')+tr('autoTitle')+(studioAccess.enabled()?proBadge():'');
   $('#momentSummary').textContent=moments.length?tr('autoTotal',moments.length,moments.reduce((n,m)=>n+m.actions.length,0)):'';
-  $('#scoreDeck').hidden=$('#momentTools').hidden=$('#momentBody').hidden=!open;
+  $('#momentBody').hidden=!open;
+  $('#scoreDeck').hidden=$('#momentTools').hidden=!open||limited&&!moments.length;
   if(!open)return;
+  // Playback and inspection stay available. Only a deliberate request opens the offer.
+  const info=limited?'<div class="proAutomation"><p>'+tr(moments.length?'proPlayback':'proCompose')+'</p>'+
+   proChoices('automation')+(moments.length?'<button class="danger" data-remove-score>'+tr('proRemoveScore')+'</button>':'')+'</div>':'';
+  if(limited&&!moments.length){$('#momentBody').innerHTML=info;return}
   const modules=activeMusic(state.items),enabled=activeMusic(active());
   $('#momentTools').innerHTML='<label>'+tr('autoGrid')+'<select id="momentGrid">'+[1,.5,.25].map(step=>option(step,'1/'+4/step,grid===step)).join('')+'</select></label>'+
    '<button data-page="-1" aria-label="'+tr('autoPrev')+'" '+(origin()===0?'disabled':'')+'>‹</button>'+
    '<label>'+tr('autoBar')+'<input id="momentBar" aria-label="'+tr('autoPosition')+'" type="number" min="0" max="'+lastBeat/4+'" step="'+grid/4+'" value="'+beat/4+'"></label>'+
    '<button data-page="1" aria-label="'+tr('autoNext')+'" '+(origin()+visible()>lastBeat?'disabled':'')+'>›</button>';
   $('#momentBody').innerHTML=ruler(modules)+'<div class="momentDetails"><div class="autoWhen">'+timeName(beat)+'<small>'+stamp+'</small></div><div class="momentRows">'+
-   (armed?'<span class="noMoment autoPrompt">'+tr('autoPick')+'</span>':actions.length?actions.map((a,i)=>row(a,i,modules.get(a.instrumentId),!enabled.has(a.instrumentId))).join(''):'<span class="noMoment">'+tr('autoEmpty')+'</span>')+'</div></div>';
+   (armed?'<span class="noMoment autoPrompt">'+tr('autoPick')+'</span>':actions.length?actions.map((a,i)=>row(a,i,modules.get(a.instrumentId),!enabled.has(a.instrumentId))).join(''):'<span class="noMoment">'+tr(limited?'proNoEvents':'autoEmpty')+'</span>')+'</div></div>'+info;
   tick();
  }
+ function removeScore(){
+  if(!state.automation?.length)return;
+  const actions=state.automation.flatMap(m=>m.actions);
+  const targets=new Set(actions.map(a=>a.instrumentId));
+  dialog(tr('proRemoveScore'),'<p>'+tr('proConfirmScore',actions.length,targets.size)+'</p>'+backupButton()+
+   '<div class="actions"><button class="secondary" data-close>'+tr('cancel')+'</button>'+
+   '<button class="secondary danger" id="removeAutomation">'+tr('proRemoveScore')+'</button></div>');
+  $('#removeAutomation').onclick=()=>{
+   modal.close();
+   sound.moveScore(false,true);
+   delete state.automation;
+   save();render();transportView();
+  };
+ }
  function commit(old,action){
+  if(studioAccess.limited())return false;
   try{reviseMoments(state,old,beat,action)}
   catch{notice(tr('autoOverlap'));render();return false}
   sound.graph?.player?.sync();save();render();
@@ -146,6 +173,7 @@ const momentsPanel=(()=>{
    if(Number.isFinite(field.valueAsNumber))select(field.valueAsNumber*4);else render();
    return;
   }
+  if(studioAccess.limited())return;
   const line=field.closest('[data-action-index]');if(!line)return;
   const a=momentAt(state,beat)[+line.dataset.actionIndex],copy={...a};
   switch(field.dataset.change){
@@ -167,7 +195,9 @@ const momentsPanel=(()=>{
  }
  function onClick(e){
   const b=e.target.closest('button');
+  if(b?.hasAttribute('data-remove-score'))return removeScore();
   if(b?.id==='momentAdd'){
+   if(studioAccess.limited())return;
    armed=!armed;render();return;
   }
   if(b?.id==='momentsToggle'){
@@ -187,6 +217,7 @@ const momentsPanel=(()=>{
    const step=visible()/grid;
    return select(origin()+clamp(Math.round((e.clientX-r.left)/r.width*step),0,step-1)*grid);
   }
+  if(studioAccess.limited())return;
   const line=b?.closest('[data-action-index]');
   if(!line)return;
   const a=momentAt(state,beat)[+line.dataset.actionIndex];

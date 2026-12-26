@@ -146,10 +146,17 @@ function editDrumRow(m,j){
  if(!kitNames[r.key-27])opts.unshift([r.key,kitName(r.key)]);
  const label='<label>'+tr('rename')+'<input name="label" maxlength="40" value="'+escapeName(r.label)+'" placeholder="'+tr('channel')+' '+r.channel+'"></label>';
  const moves=editButton('up','↑',tr('moveUp'),j===0?'disabled':'')+editButton('down','↓',tr('moveDown'),j===c.rows.length-1?'disabled':'');
+ function channelLoss(){
+  const loops=m.music.loops.map(loop=>loop===c?{...c,rows:c.rows.filter(row=>row!==r)}:loop);
+  return actionLoss([{...m,music:{...m.music,loops}}]);
+ }
  const form=liveForm(tr('channel')+' '+r.channel,label+
   selectField('channel','channel',r.channel,availableChannels(c,r).map(v=>[v,String(v)]))+
   selectField('key','midiHint',r.key,opts,5)+
   (r.compat?'<strong class="pmWide">'+tr('oldMix')+'</strong>'+numberField('vol','volume',r.compat.volume,0,100)+numberField('pan','pan',r.compat.pan,-100,100)+checkField('silentKit','silentKit',r.compat.silentKit):'')+checkField('mute','pauseClock',r.mute)+checkField('solo','soloRow',r.solo),f=>{
+   if(+f.get('channel')!==r.channel&&!confirmActionLoss(channelLoss())){
+    form.elements.channel.value=r.channel;return;
+   }
    Object.assign(r,{channel:+f.get('channel'),label:f.get('label').trim(),key:+f.get('key'),mute:f.has('mute'),solo:f.has('solo')});
    if(r.compat)r.compat={volume:+f.get('vol'),pan:+f.get('pan'),silentKit:f.has('silentKit')};
    changeMusic(m);
@@ -161,7 +168,8 @@ function editDrumRow(m,j){
  };
  const del=form.querySelector('[data-music=deleteRow]');
  if(del)del.onclick=()=>{
-  if(!confirm(tr('removeRow')+'?'))return;
+  const lost=channelLoss();
+  if(!confirm(tr('removeRow')+'?'+(lost?'\n'+tr('proActionLoss',lost):'')))return;
   c.rows.splice(j,1);modal.close();kitChange(m);
  };
 }

@@ -346,11 +346,15 @@ function configureLoop(m){
   if(previous!==c.division)momentsPanel.take(m,'division.'+bank.selected);
   const count=+f.get('count');
   if(count!==countClip(c)){
-   if(c.kind==='seq')c.notes=Array.from({length:count},(_,i)=>original.notes[i]||noteAt(60,true));
+   const resized={...c};
+   if(c.kind==='seq')resized.notes=Array.from({length:count},(_,i)=>original.notes[i]||noteAt(60,true));
    else{
-    c.rows=structuredClone(original.rows);
-    musicTypes.get(c.kind).resize(c,count);
+    resized.rows=structuredClone(original.rows);
+    musicTypes.get(c.kind).resize(resized,count);
    }
+   const loops=bank.loops.map(loop=>loop===c?resized:loop);
+   if(confirmActionLoss(actionLoss([{...m,music:{...bank,loops}}])))Object.assign(c,resized);
+   else form.elements.count.value=countClip(c);
   }
   changeMusic(m);
  },ops);
@@ -359,7 +363,9 @@ function configureLoop(m){
  form.querySelector('[data-music=clipPaste]').onclick=()=>appendClip(m,clipClipboard);
  const del=form.querySelector('[data-music=deleteLoop]');
  if(del)del.onclick=()=>{
-  if(!confirm(tr('confirmRemove',loopText(m))))return;
+  const loops=bank.loops.filter(loop=>loop!==c);
+  const lost=actionLoss([{...m,music:{...bank,loops}}]);
+  if(!confirm(tr('confirmRemove',loopText(m))+(lost?'\n'+tr('proActionLoss',lost):'')))return;
   bank.loops.splice(bank.selected,1);bank.selected=0;if(bank.loops.length===1)bank.chain=false;
   modal.close();changeMusic(m);
  };

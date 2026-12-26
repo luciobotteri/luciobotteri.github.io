@@ -23,6 +23,7 @@ async function exportProject(name=sessionStore.current()?.title||guestProjectNam
   const a=document.createElement('a');a.href=URL.createObjectURL(file);
   a.download=name.replace(/[^\p{L}\p{N} _.-]/gu,'_').slice(0,80)+'.pms';
   document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),30000);
+  notice(tr("checkFile"),5000);
   return true;
  }catch{notice(tr('badFile'));return false}
 }
@@ -102,9 +103,9 @@ function applyClip(c,m){
   if(c.kind!==m.type)return notice(tr('wrongSignal'));
   appendClip(m,c);return;
  }
- const cost=pricing.getPrice(c.kind);
+ const cost=deskCost(pricing.getPrice(c.kind));
  if(state.cash<cost)return;
- dialog(escapeName(c.name),'<p>'+tr('clipPrice',types[c.kind].label,formatCredits(cost))+'</p><div class="actions"><button class="secondary" data-close>'+tr('cancel')+'</button><button class="primary" id="addClip">'+tr('add')+'</button></div>');
+ dialog(escapeName(c.name),'<p>'+(studioAccess.enabled()?types[c.kind].label:tr('clipPrice',types[c.kind].label,formatCredits(cost)))+'</p><div class="actions"><button class="secondary" data-close>'+tr('cancel')+'</button><button class="primary" id="addClip">'+tr('add')+'</button></div>');
  $('#addClip').onclick=()=>{
   const n=1+Math.max(0,...definitions(state.items).filter(m=>m.type===c.kind).map(m=>m.n));
   const module=make(state.next++,c.kind,n,0,0,0,0);
@@ -203,6 +204,7 @@ function demoDialog(){
   modal.close();const patch=demoPatch();
   if(member)sessionStore.addRecord(tr('musicDemo'),patch);
   else{
+   guestProjectName=tr("musicDemo");
    if(sound.graph)sound.stop();
    clearTimeout(viewTimer);sound.state=state=patch;sound.offset=0;sound.score={running:false,beat:0};sound.suspended=false;sound.frozen.clear();
    setTab('desk');deskHistory.reset();balance();transportView();audioLabel();

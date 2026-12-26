@@ -171,16 +171,20 @@ $('#theme').onclick=()=>{
  const next=document.documentElement.dataset.theme==='dark'?'light':'dark';
  setTheme(next);sessionStore.savePreferences();
 };
-function balance(){$('#cash').innerHTML=icon('Wallet')+formatCredits(state.cash)}
+function balance(){
+ const wallet=$('#cash');
+ wallet.hidden=studioAccess.enabled();
+ if(!wallet.hidden)wallet.innerHTML=icon('Wallet')+formatCredits(state.cash);
+}
 function audioLabel(){
  const on=sound.powered, b=$('#audio');
- b.title=tr('power');
+ b.title=tr(on?'turnOffDesk':'turnOnDesk');
  const mute=$('#monitor');
- mute.title=tr('monitorMute');mute.setAttribute('aria-label',mute.title);
+ mute.title=tr(sound.muted?'unmuteDesk':'monitorMute');mute.setAttribute('aria-label',mute.title);
  mute.setAttribute('aria-pressed',String(!!sound.muted));
- mute.innerHTML=icon(sound.muted?'VolumeX':'Volume2');
+ mute.innerHTML=icon(sound.muted?'VolumeX':'Volume2')+'<span>'+tr(sound.muted?'outputMuted':'outputMute')+'</span>';
  b.setAttribute('aria-label',b.title);b.setAttribute('aria-pressed',String(on));
- b.innerHTML='<svg class="ico" viewBox="0 0 24 24"><path d="M12 2v10M6 5a9 9 0 1 0 12 0"/></svg>'+'<span>'+b.title+'</span>';
+ b.innerHTML='<svg class="ico" viewBox="0 0 24 24"><path d="M12 2v10M6 5a9 9 0 1 0 12 0"/></svg>'+'<span>'+tr(on?'powerOnState':'powerOffState')+'</span>';
 }
 $('#monitor').onclick=()=>{sound.monitor(!sound.muted);audioLabel()};
 async function toggleAudio(){
@@ -282,6 +286,7 @@ function insertOnCable(m,id){
  return plan.first.id;
 }
 function place(m,drop=null,wireId=null){
+ if(!m.active&&lockedInstrument(m))return studioAccess.offer('tapePro');
  const reposition=!!drop&&m.active;
  const add=!!drop||!m.active;
  if(!add){resetForStorage(m)}
@@ -345,8 +350,9 @@ function fromRatio(k,f){
 }
 function knob(m,k,rail=false,caption,help=false){
  const [native,min,max]=spec[k],label=caption||native,v=m.p[k],str=value(m,k);
- const slider='<div role="slider" tabindex="0" aria-label="'+label+' · '+moduleName(m)+'" aria-valuemin="'+min+'" aria-valuemax="'+max+'" aria-valuenow="'+v+'" aria-valuetext="'+str+'" data-key="'+k+'" class="'+(rail?'fader':'dial')+'" style="--arc:'+ratio(k,v)*280+'deg;--amt:'+v+'%"><i></i></div>';
- const val='<button class="num" data-edit="'+k+'" title="'+tr("edit")+" "+label+'">'+str+'</button>';
+ const locked=lockedInstrument(m);
+ const slider='<div role="slider" '+(locked?'aria-disabled="true"':'tabindex="0"')+' aria-label="'+label+' · '+moduleName(m)+'" aria-valuemin="'+min+'" aria-valuemax="'+max+'" aria-valuenow="'+v+'" aria-valuetext="'+str+'" data-key="'+k+'" class="'+(rail?'fader':'dial')+'" style="--arc:'+ratio(k,v)*280+'deg;--amt:'+v+'%"><i></i></div>';
+ const val='<button class="num" '+(locked?'disabled ':'')+'data-edit="'+k+'" title="'+tr("edit")+" "+label+'">'+str+'</button>';
  if(caption)return '<div class="bindingDial">'+val+slider+'</div>';
  const title=help?'<span>'+label+termHelp(k)+'</span>':k==='freq'?tr('short'):label;
  return rail?'<div class="channel" style="--tone:'+variable(k==='a'?'blue':'orange')+'"><b>'+k.toUpperCase()+'</b>'+slider+val+'</div>':
@@ -445,7 +451,8 @@ function renderDesk(){
  rack.innerHTML=visibleItems().map(m=>{
   const [x,y]=pos(m),[w,h]=size(m);
   const mount=isEnv(m)&&attached(patch(),m);
-  const face=mount?dockedEnvelope(m,mount):'<div class="title"><span class="badge">'+icon(types[m.type].ic)+'</span><span class="caption" title="'+moduleName(m)+'">'+moduleName(m)+'</span>'+transportKeys(m)+quickMode(m)+'<button class="square" title="'+tr("manage")+" "+moduleName(m)+'" aria-label="'+tr("manage")+" "+moduleName(m)+'" data-menu>'+icon('Ellipsis')+'</button></div>'+contents(m);
+  const access=lockedInstrument(m)?'<button class="proInspect" data-view-pro="tapePro" title="'+tr('proReadOnlyTape')+'">'+tr('proReadOnly')+'</button>':'';
+  const face=mount?dockedEnvelope(m,mount):'<div class="title"><span class="badge">'+icon(types[m.type].ic)+'</span><span class="caption" title="'+moduleName(m)+'">'+moduleName(m)+'</span>'+access+transportKeys(m)+quickMode(m)+'<button class="square" title="'+tr("manage")+" "+moduleName(m)+'" aria-label="'+tr("manage")+" "+moduleName(m)+'" data-menu>'+icon('Ellipsis')+'</button></div>'+contents(m);
   return '<article class="unit" data-mode="'+(m.mode||'')+'" id="m'+m.id+'" data-id="'+m.id+'" aria-label="'+moduleName(m)+'" style="--tone:'+variable(tone(m))+';left:'+x+'px;top:'+y+'px;width:'+w+'px;height:'+h+'px">' +face+ports(m)+'</article>';
  }).join('');
  momentsPanel.highlight();selectionUI();
@@ -698,12 +705,12 @@ function menu(m){
  }
  const links=state.links.filter(l=>l.from===m.id||l.to===m.id);
  const options=mountWires(m,Object.keys(portMap(m))).map(k=>'<button class="secondary" data-terminal="'+m.id+'" data-k="'+k+'">'+portLabel(m,k)+(modKey(k)?' · '+tr('mod'):'')+'</button>').join('');
- dialog(moduleName(m),renameButton(m)+panelButton(m)+presetButtons(m)+rackDefaults(m)+upgradeButton(m)+(m.type==='mix'?'<button class="option secondary" data-resize="'+m.id+'">'+icon('SlidersHorizontal')+tr('inputs')+' · '+inputs(m).length+'</button>':'')+'<p class="section">'+tr('ports')+'</p><div class="group">'+options+'</div>'+(links.length?'<hr><p class="section">'+tr('links')+'</p>'+links.map(l=>'<button class="option" data-link="'+l.id+'">'+icon('Cable')+linkText(l)+'</button>').join(''):'')+'<hr><button class="option" data-place="'+m.id+'">'+icon('Archive') +tr('put')+'</button><button class="option danger" data-sell="'+m.id+'">'+icon('ShoppingBag')+tr('sell')+' · '+formatCredits(pricing.resale(m))+'</button>');
+ dialog(moduleName(m),renameButton(m)+panelButton(m)+presetButtons(m)+rackDefaults(m)+upgradeButton(m)+(m.type==='mix'?'<button class="option secondary" data-resize="'+m.id+'">'+icon('SlidersHorizontal')+tr('inputs')+' · '+inputs(m).length+'</button>':'')+'<p class="section">'+tr('ports')+'</p><div class="group">'+options+'</div>'+(links.length?'<hr><p class="section">'+tr('links')+'</p>'+links.map(l=>'<button class="option" data-link="'+l.id+'">'+icon('Cable')+linkText(l)+'</button>').join(''):'')+'<hr><button class="option" data-place="'+m.id+'">'+icon('Archive') +tr('put')+'</button><button class="option danger" data-sell="'+m.id+'">'+icon('ShoppingBag')+sellLabel(m)+'</button>');
  configActions(m);
  if($('#upgradeEnv'))$('#upgradeEnv').onclick=()=>upgradeEnvelope(m);
 }
 function edit(m,k){
- if(!momentsPanel.canTake(m,k))return;
+ if(lockedInstrument(m)||!momentsPanel.canTake(m,k))return;
  const recording=momentsPanel.armed;
  const [label,a,b,unit]=spec[k];
  const form=liveForm(label,'<label class="pmWide" for="value">'+number(a)+' – '+number(b)+unit+
@@ -734,7 +741,9 @@ function modOf(el){
 document.addEventListener('click',e=>{
  const b=e.target.closest('button,[data-link]');if(!b)return;
  const d=b.dataset;
- if(d.tab||d.go)setTab(d.tab||d.go);
+ if(d.viewPro)studioAccess.offer(d.viewPro,b);
+ else if(d.backup!==undefined)exportProject();
+ else if(d.tab||d.go)setTab(d.tab||d.go);
  else if('fold' in d)fold();
  else if('clear' in d)clearSelection();
  else if('leave' in d)leaveRack();
@@ -793,6 +802,7 @@ document.addEventListener('keydown',e=>{
  if(e.key==='Escape'&&inside()){leaveRack();return}
  if(e.key==='Escape'){choose(null);if(sound.powered)toggleAudio();return}
  const el=e.target,k=el.dataset.key;
+ if(k&&el.getAttribute('aria-disabled')==='true')return;
  if(k&&['ArrowDown','ArrowUp','ArrowLeft','ArrowRight','Home','End'].includes(e.key)){
   e.preventDefault();
   const m=modOf(el),[,a,b]=spec[k],step=integerParam(k)?1:(e.shiftKey?.1:1)*(['rate','size','index'].includes(k)||k==='freq'&&m.p[k]<20?.1:1);
@@ -816,7 +826,7 @@ function pinch(){
 $field.addEventListener('pointerdown',e=>{
  if(e.button!==0)return;
  const t=e.target,j=t.closest('.jack'),m=modOf(t),slider=t.closest('[data-key]');
- if(j&&inside())return;
+ if(j&&inside()||slider?.getAttribute('aria-disabled')==='true')return;
  if(!j&&t.closest('button,select,input,textarea,.hit'))return;
  pointers.set(e.pointerId,[e.clientX,e.clientY]);
  if(pointers.size===2){

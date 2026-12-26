@@ -1,6 +1,6 @@
 'use strict';
 const $=q=>document.querySelector(q);
-const frame=$('iframe');
+const frame=$('#bench iframe');
 let api,items,details,selected='noteShift',count=2,section='Generale';
 const tabs=['Generale','Parametri','Porte','Prezzi','Dati','Automation'];
 const html=value=>String(value).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
@@ -10,6 +10,7 @@ const credits=n=>n.toLocaleString('it-IT')+' ₥';
 function theme(dark){
  document.documentElement.dataset.theme=dark?'dark':'light';
  api.setTheme(document.documentElement.dataset.theme);
+ $('#accessDesk')?.contentWindow.setTheme?.(document.documentElement.dataset.theme);
  $('#theme').innerHTML=api.icon(dark?'Sun':'Moon');
 }
 const normalize=s=>s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim();
@@ -22,7 +23,50 @@ function list(filter=false){
 
 }
 let lesson=null,trialInfo,voice='osc';
+function expandAccess(wide){
+ $('main').classList.toggle('accessWide',wide);
+ $('#accessExpand').setAttribute('aria-expanded',String(wide));
+ $('#accessExpand').textContent=wide?'Show sidebar':'Expand';
+}
+function closeAccess(){
+ if($('#accessPanel').hidden)return;
+ $('#accessDesk')?.remove();
+ $('#accessOptions').hidden=$('#accessPanel').hidden=true;
+ expandAccess(false);
+}
+function loadAccess(){
+ const plan=$('#accessPlan'),demo=$('#accessDemo'),pro=plan.value==='pro';
+ const params=new URLSearchParams({plan:plan.value,demo:demo.value});
+ history.replaceState(null,'','#paywalls?'+params);
+ const label=demo.selectedOptions[0].text+' · '+plan.selectedOptions[0].text;
+ $('#accessStatus').textContent=label;
+ $('#accessHint').textContent=demo.value==='nastro'
+  ?'Power on the desk. Open Automation and press Play. Watch Wow change on Tape Pro, then try editing it. '+(pro?'You can edit both.':'Playback stays available. Editing requires Pro.')
+  :'Open the shop and search for Tape. '+(pro?'Add Tape Pro to the desk.':'Compare Tape with Tape Pro and open the Pro offer.');
+ // A fresh Studio instance for each case. Removing the old frame stops its audio.
+ $('#accessDesk')?.remove();
+ const desk=document.createElement('iframe');
+ desk.id='accessDesk';
+ desk.title='Studio demo · '+label;
+ desk.src='../generated/access-preview.html?'+params;
+ $('#accessPanel').append(desk);
+}
+function openAccess(query){
+ api.silence();
+ $('#workspace').hidden=$('#summary').hidden=$('#lessons').hidden=$('#inventory').hidden=$('#contents').hidden=$('#manual').hidden=true;
+ $('#accessOptions').hidden=$('#accessPanel').hidden=false;
+ for(const b of document.querySelectorAll('#mode button'))b.setAttribute('aria-pressed',String(b.id==='paywalls'));
+ $('article').scrollTop=0;
+ const params=new URLSearchParams(query);
+ for(const [id,key] of [['#accessPlan','plan'],['#accessDemo','demo']]){
+  const select=$(id);
+  select.value=params.get(key);
+  if(!select.value)select.selectedIndex=0;
+ }
+ loadAccess();
+}
 function switchView(example){
+ closeAccess();
  $('#manual').hidden=$('#contents').hidden=true;
  $('#summary').hidden=$('#workspace').hidden=false;
  for(const b of document.querySelectorAll('#mode button'))b.setAttribute('aria-pressed','false');
@@ -120,6 +164,9 @@ function selectItem(id){
  $('#list [data-id="'+id+'"]').scrollIntoView({block:'nearest'});
 }
 function readHash(){
+ const [page,query]=location.hash.slice(1).split('?');
+ if(page==='paywalls')return openAccess(query);
+ closeAccess();
  if(openManual(location.hash.slice(1)))return;
  const [id,n]=location.hash.slice(1).split('-');
  const example=id==='sessione'&&api.examples.find(x=>x.id===n);
@@ -156,8 +203,11 @@ function start(){
   $('#listen').setAttribute('aria-pressed',String(!!e.detail));
  });
  initManual();
- $('#instruments').onclick=()=>{if(lesson||!$('#manual').hidden)selectItem(selected)};
- $('#sessions').onclick=()=>{if(!lesson||!$('#manual').hidden)showLesson(api.examples[0])};
+ $('#paywalls').onclick=()=>{if($('#accessPanel').hidden)location.hash='paywalls'};
+ $('#accessPlan').onchange=$('#accessDemo').onchange=$('#accessReset').onclick=loadAccess;
+ $('#accessExpand').onclick=()=>expandAccess(!$('main').classList.contains('accessWide'));
+ $('#instruments').onclick=()=>{if(lesson||$('#workspace').hidden)selectItem(selected)};
+ $('#sessions').onclick=()=>{if(!lesson||$('#workspace').hidden)showLesson(api.examples[0])};
  $('#lessons').innerHTML='<h2>Sessioni di esempio</h2>'+api.examples.map(ex=>'<button data-lesson="'+ex.id+'">'+badge({...ex,tone:'violet'})+'<span>'+html(ex.name)+'<small>'+ex.bpm+' BPM</small></span></button>').join('');
  $('#lessons').onclick=e=>{
   const b=e.target.closest('button');
@@ -169,6 +219,8 @@ function start(){
   else guidePart(+b.dataset.part);
  };
  window.addEventListener('pagehide',api.silence);
+ window.addEventListener('pagehide',closeAccess);
+ window.addEventListener('pageshow',e=>{if(e.persisted&&location.hash.startsWith('#paywalls'))readHash()});
  $('#sheet').onclick=e=>{
   const b=e.target.closest('button');
   if(b?.dataset.target)selectItem(b.dataset.target);

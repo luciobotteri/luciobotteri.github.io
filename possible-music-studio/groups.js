@@ -77,6 +77,7 @@ function createRack(result,name,controls){
 }
 function unfold(m){
  if(!m||m.type!=='rack')return;
+ if(!confirmActionLoss(actionLoss([m],true)))return;
  if(inside()===m)leaveRack();
  const extra=[];
  for(const l of state.links){

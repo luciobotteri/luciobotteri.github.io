@@ -40,7 +40,13 @@ function writeAction(m,k,v){
  else if(v)m.mode=v;
  else delete m.mode;
 }
+// Check the leaf when playing a panel knob. Whole-item operations also
+// check the rack, so wrapping the part never grants a right to duplicate it.
+function lockedInstrument(m){
+ return studioAccess.limited()&&studioAccess.isProItem(m);
+}
 function performAction(m,k,v,robot=false){
+ if(!robot&&k!=='mode'&&m?.type!=='rack'&&lockedInstrument(m))return false;
  const rule=deskAction(m,k);
  if(!validAction(rule,v))return false;
  if(rule.musical)return performMusic(m,k,v,rule,robot);

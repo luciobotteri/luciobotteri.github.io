@@ -5,18 +5,26 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Workshop · Possible Music Studio</title>
 <meta name="robots" content="noindex">
-<link rel="icon" href="../studio.svg">
-<link rel="stylesheet" href="workshop.css?v=keys2">
+<link rel="icon" type="image/png" sizes="32x32" href="../studio-32.png?v=identity1">
+<link rel="icon" type="image/svg+xml" sizes="any" href="../studio-favicon.svg?v=identity1">
+<link rel="apple-touch-icon" sizes="180x180" href="../studio-180.png?v=identity1">
+<link rel="stylesheet" href="workshop.css?v=studio26">
 <script defer src="../generated/architecture.js?v=keys2"></script>
 <script defer src="manual.js?v=keys2"></script>
-<script defer src="workshop.js?v=keys2"></script>
+<script defer src="workshop.js?v=studio26"></script>
 </head>
 <body>
-<header><img src="../studio.svg" alt="" width="34"><b>Possible Music</b><span>Workshop</span>
+<header><img src="../studio.svg?v=identity1" alt="" width="44"><b>Possible Music</b><span>Workshop</span>
  <button id="theme" aria-label="Cambia tema"></button><a href="../">Studio ↗</a></header>
 <main>
  <aside>
-  <div id="mode"><button id="instruments" aria-pressed="true">Strumenti</button><button id="sessions" aria-pressed="false">Sessioni</button><button id="portGuide" aria-pressed="false">Guida porte</button><button id="architecture" aria-pressed="false">Architettura</button><button id="locales" aria-pressed="false">Languages</button></div>
+  <div id="mode"><button id="instruments" aria-pressed="true">Strumenti</button><button id="sessions" aria-pressed="false">Sessioni</button><button id="portGuide" aria-pressed="false">Guida porte</button><button id="architecture" aria-pressed="false">Architettura</button><button id="locales" aria-pressed="false">Languages</button><button id="paywalls" aria-pressed="false" lang="en">Paywalls</button></div>
+  <div id="accessOptions" lang="en" hidden>
+   <label>View as<select id="accessPlan"><option value="free">Free</option><option value="guest">Guest</option><option value="pro">Pro</option></select></label>
+   <label>Demo session<select id="accessDemo"><option value="nastro">Nastro</option><option value="piano">Piano sketch</option></select></label>
+   <p id="accessHint" aria-live="polite"></p>
+   <small>No account or payments. Switching plans, changing demos or leaving this preview discards temporary edits.</small>
+  </div>
   <div id="contents" hidden></div>
   <div id="lessons" hidden></div>
   <div id="inventory">
@@ -27,6 +35,13 @@
   </div>
  </aside>
  <article>
+  <section id="accessPanel" lang="en" hidden>
+   <div class="heading">
+    <div><h1>Paywall preview</h1><small id="accessStatus"></small></div>
+    <button id="accessReset">Restart demo</button>
+    <button id="accessExpand" aria-expanded="false">Expand</button>
+   </div>
+  </section>
   <div id="manual" hidden></div>
   <section id="summary" aria-live="polite">Caricamento del catalogo…</section>
   <div id="workspace">

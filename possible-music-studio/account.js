@@ -39,8 +39,49 @@
   sessionStore.paintHeader();
   $('#logOut').onclick=async()=>{
    if(sessionStore.unsaved())await sessionStore.sync();
-   if(sessionStore.unsaved()&&!window.confirm(tr('logoutPending')))return;
-   request(()=>client.auth.signOut({scope:'local'}),()=>{modal.close();sessionStore.switchUser(null,null)});
+   if(sessionStore.user()!==user||!modal.open||!$('#logOut'))return;
+   if(sessionStore.unsaved())return exitWarning();
+   signOut();
+  };
+ }
+ function signOut(){
+  request(()=>client.auth.signOut({scope:'local'}),()=>{modal.close();sessionStore.switchUser(null,null)});
+ }
+ function exitWarning(){
+  const missing=sessionStore.atRisk(),active=sessionStore.current();
+  const risk=missing.length>0;
+  dialog(tr('signOut'),'<section id="accountPanel"><p id="exitRisk" role="alert">'+tr(risk?'volatileExit':'localExit')+'</p>'+
+   (missing.some(r=>r!==active)?'<p>'+tr('otherUnsaved')+'</p>':'')+
+   '<button class="primary wideAction" id="exitCopy">'+tr('downloadDesk')+'</button><p id="copyStatus" role="status"></p>'+
+   '<button class="option" data-close>'+tr('backToDesk')+'</button>'+
+   '<button class="option danger" id="confirmExit">'+tr(risk?'discardAndExit':'signOut')+'</button><p id="authStatus" role="status"></p></section>');
+  const status=$('#copyStatus');
+  $('#exitCopy').onclick=async()=>{if(await exportProject())status.textContent=tr('checkFile')};
+  $('#confirmExit').onclick=()=>{
+   if(sessionStore.atRisk().some(row=>!missing.includes(row)))return exitWarning();
+   signOut();
+  };
+ }
+ // A redirect and a local sign-in both replace the visitor's desk.
+ // Permission lasts only for this open credential form, never a later tab event.
+ let pendingUser=null,approvedPanel=null;
+ const guestWork=()=>!sessionStore.user()&&(guestProjectName||deskHistory.canUndo());
+ function protectGuest(){
+  dialog(tr('keepGuest'),'<section id="guestExit"><p>'+tr('guestBeforeAuth')+'</p>'+
+   '<button class="primary wideAction" id="guestCopy">'+tr('downloadDesk')+'</button>'+
+   '<p role="status"></p><button class="option" id="leaveGuest">'+tr('skipGuestCopy')+'</button>'+
+   '<button class="option" data-close>'+tr('backToDesk')+'</button></section>');
+  const panel=$('#guestExit'),go=$('#leaveGuest');
+  $('#guestCopy').onclick=async()=>{
+   if(!await exportProject()||!panel.isConnected)return;
+   panel.querySelector('[role=status]').textContent=tr('checkFile');
+   go.textContent=tr('continueSignIn');
+  };
+  go.onclick=()=>{
+   if(pendingUser){
+    sessionStore.switchUser(pendingUser,client);pendingUser=null;
+    sessionStore.library();
+   }else form();
   };
  }
  function form(mode='signIn'){
@@ -61,6 +102,7 @@
     reset?'':'<button data-auth="signIn">'+tr('signIn')+'</button>')+'</div></section>');
   $('#credentials').onsubmit=e=>{
    e.preventDefault();
+   if(login||register)approvedPanel=$('#accountPanel');
    const values=new FormData(e.target);
    const email=values.get('email')?.trim(),password=values.get('password');
    if(register)request(()=>client.auth.signUp({email,password,options:{emailRedirectTo:home}}),data=>{
@@ -90,7 +132,7 @@
    // Leave the SDK auth lock before issuing database requests.
    setTimeout(()=>{
     if(event==='SIGNED_OUT'){
-     resetting=false;sessionStore.switchUser(null,null);return;
+     resetting=false;pendingUser=approvedPanel=null;sessionStore.switchUser(null,null);return;
     }
     if(!session?.user||session.user.is_anonymous){
      sessionStore.switchUser(null,null);
@@ -98,7 +140,12 @@
      return;
     }
     const different=sessionStore.user()?.id!==session.user.id;
-    if(different)sessionStore.switchUser(session.user,client);
+    if(different&&guestWork()&&!(modal.open&&approvedPanel?.isConnected)){
+     pendingUser=session.user;
+     if(!modal.open)protectGuest();
+     return;
+    }
+    if(different){pendingUser=approvedPanel=null;sessionStore.switchUser(session.user,client)}
     if(event==='PASSWORD_RECOVERY'){resetting=true;form('newPw');return}
     if(event==='SIGNED_IN'&&different&&!resetting)sessionStore.library();
    },0);
@@ -113,6 +160,7 @@
   try{await loading}catch{notice(tr('authError'));return}
   if(resetting)form('newPw');
   else if(sessionStore.user())profile();
+  else if(guestWork()||pendingUser)protectGuest();
   else form();
  };
  if(configured){

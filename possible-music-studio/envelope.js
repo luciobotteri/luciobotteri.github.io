@@ -121,11 +121,11 @@ function ahdsrFace(m){
 }
 musicTypes.set('ahdsr',{signal:'envelope',create:()=>({curve:1}),read:v=>readShape(v,false),size:(_,small)=>small?[318,397]:[490,286],face:ahdsrFace,build:buildEnvelope});
 
-function upgradePrice(m){return pricing.getPrice('ahdsr')-pricing.resale(m)}
+function upgradePrice(m){return deskCost(pricing.getPrice('ahdsr')-pricing.resale(m))}
 function upgradeButton(m){
  if(m.type!=='envelope')return '';
  const cost=upgradePrice(m);
- return '<hr><button class="option" id="upgradeEnv" '+(state.cash<cost?'disabled':'')+'>'+tr('upgradeAH')+' · '+formatCredits(cost)+'</button>';
+ return '<hr><button class="option" id="upgradeEnv" '+(state.cash<cost?'disabled':'')+'>'+tr('upgradeAH')+costLabel(cost)+'</button>';
 }
 function upgradeEnvelope(m){
  const cost=upgradePrice(m);

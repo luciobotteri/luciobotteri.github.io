@@ -51,6 +51,15 @@ const sessionStore=(()=>{
  function rowFor(title,patch,dirty=true){
   return {id:uid(),title,patch,revision:0,stamp:Date.now(),dirty,change:uid()};
  }
+ // Clean rows are a disposable read cache. Each unsent edit has its own key.
+ // A tab may retire only the exact change it superseded or acknowledged.
+ const draftKeys=new WeakMap();
+ const draftPrefix=b=>b.storage+'.draft.';
+ const draftKey=(b,row)=>draftPrefix(b)+row.change;
+ function retireDraft(row){
+  const key=draftKeys.get(row);
+  if(key)try{localStorage.removeItem(key);draftKeys.delete(row)}catch{}
+ }
  function readBook(user){
   // A visitor has a live workbench only. Never read old anonymous libraries.
   if(!user)return {user:null,rows:[],phase:'guest',persisted:true};
@@ -64,24 +73,68 @@ const sessionStore=(()=>{
     rows.push({...entry,patch:decodeRow(entry.patch)});
    }catch{notice(tr('badSave'))}
   }
+  const scope=draftPrefix({storage}),drafts=[];
+  try{
+   for(let i=0;i<localStorage.length;i++){
+    const key=localStorage.key(i);if(!key?.startsWith(scope))continue;
+    try{
+     const r=JSON.parse(localStorage.getItem(key));
+     if(!r?.dirty||key!==scope+r.change||![r.id,r.change].every(id=>/^[a-f0-9-]{36}$/.test(id))||
+      typeof r.title!=='string'||!Number.isSafeInteger(r.revision)||!Number.isFinite(r.stamp))continue;
+     r.patch=decodeRow(r.patch);draftKeys.set(r,key);drafts.push(r);
+    }catch{notice(tr('badSave'))}
+   }
+  }catch{}
+  for(const draft of drafts.sort((a,b)=>b.stamp-a.stamp||a.change.localeCompare(b.change))){
+   const index=rows.findIndex(r=>r.id===draft.id);
+   if(index<0){rows.push(draft);continue}
+   const previous=rows[index];
+   if(!previous.dirty||previous.change===draft.change){rows[index]=draft;continue}
+   // Stable ID even if two windows recover the same pair while offline.
+   const copy=draft.deleted?previous:draft;
+   if(draft.deleted)rows[index]=draft;
+   copy.id=copy.change;copy.revision=0;copy.title=copy.title.slice(0,60)+' · '+tr('copyName');
+   rows.push(copy);
+  }
   if(!rows.some(isSong))rows.push(rowFor(tr('untitled'),initial(),false));
   const selected=rows.find(r=>r.id===saved?.current&&isSong(r))||rows.find(isSong);
   return {user,storage,rows,current:selected.id,phase:'pending',persisted:true};
  }
  let book=readBook(null),client=null,timer,deadline=0;
+ // Only call changes local when every outstanding edit is recoverable.
+ function atRisk(){
+  const dirty=book.rows.filter(r=>r.dirty);if(!dirty.length)return [];
+  try{
+   return dirty.filter(row=>localStorage.getItem(draftKey(book,row))===null);
+  }catch{return dirty}
+ }
+ function statusKey(){
+  if(!book.user)return 'visitorOnly';
+  if(book.rows.some(r=>r.dirty))return !book.persisted?'memoryOnly':book.phase==='saving'?'saving':'localPending';
+  if(pendingRemote())return 'cloudChange';
+  if(book.phase==='reloadCloud')return 'cloudRetry';
+  if(book.phase==='saving')return 'saving';
+  if(!current()?.revision)return 'newUnsaved';
+  return book.phase==='offlinePending'?'lastSync':'synced';
+ }
  function paintHeader(){
   const row=current();
   const btn=$('#library'),account=$('#account');
   btn.title=book.user?tr('sessions')+' · '+row.title:tr('localFiles');
   btn.setAttribute('aria-label',btn.title);
-  btn.querySelector('span').textContent=book.user?row.title:guestProjectName||tr('guest');
-  const phase=book.persisted?book.phase:'nostore';
+  btn.querySelector('span').textContent=book.user?row.title:guestProjectName||tr('untitled');
+  const phase=statusKey();
   btn.dataset.phase=phase;
+  let status=btn.querySelector('small');
+  if(!status){status=document.createElement('small');btn.append(status)}
+  status.textContent=tr(phase);
+  btn.title+=' · '+status.textContent;btn.setAttribute('aria-label',btn.title);
   account.title=book.user?tr('myAccount'):tr('signIn');
   account.setAttribute('aria-label',account.title);
   account.innerHTML=icon('CircleUserRound')+'<span>'+escapeName(book.user?tr('myAccount'):tr('signIn'))+'</span>';
   const badge=$('#syncState');
   if(badge)badge.textContent=tr(phase);
+  for(const control of all('#cloudReview button'))control.disabled=!!book.running||book.phase==='saving';
  }
  function savePreferences(){
   if(!book.user)return;
@@ -101,10 +154,23 @@ const sessionStore=(()=>{
  function persist(){
   if(!book.user)return paintHeader();
   const {current,rows,storage}=book;
-  try{
-   localStorage.setItem(storage,JSON.stringify({current,rows:rows.map(row=>({...row,patch:encodeRecord(row.patch)}))}));
-   book.persisted=true;
-  }catch{book.persisted=false;notice(tr('nostore'))}
+  const encode=row=>({...row,patch:encodeRecord(row.patch)});
+  let protectedEdits=true;
+  for(const row of rows){
+   if(!row.dirty){retireDraft(row);continue}
+   const key=draftKey(book,row);
+   try{
+    localStorage.setItem(key,JSON.stringify(encode(row)));
+    if(draftKeys.get(row)!==key)retireDraft(row);
+    draftKeys.set(row,key);
+   }catch{protectedEdits=false}
+  }
+  // Without a durable replacement keep even the old cache (legacy edits).
+  if(protectedEdits)try{
+   localStorage.setItem(storage,JSON.stringify({current,rows:rows.filter(r=>!r.dirty).map(encode)}));
+  }catch{if(book.persisted)notice(tr('nostore'))}
+  if(!protectedEdits&&book.persisted)notice(tr('memoryOnly'));
+  book.persisted=protectedEdits;
   paintHeader();
  }
  function schedule(){
@@ -158,12 +224,40 @@ const sessionStore=(()=>{
   return '<button class="square" title="'+tr(label)+'" aria-label="'+tr(label)+'" data-session="'+cmd+'" data-row="'+id+'">'+icon(ic)+'</button>';
  }
  function sessionActions(){
-  return '<div class="sessionActions"><button class="primary" data-session="new">'+icon('Plus')+tr('newSession')+'</button><button class="secondary" data-session="save">'+tr('saveDesk')+'</button><button class="secondary" data-session="as">'+tr('saveDeskAs')+'</button></div>';
+  return '<div class="sessionActions"><button class="primary" data-session="new">'+icon('Plus')+tr('newTemplate')+'</button><button class="secondary" data-session="save">'+tr('saveDesk')+'</button><button class="secondary" data-session="as">'+tr('saveDeskAs')+'</button></div>';
+ }
+ // A suspended graph retains phase, transport and live processors. Never
+ // dispose it as a side effect of refreshing the list.
+ function pendingRemote(){
+  const p=book.remote;
+  return p&&p.row===current()&&!p.row.dirty&&p.change===p.row.change?p:null;
+ }
+ function reviewRemote(){
+  const pending=pendingRemote();if(!pending)return '';
+  if(sound.powered||inside()||drag)return '<p>'+tr('powerBeforeReview')+'</p>';
+  return '<section id="cloudReview"><p>'+tr(pending.incoming?'cloudNewVersion':'cloudWasDeleted')+'</p>'+
+   '<button class="option" data-session="copyLocal">'+tr('keepLocalCopy')+'</button>'+
+   '<button class="option" data-session="acceptRemote">'+tr(pending.incoming?'openCloudVersion':'acceptDeletion')+'</button></section>';
+ }
+ function resolveRemote(keep){
+  const pending=pendingRemote();
+  if(!pending||sound.powered||inside()||drag||book.running)return;
+  const {row,incoming}=pending;
+  const next=keep?rowFor(row.title.slice(0,60)+' · '+tr('copyName'),structuredClone(row.patch)):incoming;
+  book.remote=null;
+  book.rows=book.rows.filter(r=>r!==row);
+  if(incoming)book.rows.push(incoming);
+  if(keep)book.rows.push(next);
+  if(!available().length)book.rows.push(rowFor(tr('untitled'),initial(),false));
+  book.phase='synced';modal.close();
+  activate(next||available()[0]);
+  if(keep)schedule();
+  paintHeader();
  }
  function library(){
-  if(!book.user)return dialog(tr('sessions'),sessionActions()+'<button class="option" data-files="import">'+tr('openLocal')+'</button><button class="option" data-files="session">'+tr('saveLocal')+'</button><hr><button class="option" data-files="login">'+tr('signIn')+'</button>');
+  if(!book.user)return dialog(tr('sessions'),'<p class="guestTip">'+tr('guestCopyTip')+'</p>'+sessionActions()+'<button class="option" data-files="import">'+tr('openLocal')+'</button><button class="option" data-files="session">'+tr('saveLocal')+'</button><hr><button class="option" data-files="login">'+tr('signIn')+'</button>');
   const rows=available().sort((a,b)=>b.stamp-a.stamp);
-  dialog(tr('sessions'),'<section id="sessionPanel"><span id="syncState"></span>'+sessionActions()+'<div class="sessionList">'+
+  dialog(tr('sessions'),'<section id="sessionPanel"><span id="syncState"></span>'+reviewRemote()+sessionActions()+'<div class="sessionList">'+
    rows.map(r=>'<div class="sessionLine" data-active="'+(r.id===book.current)+'">'+
     '<button class="openSession" data-session="open" data-row="'+r.id+'"><strong>'+escapeName(r.title)+'</strong><small>'+stamp(r.stamp)+'</small></button>'+
     action(r.id,'rename','Pencil','rename')+action(r.id,'copy','Copy','duplicate')+
@@ -209,6 +303,7 @@ const sessionStore=(()=>{
   if(!book.user)return;
   const cmd=b.dataset.session,r=available().find(row=>row.id===b.dataset.row);
   if(cmd==='open'&&r){modal.close();if(r!==current())activate(r)}
+  else if(cmd==='acceptRemote'||cmd==='copyLocal')resolveRemote(cmd==='copyLocal');
   else if(cmd==='list')library();
   else if(cmd==='sync')sync();
   else if(cmd==='delete'&&r)remove(r);
@@ -218,7 +313,7 @@ const sessionStore=(()=>{
   const cards=[['empty','Volume2'],['piano','KeyboardMusic'],['synth','AudioWaveform'],['band','Drum']];
   return '<div class="starterGrid">'+cards.map(([id,ic],i)=>{
    const key=id[0].toUpperCase()+id.slice(1);
-   const face='<span>'+icon(ic)+'<strong>'+tr('start'+key)+'</strong><small>'+tr('hint'+key)+'</small></span>';
+   const face='<span>'+icon(ic)+'<strong>'+tr('start'+key)+'</strong><small>'+tr(id==='empty'?'startsSilent':'hint'+key)+'</small></span>';
    if(welcome)return '<button data-start="'+id+'">'+face+'</button>';
    return '<label><input type="radio" name="starter" value="'+id+'" '+(i?'':'checked')+'>'+face+'</label>';
   }).join('')+'</div>';
@@ -229,9 +324,11 @@ const sessionStore=(()=>{
   const preview=location.hash==='#welcome';
   if(preview)history.replaceState(null,'',location.pathname+location.search);
   try{if(!preview&&localStorage.getItem(seen))return}catch{}
-  dialog(tr('welcomeStudio'),'<section id="welcome"><button id="openStarter">'+icon('FolderOpen')+'<strong>'+tr('haveSession')+'</strong><span>'+tr('dropSession')+'</span></button>'+
+  dialog('<span class="brandText">Possible Music <span>Studio</span></span><small>'+tr('welcomeTitle')+'</small>','<section id="welcome"><button id="openStarter">'+icon('FolderOpen')+'<strong>'+tr('haveSession')+'</strong><span>'+tr('dropSession')+'</span></button>'+
    '<p role="alert" hidden></p><h3>'+tr('startIdea')+'</h3>'+starterCards(true)+
    '<footer><span>'+tr('guestLocal')+'</span><button data-files="login">'+tr('signIn')+'</button></footer></section>');
+  const mark=$('.brand img').cloneNode();mark.width=50;
+  $('#modalName').before(mark);
   const panel=$('#welcome'),drop=$('#openStarter');
   function remember(){try{localStorage.setItem(seen,'1')}catch{}}
   modal.addEventListener('close',remember,{once:true});
@@ -240,6 +337,7 @@ const sessionStore=(()=>{
    if(start){
     const patch=starterPatch(start.dataset.start);
     modal.close();guestProjectName=start.querySelector('strong').textContent;activate(null,patch);
+    if(start.dataset.start!=='empty')notice(tr('startWithPower'),5000);
    }
   };
   drop.onclick=()=>importFile(null,null,panel);
@@ -252,8 +350,8 @@ const sessionStore=(()=>{
   };
   drop.focus({preventScroll:true});
  }
- function chooseTemplate(){
-  dialog(tr('newSession'),'<form id="sessionEdit">'+starterCards()+'<label>'+tr('sessionName')+'<input id="sessionName" type="text" maxlength="80" required></label><div class="actions"><button type="button" class="secondary" data-close>'+tr('cancel')+'</button><button class="primary">'+tr('createDesk')+'</button></div></form>');
+ function chooseTemplate(downloaded=false){
+  dialog(tr('newSession'),'<form id="sessionEdit">'+(downloaded===true?'<p role="status">'+tr('checkFile')+'</p>':'')+starterCards()+'<label>'+tr('sessionName')+'<input id="sessionName" type="text" maxlength="80" required></label><div class="actions"><button type="button" class="secondary" data-close>'+tr('cancel')+'</button><button class="primary">'+tr('createDesk')+'</button></div></form>');
   $('#sessionName').value=tr('untitled')+' '+(available().length+1);
   $('#sessionEdit').onsubmit=e=>{
    e.preventDefault();
@@ -271,10 +369,10 @@ const sessionStore=(()=>{
   }else{
    const row=current();saveCurrent();await sync();
    if(row.dirty&&b===book&&before===state)await sync();
-   if(row.dirty&&b===book&&source===modal.firstElementChild&&modal.open){dialog(tr('saveDesk'),'<p>'+tr(book.phase)+'</p><button class="option" data-files="session">'+tr('saveLocal')+'</button>');return}
+   if(row.dirty&&b===book&&source===modal.firstElementChild&&modal.open){dialog(tr('saveDesk'),'<p>'+tr(statusKey())+'</p><button class="option" data-files="session">'+tr('saveLocal')+'</button>');return}
   }
   if(b!==book||state!==before||!modal.open||source!==modal.firstElementChild)return;
-  modal.close();if(next)next();else if(book.user)notice(tr('synced'));
+  modal.close();if(next)next(!book.user);else if(book.user)notice(tr('synced'));
  }
  function saveAs(){
   dialog(tr('saveDeskAs'),'<form id="sessionEdit"><label>'+tr('sessionName')+'<input id="sessionName" type="text" required maxlength="80"></label><div class="actions"><button type="button" class="secondary" data-close>'+tr('cancel')+'</button><button class="primary">'+tr('saveDesk')+'</button></div></form>');
@@ -312,7 +410,7 @@ const sessionStore=(()=>{
  }
  async function push(b,row){
   if(!row.revision&&row.deleted){
-   b.rows=b.rows.filter(r=>r!==row);return;
+   retireDraft(row);b.rows=b.rows.filter(r=>r!==row);return;
   }
   const owner=b.user.id,change=row.change,deleted=row.deleted;
   const table=client.from('music_sessions');
@@ -323,8 +421,20 @@ const sessionStore=(()=>{
   const {data,error}=await request.select('revision,updated_at').maybeSingle();
   if(book!==b)return;
   if(error&&error.code!=='23505')throw error;
-  if(deleted){b.rows=b.rows.filter(r=>r!==row);if(!data)notice(tr('staleDelete'));return}
-  if(!data){fork(row);return}
+  if(deleted){retireDraft(row);b.rows=b.rows.filter(r=>r!==row);if(!data)notice(tr('staleDelete'));return}
+  if(!data){
+   // A second tab may have sent the same recovered snapshot already.
+   const latest=await client.from('music_sessions').select('title,patch,revision,updated_at')
+    .eq('owner_id',owner).eq('id',row.id).maybeSingle();
+   if(book!==b)return;
+   if(latest.error)throw latest.error;
+   const remote=latest.data;
+   if(remote&&row.change===change&&remote.title===payload.title&&
+    JSON.stringify(encodeRecord(decodeRow(remote.patch)))===JSON.stringify(payload.patch)){
+    row.revision=remote.revision;row.dirty=false;row.stamp=Date.parse(remote.updated_at);return;
+   }
+   fork(row);return;
+  }
   row.revision=data.revision;
   if(row.change===change){row.dirty=false;row.stamp=Date.parse(data.updated_at)}
  }
@@ -352,10 +462,12 @@ const sessionStore=(()=>{
      .eq('owner_id',b.user.id).eq('id',meta.id).maybeSingle();
    if(b!==book)return;if(error)throw error;
    if(!data||local?.dirty)continue;
-   if(local===current()&&(drag||sound.graph||inside()||modal.open&&!$('#sessionPanel'))){invalid=true;continue}
    try{
     const patch=decodeRow(data.patch);
     const incoming={id:data.id,title:data.title,revision:data.revision,patch,dirty:false,stamp:Date.parse(data.updated_at)};
+    if(local&&local===current()&&(drag||sound.graph||inside()||modal.open&&!$('#sessionPanel')||pendingRemote())){
+     b.remote={row:local,change:local.change,incoming};refreshed=true;continue;
+    }
     if(local)b.rows[b.rows.indexOf(local)]=incoming;else b.rows.push(incoming);
     refreshed=true;
    }catch{invalid=true;notice(tr('badSave'))}
@@ -363,14 +475,17 @@ const sessionStore=(()=>{
   if(b!==book)return;
   b.rows=b.rows.filter(r=>{
     if(r.dirty||!r.revision||ids.has(r.id))return true;
-    if(r===current()&&(drag||sound.graph||inside()||modal.open&&!$('#sessionPanel'))){invalid=true;return true}
+    if(r===current()&&(drag||sound.graph||inside()||modal.open&&!$('#sessionPanel')||pendingRemote())){
+     b.remote={row:r,change:r.change,incoming:null};refreshed=true;return true;
+    }
     return false;
   });
   if(b.rows.some(r=>r.revision&&isSong(r)))b.rows=b.rows.filter(r=>r.revision||r.dirty||r.patch.clip||r.patch.preset||r.patch.settings);
   if(!available().length)b.rows.push(rowFor(tr('untitled'),initial(),false));
   if(!current())b.current=available().sort((x,y)=>y.stamp-x.stamp)[0].id;
   if(current()!==before)activate(current());
-  b.phase=invalid?'reloadCloud':b.rows.some(r=>r.dirty)?'pending':'synced';
+  if(!pendingRemote())b.remote=null;
+  b.phase=invalid||b.remote?'reloadCloud':b.rows.some(r=>r.dirty)?'pending':'synced';
   persist();
   if($('#sessionPanel')&&modal.open&&(refreshed||before!==current()||all('.sessionLine').length!==available().length))library();
   if(b.phase==='pending')schedule();
@@ -384,7 +499,7 @@ const sessionStore=(()=>{
    b.phase='offlinePending';paintHeader();
    clearTimeout(timer);timer=setTimeout(sync,30000);
   }).finally(()=>{
-   b.running=null;
+   b.running=null;if(b===book)paintHeader();
    if(b.again&&b===book){b.again=false;schedule()}
   });
   return b.running;
@@ -400,6 +515,9 @@ const sessionStore=(()=>{
  // Back/forward cache can resurrect a previous visit, even after sign-out in another tab.
  window.addEventListener('pageshow',e=>{if(e.persisted)location.reload()});
  paintHeader();
- return {welcome,settings,storedSettings,openGuest:patch=>{if(!book.user)activate(null,patch)},current,presets,storedPreset,clips,editClip,addRecord,storedClip,saveCurrent,savePreferences,switchUser,paintHeader,library,sync,
+ window.addEventListener('beforeunload',event=>{
+  if(book.user&&atRisk().length){event.preventDefault();event.returnValue=true}
+ });
+ return {atRisk,welcome,settings,storedSettings,openGuest:patch=>{if(!book.user)activate(null,patch)},current,presets,storedPreset,clips,editClip,addRecord,storedClip,saveCurrent,savePreferences,switchUser,paintHeader,library,sync,
   user:()=>book.user,unsaved:()=>book.rows.some(r=>r.dirty),status:()=>book.phase};
 })();

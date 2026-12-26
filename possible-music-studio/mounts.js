@@ -115,7 +115,7 @@ function addStandardParts(project,drum,kit){
  alignMounts(project);
 }
 function buyMachine(drop){
- const cost=pricing.getPrice('drumMachine');
+ const cost=deskCost(pricing.getPrice('drumMachine'));
  const nextN=type=>1+Math.max(0,...definitions(state.items).filter(m=>m.type===type).map(m=>m.n));
  const drum=make(state.next++,'drums',nextN('drums'),0,0,0,0);
  const kit=make(state.next++,'drumKit',nextN('drumKit'),0,0,0,0);

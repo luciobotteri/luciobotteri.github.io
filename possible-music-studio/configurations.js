@@ -57,17 +57,26 @@ function installSettings(m,data,live){
  for(const k of Object.keys(m.p))if(m.p[k]!==prev[k])sound.update(m.id,k,m.p[k]);
  if(m.type==='soundModule')for(const k of ['bank','program'])sound.update(m.id,k,m.music[k]);
 }
+// Only sequence banks change the address space of stored gestures here.
+function settingsTargets(m,data){
+ if(m.items)return m.items.flatMap((c,i)=>settingsTargets(c,data.parts[i]));
+ return m.music?.loops?[{...m,music:data.content}]:[];
+}
 function applySettings(m,data){
+ if(lockedInstrument(m))return;
  const checked=checkedSettings(m,data);
+ if(!confirmActionLoss(actionLoss(settingsTargets(m,checked))))return;
  installSettings(m,checked,true);
  alignMounts(state);sound.sync();refresh();save();
 }
 function presetButtons(m){
  if(!supportsSettings(m))return '';
+ if(lockedInstrument(m))return '<hr><p>'+tr('proReadOnlyTape')+'</p><button class="option" data-view-pro="tapePro">'+tr('proView')+'</button>';
  return '<hr><button class="option" data-config="save">'+tr('saveSettings')+'</button>'+
  '<button class="option" data-config="load">'+tr('loadSettings')+'</button>';
 }
 function configActions(m){
+ if(lockedInstrument(m))return;
  modal.querySelectorAll('[data-default]').forEach(b=>b.onclick=()=>{
   modal.close();
   if(b.dataset.default==='set'){m.defaultConfig=getSettings(m);save()}
@@ -96,13 +105,13 @@ function configActions(m){
 function factorySettings(m){
  return m.items?m.defaultConfig:getSettings(factory.purchase(m.id,m.type,m.n,m.inputs));
 }
-function resetForStorage(m){
+function resetForStorage(m,settings=factorySettings(m)){
  removeLinks(m.id);m.active=false;
- installSettings(m,checkedSettings(m,factorySettings(m)),false);
+ installSettings(m,checkedSettings(m,settings),false);
  for(const child of definitions([m])){delete child.mode;delete child.paused}
 }
 function rackDefaults(m){
- if(!m.items)return '';
+ if(!m.items||lockedInstrument(m))return '';
  return '<button class="option" data-default="set">'+tr('setDefault')+'</button><button class="option" data-default="restore">'+tr('restoreDefault')+'</button>';
 }
 const cabinetWarning={
@@ -111,13 +120,19 @@ const cabinetWarning={
  set hidden(v){try{if(v)localStorage.setItem(this.key(),'off');else localStorage.removeItem(this.key())}catch{}}
 };
 function storeInCabinet(items,everything=false){
+ const locked=items.some(lockedInstrument);
+ const defaults=studioAccess.enabled()&&state.automation?items.map(factorySettings):null;
+ const lost=defaults?actionLoss(items.flatMap((m,i)=>settingsTargets(m,defaults[i]))):0;
+ const warning=(locked?'<p>'+tr('proStoreWarning')+'</p>':'')+(lost?'<p>'+tr('proActionLoss',lost)+'</p>':'');
  function commit(){
-  for(const item of items)resetForStorage(item);
+  items.forEach((item,i)=>resetForStorage(item,defaults?.[i]));
   clearSelection();sound.sync();save();refresh();
  }
- if(everything){
-  dialog(tr('storeAll'),'<p>'+tr('storeAllTip')+'</p><div class="actions"><button class="secondary" data-close>'+tr('cancel')+'</button><button class="primary" id="storeParts">'+tr('storeAll')+'</button></div>');
-  $('#storeParts').onclick=()=>{modal.close();endKeyboardAudio();commit()};
+ if(everything||warning){
+  const title=tr(everything?'storeAll':'put');
+  dialog(title,'<p>'+tr(everything?'storeAllTip':'resetWarning')+'</p>'+warning+(warning?backupButton():'')+
+   '<div class="actions"><button class="secondary" data-close>'+tr('cancel')+'</button><button class="primary" id="storeParts">'+title+'</button></div>');
+  $('#storeParts').onclick=()=>{modal.close();if(everything)endKeyboardAudio();commit()};
   return;
  }
  if(cabinetWarning.hidden)return commit();
@@ -169,7 +184,7 @@ function mergeSettings(m,source,keys){
  return dest;
 }
 function settingsActions(m){
- if(!supportsSettings(m))return [];
+ if(!supportsSettings(m)||lockedInstrument(m))return [];
  const clip=settingsClipboard,disabled=clip?.data.model!==settingsKey(m);
  function copy(keys=null){settingsClipboard={data:getSettings(m),keys};notice(tr('copiedSettings'),1200)}
  function paste(keys=clip.keys){

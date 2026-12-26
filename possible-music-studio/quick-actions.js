@@ -35,8 +35,11 @@ function cabinetList(items,point){
   rows.get(key).count++;
  }
  return [...rows.values()].map(({m,count})=>({
-  label:(m.items?displayName(m):types[m.type].label)+(m.type==='mix'?' · '+(m.inputs||2):'')+(count>1?' ('+count+')':''),
-  group:types[m.type].group||'rack',run:()=>{clearSelection();place(m,point)}
+  label:(m.items?displayName(m):types[m.type].label)+(m.type==='mix'?' · '+(m.inputs||2):'')+(count>1?' ('+count+')':'')+(lockedInstrument(m)?' · '+tr('proView'):''),
+  group:types[m.type].group||'rack',run:()=>{
+   if(lockedInstrument(m))return studioAccess.offer('tapePro');
+   clearSelection();place(m,point);
+  }
  })).sort((a,b)=>a.label.localeCompare(b.label));
 }
 function deskActions(point){
