@@ -126,7 +126,7 @@ function selectionUI(){
  const current=inside();
  const bar=$('#selectionBar'),tool=$('#selectMode');
  tool.hidden=!!current;
- tool.title=tr('select');tool.setAttribute('aria-label',tool.title);
+ tool.title=tr('select')+' · '+tr('selectionKeys');tool.setAttribute('aria-label',tool.title);
  tool.setAttribute('aria-pressed',String(selecting));
  $('#field').classList.toggle('selecting',selecting);
  $('#field').classList.toggle('inside',!!current);

@@ -180,6 +180,23 @@ function balance(){
  wallet.hidden=studioAccess.enabled();
  if(!wallet.hidden)wallet.innerHTML=icon('Wallet')+formatCredits(state.cash);
 }
+let automaticPower=!studioAccess.preview()&&!document.querySelector('meta[name=studio-demo]')&&new URLSearchParams(location.search).get('power')!=='off';
+let waitingForPower=false;
+function powerOnOpen(){
+ if(!automaticPower||sound.powered||$('#audio').disabled)return;
+ try{
+  sound.ctx ||= new (window.AudioContext||window.webkitAudioContext)();
+  if(sound.ctx.state!=='running'&&!navigator.userActivation?.isActive){
+   waitingForPower=true;audioLabel();return;
+  }
+ }catch{automaticPower=false;notice(tr('noaudio'));return}
+ toggleAudio(true);
+}
+function wakeDesk(e){
+ if(!waitingForPower||!e.isTrusted||e.type.startsWith('pointer')&&(e.button!==0||e.type==='pointerdown'&&e.pointerType!=='mouse')||modal.open||e.target.closest?.('#audio')||e.type==='keydown'&&[' ','Escape','Tab','Shift','Alt','Meta','Control'].includes(e.key))return;
+ toggleAudio(true);
+}
+for(const event of ['pointerdown','pointerup','keydown','click'])document.addEventListener(event,wakeDesk,true);
 function audioLabel(){
  const on=sound.powered, b=$('#audio');
  b.title=tr(on?'turnOffDesk':'turnOnDesk');
@@ -188,17 +205,18 @@ function audioLabel(){
  mute.setAttribute('aria-pressed',String(!!sound.muted));
  mute.innerHTML=icon(sound.muted?'VolumeX':'Volume2')+'<span>'+tr(sound.muted?'outputMuted':'outputMute')+'</span>';
  b.setAttribute('aria-label',b.title);b.setAttribute('aria-pressed',String(on));
- b.innerHTML='<svg class="ico" viewBox="0 0 24 24"><path d="M12 2v10M6 5a9 9 0 1 0 12 0"/></svg>'+'<span>'+tr(on?'powerOnState':'powerOffState')+'</span>';
+ b.innerHTML='<svg class="ico" viewBox="0 0 24 24"><path d="M12 2v10M6 5a9 9 0 1 0 12 0"/></svg>'+'<span>'+tr(waitingForPower?'tapForAudio':on?'powerOnState':'powerOffState')+'</span>';
 }
 $('#monitor').onclick=()=>{sound.monitor(!sound.muted);audioLabel()};
-async function toggleAudio(){
+async function toggleAudio(auto=false){
  const b=$('#audio');if(b.disabled)return;
+ automaticPower=!sound.powered;waitingForPower=false;
  b.disabled=true;
  try{
   if(sound.powered){await sound.powerOff();paint()}
   else{
    endAudition();await sound.start();
-   if(!hasConnectedOutput())notice(tr('noout'));
+   if(auto!==true&&!hasConnectedOutput())notice(tr('noout'));
    requestAnimationFrame(animate);
   }
  }catch(e){console.error(e);notice(tr('noaudio'))}
@@ -728,8 +746,19 @@ function edit(m,k){
  input.oninput=()=>input.setCustomValidity('');
 }
 $('#help').onclick=()=>{
- dialog(tr('help'),[8,9,1,2,3,4,5,6,7].map(i=>'<p>'+tr(i===3?'portHelp':i===5?'cabinetHelp':'h'+i)+'</p>').join('')+
+ dialog(tr('help'),[1,2,3,4].map(i=>'<p><b>'+i+'.</b> '+tr('guide'+i)+'</p>').join('')+
+ '<div class="actions"><button class="primary" data-close>'+tr('close')+'</button></div>');
+};
+let pushLive=false;
+try{pushLive=localStorage.getItem('pm.drag.push')==='1'}catch{}
+$('#settings').onclick=()=>{
+ dialog(tr('settings'),'<label class="checkRow"><input id="pushLive" type="checkbox"> '+tr('pushLive')+'</label><p>'+tr('dragHelp')+'</p>'+
  '<label class="checkRow"><input id="warnCabinet" type="checkbox"> '+tr('showWarning')+'</label><div class="actions"><button class="primary" data-close>'+tr('close')+'</button></div>');
+ $('#pushLive').checked=pushLive;
+ $('#pushLive').onchange=e=>{
+  pushLive=e.target.checked;
+  if(!studioAccess.preview())try{localStorage.setItem('pm.drag.push',pushLive?'1':'0')}catch{}
+ };
  $('#warnCabinet').checked=!cabinetWarning.hidden;
  $('#warnCabinet').onchange=e=>cabinetWarning.hidden=!e.target.checked;
 };
@@ -784,10 +813,6 @@ document.addEventListener('click',e=>{
  else if(d.port&&e.detail===0)pickJack(b);
 });
 rack.onchange=e=>{if(e.target.dataset.set){const m=modOf(e.target),k=e.target.dataset.set;setParam(m,k,+e.target.value);if(!momentsPanel.take(m,k))save()}};
-svg.addEventListener('contextmenu',e=>{
- const target=e.target.closest('[data-link]');if(!target)return;
- e.preventDefault();openLink(target);
-});
 document.addEventListener('keydown',e=>{
  if(modal.open||termDialog.open)return;
  const target=e.target.closest('#cables [data-link]');
@@ -835,7 +860,8 @@ $field.addEventListener('pointerdown',e=>{
  pointers.set(e.pointerId,[e.clientX,e.clientY]);
  if(pointers.size===2){
    if(drag?.recording){setParam(drag.m,drag.k,drag.original);momentsPanel.cancel()}
-   for(const target of drag?.targets||[])target.el.classList.remove('moving','inserting');
+   if(drag?.targets)restoreDrag(drag,true);
+   for(const target of drag?.targets||[])target.el.classList.remove('moving','inserting','overlapping');
    previewInsertion(null);
    $('#marquee').hidden=true;
    drag={kind:'pinch',distance:pinch(),z:scene.z};
@@ -860,6 +886,8 @@ $field.addEventListener('pointerdown',e=>{
    d.kind='move';
    const moving=selection.has(m.id)?visibleItems().filter(x=>selection.has(x.id)):[m];
    d.targets=movingSet(moving).map(item=>({item,start:pos(item),el:$('#m'+item.id)}));
+   d.origins=visibleItems().map(item=>({item,x:item.x,y:item.y}));
+   d.moving=new Set(d.targets.map(t=>t.item));
    if(d.targets.length===1&&!multi){
     d.hitTest=document.createElement('canvas').getContext('2d');
     d.hitTest.lineWidth=20;
@@ -891,7 +919,7 @@ function handleMove(e){
     const x=start[0]+dx/scene.z,y=start[1]+dy/scene.z;
     move(item,x,y);el.classList.add('moving');el.style.left=x+'px';el.style.top=y+'px';
    }
-   settleDesk(d.targets.map(t=>t.item),true);cables();
+   previewMove(d,e.altKey);
    if(d.targets.length===1&&!d.toggle){
     d.lastX=e.clientX;d.lastY=e.clientY;d.wireId=previewInsertion(d.m,e);
     d.unit.classList.toggle('inserting',!!d.wireId);
@@ -915,11 +943,13 @@ function finish(e){
  drag=null;
  if(d.kind==='box')$('#marquee').hidden=true;
  if(d.kind==='move'){
-  for(const target of d.targets)target.el.classList.remove('moving','inserting');
+  for(const target of d.targets)target.el.classList.remove('moving','inserting','overlapping');
   const accepted=d.wireId&&e.type==='pointerup'&&svg.querySelector('.insertHere')?.dataset.link===String(d.wireId)&&
    Math.hypot(e.clientX-d.lastX,e.clientY-d.lastY)<6;
   previewInsertion(null);
+  if(d.moved&&e.type==='pointercancel'){restoreDrag(d,true);cables();return}
   if(accepted)return place(d.m,canvasPoint(e),d.wireId);
+  if(d.moved){settleDesk([...d.moving],true);cables()}
   if(!d.moved&&d.toggle&&e.type==='pointerup')togglePicked(d.m.id);
  }
  if(d.kind==='wire'){

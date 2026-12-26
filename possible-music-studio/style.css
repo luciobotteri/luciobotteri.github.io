@@ -41,7 +41,7 @@ main{flex:1;min-height:0;position:relative;background:radial-gradient(circle,var
 .hit.joint:is(:hover,:focus-visible)+.jointBody{color:var(--blue)}
 .hit.joint:is(:hover,:focus-visible)+.jointBody rect{stroke:var(--face);stroke-width:2}
 @media (pointer:coarse){.hit:not(.joint){stroke-width:32px;vector-effect:non-scaling-stroke}}
-.unit,#tools,#help,.row,dialog,#empty{border:1px solid var(--line);border-radius:16px;background:var(--face);box-shadow:var(--shadow)}
+.unit,#tools,#settings,#help,.row,dialog,#empty{border:1px solid var(--line);border-radius:16px;background:var(--face);box-shadow:var(--shadow)}
 .unit{position:absolute;display:flex;flex-direction:column;justify-content:space-between;padding:18px 20px;gap:12px;--tone:var(--green);cursor:auto}
 .unit.moving{box-shadow:0 8px 26px #14233d1f;z-index:3}
 .unit.flash{outline:2px solid var(--tone);outline-offset:4px}
@@ -97,12 +97,12 @@ select:hover{background:var(--well)}
 .unit:hover .jack.mod,.jack.mod:focus-visible,.wiring .jack.mod{opacity:1}
 .wiring .jack.mod:after,.jack:hover:after{content:attr(data-label);font-size:.75rem;position:absolute;left:29px;top:50%;transform:translateY(-50%);padding:4px 7px;border-radius:5px;background:var(--ink);color:var(--face);pointer-events:none;z-index:9}
 .jack[data-port="send"]:after{left:auto;right:29px}
-#tools,#help{position:absolute;bottom:22px;border-radius:12px;display:flex;align-items:center}
+#tools,#settings,#help{position:absolute;bottom:22px;border-radius:12px;display:flex;align-items:center}
 #tools{left:24px;padding:3px}#tools button{padding:0 10px;height:36px;color:var(--dim)}
 #tools #zoom{font:500 .84rem var(--mono);color:var(--ink)}
 #fit{margin-left:5px}
-#help{right:24px;height:44px;width:44px}
-#help:hover{background:var(--well)}
+#settings,#help{right:24px;height:44px;width:44px}
+#settings:hover,#help:hover{background:var(--well)}
 #empty{position:absolute;top:46%;left:50%;transform:translate(-50%,-50%);text-align:center;padding:30px;width:min(94%,440px)}
 #message{position:fixed;bottom:26px;left:50%;transform:translateX(-50%);padding:12px 18px;font-size:.91rem;max-width:85vw;text-align:center;background:var(--ink);color:var(--face);border-radius:12px;box-shadow:var(--shadow);z-index:10;pointer-events:none}
 #catalog{overflow:auto;padding:clamp(22px,6vh,70px) 4% 90px}
@@ -159,7 +159,7 @@ dialog .endpoints b{font:600 .94rem var(--mono)}
  .row .info{flex:1}.row .actions{flex:0 0 100%;justify-content:space-between;gap:6px}
  .row .actions button{flex:1;min-width:0;font-size:.84rem;padding:0 8px}
  .row .actions strong{margin:0 16px}
- #tools,#help{bottom:12px}#tools{left:12px}#help{right:12px}#message{bottom:70px;width:max-content}
+ #tools,#settings,#help{bottom:12px}#tools{left:12px}#settings,#help{right:12px}#message{bottom:70px;width:max-content}
 }
 @media(max-width:370px){.brand img{width:31px}.brand{font-size:1.2rem}.status{gap:0}#cash .ico{display:none}nav button{font-size:.8rem}}
 
@@ -839,7 +839,14 @@ button.termHelp:is(:hover,:focus-visible){color:var(--blue);background:var(--wel
 @media(max-width:420px){#tools button{padding-inline:4px}#tools #zoom{min-width:36px}}
 .ahDisplay .contourShape{cursor:ns-resize;touch-action:none}.mountedEnv svg:not(.ico),.envFace svg{stroke-width:3}.mountedEnv svg path,.envFace svg path{vector-effect:non-scaling-stroke;stroke-width:1.6px}
 #quickActions{position:fixed;inset:auto;margin:0;padding:5px;max-height:calc(100dvh - 16px);min-width:190px;max-width:min(330px,94vw);border:1px solid var(--line);border-radius:12px;background:var(--face);color:var(--ink);box-shadow:0 6px 24px #0003;overflow:auto}
-#quickActions button{height:auto;min-height:36px;display:block;width:100%;padding:9px 13px;border-radius:8px;font-size:.88rem;text-align:left;overflow-wrap:anywhere}
+#settings{transform:translateY(-52px)}
+.unit.moving.overlapping{opacity:.52}
+#quickActions strong,#quickActions p{display:block;font-size:.84rem;margin:6px 12px;color:var(--dim);overflow-wrap:anywhere}
+#quickActions hr{border:0;border-top:1px solid var(--line);margin:5px}
+#quickActions button span{flex:1}
+#quickActions button svg{width:17px;height:17px;flex:none}
+#quickActions button small{color:var(--dim);white-space:nowrap}
+#quickActions button{height:auto;min-height:36px;display:flex;align-items:center;gap:10px;justify-content:flex-start;width:100%;padding:9px 13px;border-radius:8px;font-size:.88rem;text-align:left;overflow-wrap:anywhere}
 #quickActions button:is(:hover,:focus-visible):enabled{background:var(--well)}
 .portRow{margin-top:12px;display:flex;align-items:center;justify-content:space-between;gap:12px;overflow-wrap:anywhere}
 .portRow button{flex:none}

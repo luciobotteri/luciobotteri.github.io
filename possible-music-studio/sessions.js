@@ -187,7 +187,7 @@ const sessionStore=(()=>{
   const row=current();if(!row)return;
   row.patch=state;changed(row);
  }
- function activate(row,guest){
+ function activate(row,guest,start=true){
   endKeyboardAudio();computerKeys=null;
   clearTimeout(viewTimer);
   if(sound.graph){sound.stop();audioLabel()}
@@ -205,7 +205,7 @@ const sessionStore=(()=>{
      return r.right>field.left+25&&r.left<field.right-25&&r.top<field.bottom-25&&r.bottom>field.top+25;
    })){scene=old;apply()}
   }
-  sound.preview();persist();
+  sound.preview();persist();if(start)powerOnOpen();
  }
  function switchUser(user,db){
   if(book.user?.id===user?.id)return;
@@ -216,8 +216,8 @@ const sessionStore=(()=>{
   }
   guestProjectName='';settingsClipboard=null;clipClipboard=null;client=db;book=readBook(user);
   restorePreferences();
-  activate(current());
-  if(user)sync();
+  activate(current(),null,false);
+  if(user)sync().then(powerOnOpen);
  }
  const stamp=v=>new Date(v).toLocaleString(lang,{dateStyle:'medium',timeStyle:'short'});
  function action(id,cmd,ic,label){
@@ -319,25 +319,25 @@ const sessionStore=(()=>{
   }).join('')+'</div>';
  }
  function welcome(){
-  if(book.user||modal.open||location.hash==='#desk'||deskHistory.canUndo())return;
+  if(book.user||modal.open)return;
+  if(location.hash==='#desk'||deskHistory.canUndo())return powerOnOpen();
   const seen='possibleMusicStudio.welcome.v1';
   const preview=location.hash==='#welcome';
   if(preview)history.replaceState(null,'',location.pathname+location.search);
-  try{if(!preview&&localStorage.getItem(seen))return}catch{}
+  try{if(!preview&&localStorage.getItem(seen))return powerOnOpen()}catch{}
   dialog('<span class="brandText">Possible Music <span>Studio</span></span>','<section id="welcome"><button id="openStarter">'+icon('FolderOpen')+'<strong>'+tr('haveSession')+'</strong><span>'+tr('dropSession')+'</span></button>'+
    '<p role="alert" hidden></p><h3>'+tr('startIdea')+'</h3>'+starterCards(true)+
    '<footer><span>'+tr('guestLocal')+'</span><button data-files="login">'+tr('signIn')+'</button></footer></section>');
   const mark=$('.brand img').cloneNode();mark.width=50;
   $('#modalName').before(mark);
   const panel=$('#welcome'),drop=$('#openStarter');
-  function remember(){try{localStorage.setItem(seen,'1')}catch{}}
+  function remember(){if(!modal.open&&!book.user)powerOnOpen();try{localStorage.setItem(seen,'1')}catch{}}
   modal.addEventListener('close',remember,{once:true});
   panel.onclick=e=>{
    const start=e.target.closest('[data-start]');
    if(start){
     const patch=starterPatch(start.dataset.start);
     modal.close();guestProjectName=start.querySelector('strong').textContent;activate(null,patch);
-    if(start.dataset.start!=='empty')notice(tr('startWithPower'),5000);
    }
   };
   drop.onclick=()=>importFile(null,null,panel);

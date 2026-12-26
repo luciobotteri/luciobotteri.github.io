@@ -1,5 +1,11 @@
 // Lucide · ISC, see lucide-license.txt
 const symbols={
+ "Gear":'<circle cx="12" cy="12" r="3.3"/><path d="M10 2h4l.6 2.7 2 .9 2.4-1.3 2.7 2.8-1.4 2.3.8 2 2 .6v2l-2.6.7-.9 2 1.2 2.3-2.7 2.6-2.4-1.3-1.7.7-.5 2h-3l-.6-2-2-.9-2.2 1.2-2.7-2.7 1.3-2.3-.9-2L1 14v-3l2.5-.7.9-2-1.3-2.2 2.7-2.6L8 4.7l1.5-.6Z" transform="translate(1 1) scale(.91)"/>',
+ "Clipboard":'<rect x="5" y="5" width="14" height="16" rx="2"/><rect x="9" y="2" width="6" height="5" rx="1"/><path d="M9 12h6m-6 4h4"/>',
+ "CopyOptions":'<rect x="8" y="8" width="13" height="13" rx="2"/><path d="M15 5V3H3v12h2m7-2h5m-5 4h3"/>',
+ "PasteOptions":'<path d="M8 5H5v16h8m3-16h3v6m-4 5h7m-7 4h7m-5-5v2m3 2v2"/><rect x="8" y="2" width="8" height="5" rx="1"/>',
+ "Bypass":'<path d="M2 12h4l4-7h4l4 7h4M6 12l4 7h4l4-7"/>',
+ "Forward":'<path d="m9 6 6 6-6 6"/>',"Back":'<path d="m15 6-6 6 6 6"/>',
  "AudioWaveform": "<path d=\"M2 13a2 2 0 0 0 2-2V7a2 2 0 0 1 4 0v13a2 2 0 0 0 4 0V4a2 2 0 0 1 4 0v13a2 2 0 0 0 4 0v-4a2 2 0 0 1 2-2\"/>",
  "Cable": "<path d=\"M17 19a1 1 0 0 1-1-1v-2a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2a1 1 0 0 1-1 1z\"/><path d=\"M17 21v-2\"/><path d=\"M19 14V6.5a1 1 0 0 0-7 0v11a1 1 0 0 1-7 0V10\"/><path d=\"M21 21v-2\"/><path d=\"M3 5V3\"/><path d=\"M4 10a2 2 0 0 1-2-2V6a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2a2 2 0 0 1-2 2z\"/><path d=\"M7 5V3\"/>",
  "ShoppingBag": "<path d=\"M16 10a4 4 0 0 1-8 0\"/><path d=\"M3.103 6.034h17.794\"/><path d=\"M3.4 5.467a2 2 0 0 0-.4 1.2V20a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6.667a2 2 0 0 0-.4-1.2l-2-2.667A2 2 0 0 0 17 2H7a2 2 0 0 0-1.6.8z\"/>",

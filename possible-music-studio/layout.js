@@ -75,3 +75,30 @@ function settleDesk(priority=[],paintNow=false){
   placed.push(...parts);
  }
 }
+
+function restoreDrag(d,all=false){
+ for(const {item,x,y} of d.origins){
+  if(!all&&d.moving.has(item)||x===item.x&&y===item.y)continue;
+  move(item,x,y);
+  const el=$('#m'+item.id);el.style.left=x+'px';el.style.top=y+'px';
+ }
+}
+function previewMove(d,alt){
+ const live=pushLive!==alt;
+ if(d.live&&!live)restoreDrag(d);
+ d.live=live;
+ let overlap=false;
+ if(live)settleDesk([...d.moving],true);
+ else{
+  const box=m=>{const [w,h]=size(m);return {x:m.x,y:m.y,w,h}};
+  const fixed=visibleItems().filter(m=>!d.moving.has(m)).map(box);
+  overlap=d.targets.some(({item})=>{const b=box(item);return fixed.some(f=>collision(b,f))});
+ }
+ for(const t of d.targets)t.el.classList.toggle('overlapping',overlap);
+ cables();
+}
+for(const event of ['keydown','keyup'])window.addEventListener(event,e=>{
+ if(e.key==='Alt'&&!e.repeat&&drag?.kind==='move'&&drag.moved){
+  e.preventDefault();previewMove(drag,e.type==='keydown');
+ }
+});

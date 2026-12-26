@@ -208,9 +208,9 @@ function settingsActions(m){
   form.onchange=()=>form.querySelector('.primary').disabled=!form.querySelector(':checked');
  }
  return [
-  {label:tr('copySettings'),run:()=>copy()},
-  {label:tr('pasteSettings'),run:()=>paste(),disabled},
-  {label:tr('copySpecial'),run:()=>chooseFields(false)},
-  {label:tr('pasteSpecial'),run:()=>chooseFields(true),disabled}
+  {icon:'Copy',label:tr('copySettings'),run:()=>copy()},
+  {icon:'Clipboard',label:tr('pasteSettings'),run:()=>paste(),disabled},
+  {icon:'CopyOptions',label:tr('copySpecial'),run:()=>chooseFields(false)},
+  {icon:'PasteOptions',label:tr('pasteSpecial'),run:()=>chooseFields(true),disabled}
  ];
 }

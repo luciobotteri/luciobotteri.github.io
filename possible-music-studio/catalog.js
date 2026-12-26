@@ -58,7 +58,7 @@ function showProducts(){
    '<div class="buyRow">'+(m.type==='mix'?inputPicker('mixCount',mixCount):'<span class="kind">'+(studioAccess.enabled()?studioAccess.isProItem(m)?proBadge():tr('proIncluded'):tr(t.group))+'</span>')+
    '<button class="primary" data-buy="'+m.type+'" '+(cost>state.cash?'disabled':'')+'>'+addLabel(cost)+'</button></div></article>';
   const placeButton=locked?'<button class="secondary" data-view-pro="tapePro">'+tr('proView')+'</button>':
-   '<button class="primary" data-place="'+id+'">'+icon(m.active?'Archive':'ArchiveRestore')+tr(m.active?'put':'add')+'</button>';
+   '<button class="primary" data-place="'+id+'">'+icon(m.active?'Archive':'ArchiveRestore')+tr(m.active?'put':'unarchive')+'</button>';
   return '<div class="row'+(locked?' proLocked':'')+'" data-owned="'+m.id+'">'+grip+badge+'<div class="info"><h2>'+moduleName(m)+' '+renameButton(m,true)+'</h2><p>'+(m.alias?defaultName(m)+' · ':'')+tr(m.active?'on':'off')+costLabel(cost)+(locked?' · '+tr('proRequired'):'')+'</p></div><div class="actions">'+
    placeButton+'<button class="secondary" data-sell="'+id+'">'+sellLabel(m)+'</button></div></div>';
  }).join('')+(!items.length?'<p>'+tr(shop?'none':'nothing')+'</p>':'');
@@ -68,12 +68,12 @@ function showProducts(){
   const b=$('[data-buy=mix]');b.textContent=addLabel(mixPrice(mixCount));b.disabled=state.cash<deskCost(mixPrice(mixCount));
  };
 }
-function buy(type,drop=null,wireId=null){
+function buy(type,drop=null,wireId=null,count=mixCount){
  if(lockedInstrument({type}))return studioAccess.offer('tapePro');
- const cost=deskCost(price({type,inputs:mixCount}));if(state.cash<cost)return;
+ const cost=deskCost(price({type,inputs:count}));if(state.cash<cost)return;
  if(type==='drumMachine')return buyMachine(drop);
  const n=1+Math.max(0,...definitions(state.items).filter(i=>i.type===type).map(i=>i.n));
- const m=factory.purchase(state.next++,type,n,mixCount);
+ const m=factory.purchase(state.next++,type,n,count);
  m.active=false;state.items.push(m);state.cash-=cost;
  if(studioAccess.enabled())return place(m,drop,wireId);
  if(drop){place(m,drop,wireId);notice(displayName(m) +' · −'+formatCredits(cost));return}
@@ -127,7 +127,7 @@ function setLocale(newLang){
  document.title='Possible Music Studio · '+tr('app');$('meta[name=description]').content=tr('siteDescription');
  $('nav').setAttribute('aria-label',tr('app'));$('#desk').setAttribute('aria-label',tr('desk'));
  for(const b of all('[data-tab]'))b.lastChild.textContent=tr(b.dataset.tab);
- for(const k of ['less','more','fit','help','cash','lang']){
+ for(const k of ['less','more','fit','settings','help','cash','lang']){
   const el=$('#'+k);el.title=tr(k==='lang'?'language':k);el.setAttribute('aria-label',el.title);
  }
  $('#zoom').title='100%';
