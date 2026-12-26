@@ -18,7 +18,7 @@ function readClip(raw,kind){
   if(!Array.isArray(raw.notes))throw Error('sequence');
   readInt(raw.notes.length,1,64);
   out.notes=raw.notes.map(n=>({
-   value:readInt(n.value,0,127),length:readInt(n.length,1,32),velocity:readInt(n.velocity,1,127),
+   value:readInt(n.value,0,127),length:readInt(n.length,1,256),velocity:readInt(n.velocity,1,127),
    isPause:!!n.isPause,locked:!!n.locked
   }));
   if(raw.recipe)out.recipe=musicTypes.get('generator').readRecipe(raw.recipe);
@@ -51,8 +51,8 @@ function tuneCable(link,target,reference){
  if(hz)link.tuningHz=Number.isFinite(reference)&&reference>=spec.freq[1]&&reference<=spec.freq[2]?reference:hz;
 }
 function musicRoutes(items,links){
- const direct=new Map(),overrides=new Map(),kitSources=new Map();
- const map=activeMusic(items),incoming=new Map(),notes=new Map(),kits=new Map(),pulses=new Map(),recipes=new Map(),parents=new Map();
+ const steps=new Map(),direct=new Map(),overrides=new Map(),kitSources=new Map();
+ const map=activeMusic(items),incoming=new Map(),controls=new Map(),notes=new Map(),kits=new Map(),pulses=new Map(),recipes=new Map(),parents=new Map();
  for(const r of map.values())if(r.type==='rack')for(const c of r.items)parents.set(c.id,r);
  function muted(m){while(m){if(m.mode==='mute')return true;m=parents.get(m.id)}return false}
  // Read only the chosen socket. Resolve chains independently of cable order.
@@ -78,6 +78,13 @@ function musicRoutes(items,links){
   return {from,key:from.id+':'+(link.source||'send'),switches};
  }
  for(const l of links){
+  if(l.port==='nextIn'){
+   const src=l.source?.startsWith('trig')?triggerOwner(map.get(l.from)):endLeaf(map.get(l.from));
+   const key=src.id+':'+(l.source||'send');
+   if(!steps.has(key))steps.set(key,[]);
+   steps.get(key).push(startLeaf(map.get(l.to)));
+   continue;
+  }
   if(l.port==='fire'||l.port==='clockIn'){
    const src=triggerOwner(map.get(l.from)),env=startLeaf(map.get(l.to));
    pulses.set(env.id,{key:src.id+':'+(l.source||'send'),src,env});
@@ -99,19 +106,20 @@ function musicRoutes(items,links){
    kits.get(src.id).push({kit,original:l.original});
    continue;
   }
-  if(l.port!=='phrases'&&l.port!=='notes')continue;
+  if(l.port!=='phrases'&&l.port!=='notes'&&l.port!=='transposeIn')continue;
   const {from,key,switches}=selectedSource(l),to=map.get(l.to);
   if(l.port==='phrases'){
    if(from.type==='generator')recipes.set(startLeaf(to),from);
    continue;
   }
+  if(l.port==='transposeIn'){controls.set(startLeaf(to),{from,key,switches});continue}
   const targets=noteTargets(to,l.noteReceiver);
   const base=l.tuningHz??targets.find(t=>t.p.freq)?.p.freq;
   for(const m of targets)incoming.set(m,{from,key,base,switches});
  }
  // Resolve each exclusive note input back to its source, independent of cable order.
- for(const [m,edge] of incoming){
-  if(m.type==='noteShift')continue;
+ for(const [m,edge] of [...controls,...incoming]){
+  if(m.type==='noteShift'&&controls.get(m)!==edge)continue;
   let {key,from}=edge;
   const shifts=[],switches=[...edge.switches];
   while(from.type==='noteShift'){
@@ -124,7 +132,7 @@ function musicRoutes(items,links){
   if(!notes.has(key))notes.set(key,[]);
   notes.get(key).push({m,base:edge.base,shifts,switches});
  }
- return {direct,overrides,kitSources,notes,kits,pulses,recipes,muted};
+ return {steps,direct,overrides,kitSources,notes,kits,pulses,recipes,muted};
 }
 // Each clock pulse here is one 32nd. Integer arithmetic preserves phase for
 // unequal loop lengths, including when a graph is rebuilt mid-phrase.
@@ -281,7 +289,8 @@ function stepStrip(c){
  if(!n||Math.floor(i/8)!==getPage(c))return '';
  return '<div class="stepStrip" data-index="'+i+'"><strong>'+tr('step')+' '+(i+1)+' · '+pitchName(n.value)+'</strong>'+
   '<label>'+tr('velocity')+' <output>'+n.velocity+'</output><input type="range" min="1" max="127" name="velocity" value="'+n.velocity+'"></label>'+
-  '<label>'+tr('duration')+'<input type="number" min="1" max="32" required name="length" value="'+n.length+'"></label></div>';
+  '<label>'+tr('duration')+'<input type="number" min="1" max="256" required name="length" value="'+n.length+'"></label>'+
+  '<label>'+tr('durationBars')+'<select data-bars><option value="" disabled '+(![1,2,4,8].includes(n.length/c.division)?'selected':'')+'>—</option>'+[1,2,4,8].map(v=>'<option value="'+v*c.division+'" '+(n.length===v*c.division?'selected':'')+'>'+v+'</option>').join('')+'</select></label></div>';
 }
 function musicField(key,label,control,check=false){
  const title='<label for="field-'+key+'">'+tr(label)+'</label>'+termHelp(label);
@@ -330,14 +339,19 @@ function initStepControls(){
   const strip=e.target.closest('.stepStrip');
   if(strip&&e.target.validity.valid){
    const m=modOf(strip);
-   momentsPanel.take(m,e.target.name+'.'+m.music.selected+'.'+strip.dataset.index);
+   momentsPanel.take(m,(e.target.name||'length')+'.'+m.music.selected+'.'+strip.dataset.index);
   }
  });
 rack.addEventListener('input',e=>{
  const field=e.target,strip=field.closest('.stepStrip');
  if(!strip||!field.validity.valid)return;
  const m=modOf(field),c=bankLoop(m),i=+strip.dataset.index,n=c.notes[i];
- n[field.name]=+field.value;
+ const name=field.name||'length';
+ n[name]=+field.value;
+ if(name==='length'){
+  strip.querySelector('[name=length]').value=n.length;
+  strip.querySelector('[data-bars]').value=[1,2,4,8].includes(n.length/c.division)?n.length:'';
+ }
  const face=strip.closest('.melody');
  strip.querySelector('output').textContent=n.velocity;
  face.querySelector('[data-pos="'+i+'"] i').style.width=n.velocity/1.27+'%';

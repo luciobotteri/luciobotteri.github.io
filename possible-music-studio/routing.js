@@ -64,7 +64,7 @@ function musicRouter(ctx,nodes,clock){
   let cents=event.note*100;
   for(const m of path){
    if(routes.muted(m)){cache.set(n,null);return null}
-   if(m.mode!=='bypass')cents+=1200*m.p.shiftOct+100*m.p.shiftSemi+m.p.shiftFine;
+   if(m.mode!=='bypass')cents+=1200*m.p.shiftOct+100*(m.p.shiftSemi+((nodes.get(m.id)?.transpose??m.p.shiftReference)-m.p.shiftReference))+m.p.shiftFine;
   }
   const result=cents<0||cents>12700?null:{...event,note:cents/100,transposed:undefined};
   cache.set(n,result);
@@ -148,6 +148,11 @@ function musicRouter(ctx,nodes,clock){
    const queue=queues.get(key);prune(queue);queue.push(event);
   }
   distribute(event);
+  // Switch before firing any musical attack driven by the very same pulse.
+  if(note==null&&!clock.offline)for(const m of routes.steps.get(key)||[]){
+   const k=choiceKey(m),value=m.p[k]%portCount(m)+1;
+   if(performAction(m,k,value,true))deskHistory.follow(m,k,value);
+  }
   if(note==null)for(const [id,route] of routes.pulses)if(route.key===key){
    const attack=musicTypes.get(route.env.type).attack;
    if(attack){
@@ -258,6 +263,14 @@ function musicRouter(ctx,nodes,clock){
   for(const id of players.keys())if(!next.has(id)){clock.untrack(id);transports.delete(id)}
   for(const [id,item] of next)if(!players.has(id))register(item);else control(item,reset);
   players=next;
+  const controllers=new Set();
+  for(const [key,targets] of routes.notes)if(targets.some(t=>t.m.type==='noteShift'))controllers.add(Number(key.split(':')[0]));
+  clock.liveControls=routes.steps.size>0||controllers.size>0;
+  const driversFirst=new Set([...routes.steps.keys()].map(k=>Number(k.split(':')[0])));
+  for(const [id,t] of clock.tracks||[]){
+   t.normalPriority??=t.priority;
+   t.priority=driversFirst.has(id)?-2:controllers.has(id)?-1:t.normalPriority;
+  }
   for(const [key,queue] of queues){
    prune(queue);
    if(reset||!players.has(queue[0]?.item.id)){
@@ -298,7 +311,7 @@ function musicRouter(ctx,nodes,clock){
     route.since=wait?ctx.currentTime:changed.length?-Infinity:old?.since??-Infinity;
     route.afterKey=wait?keySerial:changed.length?0:old?.afterKey??0;
    }
-   if(!reset&&!tempo&&!changed.length&&route?.key===old?.key&&route?.muted===old?.muted){
+   if(!reset&&(!tempo||n.item.type==='noteShift')&&!changed.length&&route?.key===old?.key&&route?.muted===old?.muted){
     n.route=route;continue;
    }
    for(const press of heldKeys){

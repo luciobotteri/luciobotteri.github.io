@@ -23,7 +23,13 @@ function listeningPatch(type,count,voice){
    const src=melody(add('seq'),[60,65,57,55]);bankLoop(src).division=2;
    wire(src,main,'notes');end=playNotes(main);hint='Long notes set the root. Try changing the scale and direction.';break;
   }
-  case 'noteShift':wire(line(),main,'notes');end=playNotes(main);hint='Prova un’ottava sopra, poi riporta la trasposizione a zero.';break;
+  case 'noteShift':{
+   wire(line(),main,'notes');
+   const control=melody(add('seq'),[48,45,51]),clip=bankLoop(control);
+   clip.division=2;clip.notes.forEach((n,i)=>n.length=i?8:16);
+   wire(control,main,'transposeIn');end=playNotes(main);
+   hint='Il secondo Sequencer traspone la melodia di 0, −3 e +3 semitoni per 8, 4 e 4 battute.';break;
+  }
   case 'generatorLive':end=playNotes(main);hint='Disegna una salita su Contour. Aumenta Libertà e ascolta il giro successivo.';break;
   case 'miniKeys':end=playNotes(main);hint='Suona direttamente i tasti. Ascolta esegue una breve prova di tre note.';break;
   case 'soundModule':wire(line(),main,'notes');hint='Cambia timbro con le frecce. Al primo ascolto attendi il caricamento della banca.';break;

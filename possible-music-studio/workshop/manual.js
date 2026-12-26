@@ -91,6 +91,8 @@ function socketDetails(p){
  [...rows.values()].map(group=>'<div class="peer"><b>'+html(group[0].name)+'</b><div>'+group.map(t=>'<a href="'+productLink(t)+'">'+html(t.label)+' <code>'+t.key+'</code></a>').join('')+'</div></div>').join('')+'</div>';
 }
 function socketRole(p){
+ if(p.key==='transposeIn')return 'The last incoming note sets a shift relative to the reference for future attacks.';
+ if(p.key==='nextIn')return 'Advance one socket per trigger, wrapping after the last socket.';
  if(p.key==='fire')return 'Ogni impulso riavvia la curva dal livello raggiunto.';
  if(p.key==='kitIn')return 'Riceve insieme le righe del Drum Sequencer.';
  if(p.key==='phrases')return 'Riceve i passi proposti dal Generator.';

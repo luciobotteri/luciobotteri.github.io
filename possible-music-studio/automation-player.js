@@ -125,7 +125,7 @@ function automationPlayer(ctx,grid,project,nodes,music,transport={running:true,b
   if(applying||!clock.running||!project.automation&&!parts.size)return;
   const beat=clock.now();
   const next=new Map();
-  for(const moment of project.automation||[])for(const action of moment.actions){
+  for(const moment of scoreMoments(project))for(const action of moment.actions){
    const {instrumentId,parameter:k,value,duration}=action,key=addressOf(action),n=nodes.get(instrumentId);
    if(!n||!deskAction(n.item,k)?.timed)continue;
    if(!next.has(key))next.set(key,{n,k,rule:deskAction(n.item,k),events:[],routed:!!n.route});

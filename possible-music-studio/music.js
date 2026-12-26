@@ -118,18 +118,18 @@ function timeline(ctx,project,offline,offset){
  }
  function tick(){
   if(!offline&&ctx.state==="suspended")return;
-  const until=offline?ctx.length/ctx.sampleRate/period:Math.min(api.beforeTick?.()??Infinity,now()+.085/period);
+  const until=offline?ctx.length/ctx.sampleRate/period:Math.min(api.beforeTick?.()??Infinity,now()+(api.liveControls?.018:.085)/period);
   // Interleave the lookahead by 32nd, so a later generation cannot
   // overwrite a phrase before earlier attacks have been scheduled.
   const entries=[...tracks.values()].sort((a,b)=>a.priority-b.priority);
-  if(!offline)for(let edge=Math.floor(now()*8)/8;edge<until;edge+=.125)
+  if(!offline||api.liveControls)for(let edge=Math.floor(now()*16)/16;edge<until;edge+=.0625)
    for(const entry of entries)entry.schedule(edge);
   for(const entry of entries)entry.schedule(until);
  }
  function start(){
   if(!offline&&ctx.state==="suspended")return;
   tick();
-  if(!offline&&!timer)timer=setInterval(tick,12);
+  if(!offline&&!timer)timer=setInterval(tick,8);
  }
  function untrack(id){
   tracks.delete(id);views.delete(id);
@@ -153,6 +153,12 @@ function clockDisplay(){
  const label=String(Math.floor(beat/4)+1).padStart(3,'0')+'.'+(beat%4+1);
  if(out.textContent!==label)out.textContent=label;
  $('#pulseLamp').classList.toggle('lit',sound.powered&&sound.position()%1<.15);
+ for(const field of document.querySelectorAll('[data-transpose]')){
+  const n=sound.graph?.nodes.get(+field.dataset.transpose),note=n?.transpose;
+  const delta=note==null?0:+(note-n.item.p.shiftReference).toFixed(2);
+  const text=note==null?'—':pitchName(Math.round(note))+' → '+(delta>0?'+':'')+delta+' st';
+  if(field.textContent!==text)field.textContent=text;
+ }
  refreshKitViews();
  if(sound.graph)for(const [id,view] of sound.graph.clock.views){
   const m=byId(id);if(m)musicTypes.get(m.type)?.paint?.(m,view);

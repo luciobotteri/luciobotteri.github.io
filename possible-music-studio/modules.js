@@ -28,10 +28,17 @@ function module(type,family,ic,p,{group=family,mute,bypass=false,cartridge=false
  };
 }
 module('soundModule','source','Radio',{level:70,tune:0},{gestureControls:['tune'],cartridge:true,tone:'green',ports:{notes:[0,54],send:[100,54],level:[0,81]}});
-module('noteShift','noteTools','Music',{shiftOct:0,shiftSemi:0,shiftFine:0},{gestureControls:['shiftOct','shiftSemi','shiftFine'],sockets:{notes:{accepts:['notes']}},bypass:true,tone:'violet',ports:{notes:[0,54],send:[100,54]}});
+module('noteShift','noteTools','Music',{shiftOct:0,shiftSemi:0,shiftFine:0,shiftReference:48},{gestureControls:['shiftReference','shiftOct','shiftSemi','shiftFine'],sockets:{notes:{accepts:['notes']}},bypass:true,tone:'violet',ports:{transposeIn:[50,0],notes:[0,54],send:[100,54]}});
 musicTypes.set('noteShift',{signal:'notes',create:()=>({}),read:()=>({}),
- size:()=>[320,190],
- face:m=>'<div class="params shiftParams">'+Object.keys(m.p).map(k=>knob(m,k)).join('')+'</div>'});
+ build({n}){
+  n.playNote=event=>{n.transpose=event.note};
+  n.silence=()=>{n.transpose=undefined};
+ },
+ size:()=>[320,234],
+ face:m=>'<small class="nextSocket">TRANSPOSE</small><div class="params shiftParams">'+['shiftOct','shiftSemi','shiftFine'].map(k=>knob(m,k)).join('')+'</div><div class="referenceRow"><label>'+tr('shiftReference')+' '+referenceSelect(m)+'</label><output data-transpose="'+m.id+'">—</output></div>'});
+function referenceSelect(m){
+ return '<select data-set="shiftReference" aria-label="'+tr('shiftReference')+'">'+pitchList().map(([i,label])=>'<option value="'+i+'" '+(i===m.p.shiftReference?'selected':'')+'>'+label+'</option>').join('')+'</select>';
+}
 module('miniKeys','noteTools','KeyboardMusic',{},{tone:'violet',ports:{send:[100,56]}});
 const selectorSignals=new Map([['phraseSelector','phrases'],['noteSelector','notes'],['audioSelector','audio'],
  ['phraseOutput','phrases'],['noteOutput','notes'],['audioOutput','audio']]);
@@ -48,8 +55,8 @@ for(const [type,signal] of selectorSignals){
  module(type,'utility',outputSelector?'Forward':'ListMusic',{[param]:1},{tone:signal==='audio'?'green':signal==='notes'?'violet':'orange',maxPorts:8,outputSelector});
  const settings=raw=>signal==='notes'?{transferHeld:raw?.transferHeld===true}:{};
  musicTypes.set(type,{signal,create:()=>settings(),read:settings,size:m=>[300,selectorHeight(m)],
-  ports:m=>Object.fromEntries([[fixed,[outputSelector?0:100,50]],...selectorKeys(m).map((k,i)=>[k,[outputSelector?100:0,100*(85+42*i)/selectorHeight(m)]])]),
-  face:m=>'<div class="inputSelector'+(outputSelector?' toOutput':'')+'">'+selectorChoices(m).map(i=>'<button data-route="'+i+'" aria-pressed="'+(m.p[param]===i)+'"><b></b>'+tr(outputSelector?'outputLabel':'in')+' '+i+'</button>').join('')+'</div>',
+  ports:m=>Object.fromEntries([['nextIn',[50,0]],[fixed,[outputSelector?0:100,50]],...selectorKeys(m).map((k,i)=>[k,[outputSelector?100:0,100*(85+42*i)/selectorHeight(m)]])]),
+  face:m=>'<small class="nextSocket">NEXT</small><div class="inputSelector'+(outputSelector?' toOutput':'')+'">'+selectorChoices(m).map(i=>'<button data-route="'+i+'" aria-pressed="'+(m.p[param]===i)+'"><b></b>'+tr(outputSelector?'outputLabel':'in')+' '+i+'</button>').join('')+'</div>',
   build({item,n,gain,ctx}){
    if(signal!=='audio')return;
    // Keep the switching nodes alive while the visible socket count changes.

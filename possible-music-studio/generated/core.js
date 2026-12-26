@@ -255,6 +255,7 @@ var PMCore = (function(exports) {
 		"shiftFine"
 	].includes(key);
 	function options(type, key) {
+		if (key === "shiftReference") return Array.from({ length: 128 }, (_, i) => i);
 		if (key === "inputChoice" || key === "outputChoice") return [
 			1,
 			2,
@@ -325,12 +326,14 @@ var PMCore = (function(exports) {
 		"phrases",
 		"kitIn",
 		"fire",
-		"clockIn"
+		"clockIn",
+		"nextIn",
+		"transposeIn"
 	].includes(key);
 	function portSignal(key, output = "audio") {
-		if (/^notes[1-8]$/.test(key)) return "notes";
+		if (key === "transposeIn" || /^notes[1-8]$/.test(key)) return "notes";
 		if (/^phrases[1-8]$/.test(key)) return "phrases";
-		if (channel(key) || key === "fire" || key === "clockIn" || /^trig\d+$/.test(key)) return "trigger";
+		if (channel(key) || key === "fire" || key === "clockIn" || key === "nextIn" || /^trig\d+$/.test(key)) return "trigger";
 		if (key === "kitIn") return "kitBus";
 		if (key === "notes" || key === "phrases") return key;
 		return /^send[1-8]?$/.test(key) ? output : "audio";

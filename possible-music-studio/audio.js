@@ -180,7 +180,8 @@ class Sound {
   }
   get powered(){return !!this.graph&&!this.suspended}
   position(){return this.graph?.clock.now()??this.offset}
-  scorePosition(){return this.graph?.player?.clock.now()??this.score.beat}
+  scoreLocation(){return scoreLocation(this.state,this.graph?.player?.clock.now()??this.score.beat)}
+  scorePosition(){return this.scoreLocation().beat}
   moveScore(running,rewind=false){
     if(this.graph)this.graph.player.move(running,rewind);
     else{

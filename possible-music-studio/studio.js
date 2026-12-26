@@ -89,7 +89,9 @@ function readPatch(raw){
     if(m.strips)item.strips=mixStrips(item,m.strips);
    }
    for(const k of Object.keys(item.p)){
+    if(k==='shiftReference'&&!Object.hasOwn(m.p,k))continue;
     const v=m.p[k];
+    if(k==='shiftReference'&&!parameterOptions(item.type,k).includes(v))throw Error(k);
     if(k==='shape'?!shapes.includes(v):!Number.isFinite(v))throw Error('value');
     if(isChoice(k)&&!selectorChoices(item).includes(v))throw Error(k);
     if(integerParam(k)&&!Number.isInteger(v))throw Error('integer');
@@ -132,6 +134,10 @@ function readPatch(raw){
  if(raw.automation!==undefined){
   const moments=readMoments(raw.automation,result.items);
   if(moments.length)result.automation=moments;
+ }
+ if(raw.repeats!==undefined){
+  const sections=readRepeats(raw.repeats,result.automation);
+  if(sections.length)result.repeats=sections;
  }
  if(raw.view&&[raw.view.x,raw.view.y,raw.view.z].every(Number.isFinite)){
   const {x,y,z,small}=raw.view;result.view={x,y,z:clamp(z,.15,2.4),small:!!small};
@@ -273,7 +279,7 @@ function insertionPlan(m,link){
  const ports=Object.keys(portMap(m));
  const bank=selectorSignals.has(m.type)?selectorKeys(m):[];
  const candidates=ports.filter(k=>!bank.includes(k)||k===bank[m.p[choiceKey(m)]-1]);
- const inputs=candidates.filter(k=>!outputPort(k)&&!modKey(k)&&compatible(from,source,m,k)&&
+ const inputs=candidates.filter(k=>k!=='transposeIn'&&!outputPort(k)&&!modKey(k)&&compatible(from,source,m,k)&&
   !state.links.some(l=>l.to===m.id&&l.port===k));
  if(m.type==='mix'&&inputs.length>1)inputs.length=1;
  const outputs=candidates.filter(k=>outputPort(k)&&compatible(m,k,to,link.port));

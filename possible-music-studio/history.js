@@ -5,7 +5,7 @@
 const deskHistory=(()=>{
  const back=[],forward=[],limit=16*1024*1024;
  let base,reference,baselineItems,owner,pointer,pending=false,bytes=0;
- const model=()=>({items:state.items,links:state.links,cash:state.cash,next:state.next,bpm:state.bpm,automation:state.automation});
+ const model=()=>({items:state.items,links:state.links,cash:state.cash,next:state.next,bpm:state.bpm,automation:state.automation,repeats:state.repeats});
  function diff(a,b,path,out){
   if(Object.is(a,b))return;
   if(a&&b&&typeof a==='object'&&typeof b==='object'&&Array.isArray(a)===Array.isArray(b)){
@@ -34,7 +34,7 @@ const deskHistory=(()=>{
   pending=false;
   const changes=[];diff(base,model(),[],changes);
   if(!changes.length)return;
-  const label=changes.some(c=>c.path[0]==='automation')?'Automation':changes.some(c=>c.path[0]==='cash')?'Inventory':changes.some(c=>c.path[0]==='links')?'Connections':
+  const label=changes.some(c=>['automation','repeats'].includes(c.path[0]))?'Automation':changes.some(c=>c.path[0]==='cash')?'Inventory':changes.some(c=>c.path[0]==='links')?'Connections':
    changes.some(c=>c.path.includes('music'))?'Music':changes.some(c=>c.path.includes('p'))?'Parameter':
    changes.some(c=>['x','y'].includes(c.path.at(-1)))?'Move':'Edit';
   const size=JSON.stringify(changes).length*2;

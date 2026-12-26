@@ -37,7 +37,7 @@ function inspectPort({m,k}){
  const describe=l=>moduleName(byId(out?l.to:l.from))+' · '+portLabel(byId(out?l.to:l.from),out?l.port:l.source||'send');
  const mix=mixerOption(m,k,wires);
  const busy=!out&&occupiedInput(m,k,state.links);
- dialog(title,'<p><b>'+tr(out?'socketOutput':'socketInput')+'</b> · '+tr('socket_'+hint)+'</p>'+
+ dialog(title,'<p><b>'+tr(out?'socketOutput':'socketInput')+'</b> · '+tr('socket_'+(['nextIn','transposeIn'].includes(k)?k:hint))+'</p>'+
   '<button class="primary" id="connectTo" '+(busy?'disabled':'')+'>'+tr('connectTo')+'</button>'+
   (busy?' <small>'+tr('occupied')+'</small>':'')+
   (mix?.blocked?'<p>'+tr('tooManyInputs')+'</p>':mix?'<button class="option" id="insertMixer" '+(mix.cost>state.cash?'disabled':'')+'>'+icon('SlidersVertical')+mix.label+'</button>':'')+

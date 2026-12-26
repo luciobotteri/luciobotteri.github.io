@@ -714,7 +714,7 @@ button.termHelp:is(:hover,:focus-visible){color:var(--blue);background:var(--wel
 .noteSlot [aria-expanded=true] svg{transform:rotate(180deg)}
 .noteSlot [aria-expanded=true]:after{content:"";position:absolute;top:100%;left:50%;transform:translateX(-50%);border:7px solid transparent;border-top-color:var(--tone)}
 .noteSlot:has([aria-expanded=true]){box-shadow:0 0 0 2px var(--tone)}
-.stepStrip{display:grid;align-items:center;grid-template-columns:1fr 1.4fr 1fr;gap:12px;padding:8px 10px;background:var(--well);border-radius:8px;font-size:12px}
+.stepStrip{display:grid;align-items:center;grid-template-columns:1fr 1.25fr 1fr 56px;gap:8px;padding:8px 10px;background:var(--well);border-radius:8px;font-size:12px}
 .stepStrip input{width:100%;display:block;min-width:0;margin:3px 0 0;height:26px;accent-color:var(--tone);color:var(--ink);background:var(--face);border-radius:5px;border:0}
 .stepStrip label{min-width:0}.stepStrip output{float:right}
 
@@ -1074,3 +1074,22 @@ button.termHelp:is(:hover,:focus-visible){color:var(--blue);background:var(--wel
 .inputSelector button[aria-pressed=true] b{background:currentColor}
 
 .inputSelector.toOutput button{flex-direction:row-reverse}
+
+.nextSocket{position:absolute;top:-24px;left:calc(50% + 15px);color:var(--ink);background:var(--face);padding:2px 5px;border-radius:4px;font:600 10px var(--mono);pointer-events:none}
+
+.referenceRow{display:flex;align-items:center;justify-content:space-between;font-size:13px;margin-top:8px}
+.referenceRow output{font:600 13px var(--mono);color:var(--tone)}
+.referenceRow select,.stepStrip select{height:26px;border-radius:5px;color:var(--ink);background:var(--face);border:0}
+.stepStrip select{display:block;width:100%;margin-top:3px}
+
+#momentTools{flex-wrap:wrap}
+#repeatStatus:empty{display:none}
+#repeatStatus{font:600 .82rem var(--mono);color:var(--blue)}
+.repeatLane{position:relative;height:26px}
+#moments .repeatLane button{position:absolute;height:24px;min-width:0;overflow:hidden;padding:0;border-radius:2px;border:solid var(--blue);border-width:0;color:var(--ink);background:color-mix(in srgb,var(--blue) 18%,transparent);font:600 .8rem var(--mono)}
+#moments .repeatLane button:hover{background:var(--well)}
+.repeatFields{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.repeatFields input{min-width:0;width:100%}
+#repeatForm [role=alert]{color:var(--red)}
+#repeatForm .actions{flex-wrap:wrap}
+@media(max-width:480px){.repeatFields{grid-template-columns:1fr}}

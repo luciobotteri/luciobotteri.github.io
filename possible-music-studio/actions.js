@@ -116,7 +116,7 @@ function musicalGesture(m,key){
   if(k==='division'&&b===undefined)return field(clip,'division',{choices:m.type==='seq'?[2,4,8,16,32]:[2,4,8,16,32,64]},prefix+'Division');
   const note=clip.notes?.[b];
   if(note&&c===undefined){
-   const domain=new Map([['value',num(0,127)],['length',num(1,32)],['velocity',num(1,127)],['isPause',bool],['locked',bool]]).get(k);
+   const domain=new Map([['value',num(0,127)],['length',num(1,256)],['velocity',num(1,127)],['isPause',bool],['locked',bool]]).get(k);
    if(domain)return field(note,k,domain,prefix+(+b+1)+' · '+({value:'Pitch',length:'Duration',velocity:'Velocity',isPause:'Rest',locked:'Lock'})[k]);
   }
   const row=clip.rows?.find(r=>r.channel===+b);

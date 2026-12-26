@@ -40,6 +40,7 @@ function actionWindow(project,beat,target){
   if(m.beat>beat){end=m.beat;break}
   if(m.beat<beat&&match.some(a=>m.beat+(a.duration||0)>beat))return null;
  }
+ for(const r of project.repeats||[])if(r.end>beat){end=Math.min(end,beat<r.start?r.start:r.end);break}
  return end-beat;
 }
 // Replace atomically. Never truncate another gesture to make room.
@@ -50,6 +51,7 @@ function reviseMoments(project,old,beat,action){
   if(at)at.actions.push(action);else moments.push({beat,actions:[action]});
  }
  const result=readMoments(moments.filter(m=>m.actions.length).sort((a,b)=>a.beat-b.beat),project.items);
+ if(project.repeats)readRepeats(project.repeats,result);
  if(result.length)project.automation=result;else delete project.automation;
 }
 // Use the very same validity rule for the warning and the eventual cleanup.
@@ -84,4 +86,52 @@ function pruneMoments(project){
   project.automation=project.automation.filter(m=>m.actions.length);
   if(!project.automation.length)delete project.automation;
  }
+}
+
+// Repeat boundaries are half-open in score time. Transport time only moves forward.
+function readRepeats(raw,moments=[]){
+ if(!Array.isArray(raw))throw Error('repeats');
+ const valid=n=>Number.isFinite(n)&&Number.isInteger(n*4)&&n>=0&&n<=lastBeat;
+ let previous=0;
+ const repeats=raw.map(({start,end,passes})=>{
+  if(!valid(start)||!valid(end)||start<previous||end<=start||!Number.isInteger(passes)||passes<2||passes>999)throw Error('section');
+  previous=end;
+  return {start,end,passes};
+ });
+ let i=0,expanded=0;
+ for(const {beat,actions} of moments){
+  while(repeats[i]?.end<=beat)i++;
+  const r=repeats[i],inside=r&&beat>=r.start;
+  const boundary=inside?r.end:r?.start;
+  if(r&&actions.some(a=>beat+(a.duration||0)>boundary))throw Error('boundary');
+  expanded+=actions.length*(inside?r.passes-1:0);
+  if(expanded>50000)throw Error('capacity');
+ }
+ return repeats;
+}
+function* scoreMoments(project){
+ const moments=project.automation||[];
+ let offset=0,i=0;
+ function at(index){const m=moments[index];return {beat:m.beat+offset,actions:m.actions}}
+ for(const {start,end,passes} of project.repeats||[]){
+  while(moments[i]?.beat<start)yield at(i++);
+  const first=i;
+  while(moments[i]?.beat<end)i++;
+  if(first===i){offset+=(passes-1)*(end-start);continue}
+  for(let pass=0;pass<passes;pass++){
+   if(pass)offset+=end-start;
+   for(let j=first;j<i;j++)yield at(j);
+  }
+ }
+ while(i<moments.length)yield at(i++);
+}
+function scoreLocation(project,elapsed){
+ let beat=elapsed;
+ for(const section of project.repeats||[]){
+  const {start,end,passes}=section,length=end-start;
+  if(beat<start)break;
+  if(beat<start+passes*length)return {beat:start+(beat-start)%length,section,pass:1+Math.floor((beat-start)/length)};
+  beat-=(passes-1)*length;
+ }
+ return {beat};
 }

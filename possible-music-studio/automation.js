@@ -4,7 +4,7 @@ const momentsPanel=(()=>{
  let owner,open=false,beat=0,grid=1,armed=false;
  function highlight(){
   const controls=['generate','loop','chain','protect','soundStep','shift','hit','muteRow','shuffle','turn','turnTo','redraw','lane','auto','muteVoice'];
-  const selectors=controls.map(k=>'[data-music="'+k+'"]').join(',')+',[data-route],[data-strip],[data-oct],[data-pitch],[data-player],[data-device],[data-hits],[data-free],[data-program],.stepStrip input';
+  const selectors=controls.map(k=>'[data-music="'+k+'"]').join(',')+',[data-route],[data-strip],[data-oct],[data-pitch],[data-player],[data-device],[data-hits],[data-free],[data-program],.stepStrip input,.stepStrip select';
   for(const el of all('#rack .autoEligible'))el.classList.remove('autoEligible');
   if(!armed)return;
   for(const el of rack.querySelectorAll(selectors))el.classList.add('autoEligible');
@@ -45,9 +45,50 @@ const momentsPanel=(()=>{
  function tick(){
   if(!open)return;
   const marker=$('#momentPlayhead');if(!marker)return;
-  const x=(sound.scorePosition()-origin())/visible();
+  const location=sound.scoreLocation(),x=(location.beat-origin())/visible();
+  const status=$('#repeatStatus');
+  if(status){
+   const text=location.section&&sound.score.running?location.pass+'/'+location.section.passes:'';
+   if(status.textContent!==text)status.textContent=text;
+  }
   marker.hidden=!sound.score.running||x<0||x>=1;
   if(!marker.hidden)marker.style.left=x*100+'%';
+ }
+ function repeatLane(){
+  if(!state.repeats?.length)return '';
+  const first=origin(),last=first+visible();
+  return '<div class="repeatLane">'+state.repeats.map(({start,end,passes},i)=>{
+   if(start>=last||end<=first)return '';
+   const left=Math.max(0,start-first)*100/visible(),right=Math.max(0,last-end)*100/visible();
+   const title=tr('repeatEdit',start/4,end/4,passes);
+   return '<button data-repeat="'+i+'" title="'+title+'" aria-label="'+title+'" style="left:'+left+'%;right:'+right+'%;border-left-width:'+(start>=first?3:0)+'px;border-right-width:'+(end<=last?3:0)+'px">'+passes+'×</button>';
+  }).join('')+'</div>';
+ }
+ function editRepeat(index){
+  if(studioAccess.limited())return;
+  const sections=state.repeats||[],current=sections[index];
+  const start=current?.start??Math.min(beat,lastBeat-grid);
+  const end=current?.end??Math.min(lastBeat,start+4,sections.find(r=>r.start>start)?.start??lastBeat);
+  const field=(id,value,min,max,step)=>'<label>'+tr(id)+'<input required type="number" id="'+id+'" min="'+min+'" max="'+max+'" step="'+step+'" value="'+value+'"></label>';
+  dialog(tr('repeatTitle'),'<form id="repeatForm"><div class="repeatFields">'+
+   field('repeatStart',start/4,0,lastBeat/4,.0625)+field('repeatEnd',end/4,0,lastBeat/4,.0625)+field('repeatTimes',current?.passes??2,2,999,1)+
+   '</div><p>'+tr('repeatHelp')+'</p><p role="alert"></p><div class="actions">'+
+   (current?'<button type="button" class="secondary danger" id="removeRepeat">'+tr('repeatRemove')+'</button>':'')+
+   '<button class="primary" type="submit">'+tr('repeatDone')+'</button></div></form>');
+  function update(section){
+   const next=sections.filter(r=>r!==current);
+   if(section)next.push(section);
+   try{readRepeats(next.sort((a,b)=>a.start-b.start),state.automation)}
+   catch(error){$('#repeatForm [role=alert]').textContent=tr(error.message==='capacity'?'repeatCapacity':'repeatConflict');return}
+   if(next.length)state.repeats=next;else delete state.repeats;
+   modal.close();armed=false;
+   sound.graph?.player?.sync();save();select(section?.start??beat);
+  }
+  $('#repeatForm').onsubmit=e=>{
+   e.preventDefault();
+   update({start:4*$('#repeatStart').valueAsNumber,end:4*$('#repeatEnd').valueAsNumber,passes:$('#repeatTimes').valueAsNumber});
+  };
+  if(current)$('#removeRepeat').onclick=()=>update();
  }
  function ruler(modules){
   const first=origin(),span=visible(),width=100/span;
@@ -90,6 +131,7 @@ const momentsPanel=(()=>{
   function choiceText(v){
    if(k==='mode')return modeLabel(v);
    if(k==='loop')return String.fromCharCode(65+v);
+   if(k==='shiftReference')return pitchName(v);
    if(k==='program')return gmPrograms[v];
    if(k==='bank')return gmCartridges[v].title;
    if(k==='lane.0'||k==='lane.1'||k==='lane.2')return v?'On':'Off';
@@ -137,11 +179,11 @@ const momentsPanel=(()=>{
    proChoices('automation')+(moments.length?'<button class="danger" data-remove-score>'+tr('proRemoveScore')+'</button>':'')+'</div>':'';
   if(limited&&!moments.length){$('#momentBody').innerHTML=info;return}
   const modules=activeMusic(state.items),enabled=activeMusic(active());
-  $('#momentTools').innerHTML='<label>'+tr('autoGrid')+'<select id="momentGrid">'+[1,.5,.25].map(step=>option(step,'1/'+4/step,grid===step)).join('')+'</select></label>'+
+  $('#momentTools').innerHTML='<span id="repeatStatus"></span>'+(limited?'':'<button id="newRepeat" title="'+tr('repeatTitle')+'">↻ '+tr('repeatNew')+'</button>')+'<label>'+tr('autoGrid')+'<select id="momentGrid">'+[1,.5,.25].map(step=>option(step,'1/'+4/step,grid===step)).join('')+'</select></label>'+
    '<button data-page="-1" aria-label="'+tr('autoPrev')+'" '+(origin()===0?'disabled':'')+'>‹</button>'+
    '<label>'+tr('autoBar')+'<input id="momentBar" aria-label="'+tr('autoPosition')+'" type="number" min="0" max="'+lastBeat/4+'" step="'+grid/4+'" value="'+beat/4+'"></label>'+
    '<button data-page="1" aria-label="'+tr('autoNext')+'" '+(origin()+visible()>lastBeat?'disabled':'')+'>›</button>';
-  $('#momentBody').innerHTML=ruler(modules)+'<div class="momentDetails"><div class="autoWhen">'+timeName(beat)+'<small>'+stamp+'</small></div><div class="momentRows">'+
+  $('#momentBody').innerHTML=repeatLane()+ruler(modules)+'<div class="momentDetails"><div class="autoWhen">'+timeName(beat)+'<small>'+stamp+'</small></div><div class="momentRows">'+
    (armed?'<span class="noMoment autoPrompt">'+tr('autoPick')+'</span>':actions.length?actions.map((a,i)=>row(a,i,modules.get(a.instrumentId),!enabled.has(a.instrumentId))).join(''):'<span class="noMoment">'+tr(limited?'proNoEvents':'autoEmpty')+'</span>')+'</div></div>'+info;
   tick();
  }
@@ -155,7 +197,7 @@ const momentsPanel=(()=>{
   $('#removeAutomation').onclick=()=>{
    modal.close();
    sound.moveScore(false,true);
-   delete state.automation;
+   delete state.automation;delete state.repeats;
    save();render();transportView();
   };
  }
@@ -196,6 +238,8 @@ const momentsPanel=(()=>{
  function onClick(e){
   const b=e.target.closest('button');
   if(b?.hasAttribute('data-remove-score'))return removeScore();
+  if(b?.id==='newRepeat')return editRepeat();
+  if(b?.dataset.repeat!==undefined)return editRepeat(+b.dataset.repeat);
   if(b?.id==='momentAdd'){
    if(studioAccess.limited())return;
    armed=!armed;render();return;
