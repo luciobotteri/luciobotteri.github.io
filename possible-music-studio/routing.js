@@ -3,6 +3,7 @@
 // destinations whose source changed need their pending automation replaced.
 function musicRouter(ctx,nodes,clock){
  let routes,players=new Map();
+ let keySerial=0;
  const transports=new Map(),heldKeys=new Set();
  function control(item,reset=false,beat=clock.now()){
   if(Object.hasOwn(patterns,item.type)){
@@ -274,7 +275,7 @@ function musicRouter(ctx,nodes,clock){
   const drivers=new Map();
   for(const [key,targets] of routes.notes){
    const source=nodes.get(Number(key.split(':')[0]))?.item;
-   for(const t of targets)drivers.set(t.m.id,{key,base:t.base,shifts:t.shifts,muted:routes.muted(source)});
+   for(const t of targets)drivers.set(t.m.id,{key,base:t.base,shifts:t.shifts,switches:t.switches,muted:routes.muted(source)});
   }
   for(const [id,n] of nodes){
    if(n.fire){
@@ -289,7 +290,15 @@ function musicRouter(ctx,nodes,clock){
    if(!n.gate&&!n.playNote)continue;
    const route=drivers.get(id),old=n.route;
    if(!route&&!old)continue;
-   if(!reset&&!tempo&&route?.key===old?.key&&route?.muted===old?.muted){
+   // A change of socket can keep the same source. Only an explicit switch
+   // gates old attacks. Refreshing cables or tempo must preserve that boundary.
+   const changed=route?.switches.filter(s=>old?.switches.some(p=>p.item.id===s.item.id&&p.choice!==s.choice))||[];
+   if(route){
+    const wait=changed.some(s=>!s.item.music.transferHeld);
+    route.since=wait?ctx.currentTime:changed.length?-Infinity:old?.since??-Infinity;
+    route.afterKey=wait?keySerial:changed.length?0:old?.afterKey??0;
+   }
+   if(!reset&&!tempo&&!changed.length&&route?.key===old?.key&&route?.muted===old?.muted){
     n.route=route;continue;
    }
    for(const press of heldKeys){
@@ -298,9 +307,9 @@ function musicRouter(ctx,nodes,clock){
    if(n.playNote){n.silence();n.route=route}
    else setVoice(n,route,initial);
    if(route&&!route.muted)for(const ev of queues.get(route.key)||[]){
-    if(ev.end>ctx.currentTime){ev.transposed?.delete(n);dispatch(n,ev)}
+    if(ev.end>ctx.currentTime&&ev.time>=route.since){ev.transposed?.delete(n);dispatch(n,ev)}
    }
-   if(route&&!route.muted)for(const press of heldKeys)if(press.key===route.key)playHeld(n,press);
+   if(route&&!route.muted)for(const press of heldKeys)if(press.key===route.key&&press.serial>route.afterKey)playHeld(n,press);
   }
  }
  function stop(){
@@ -310,7 +319,7 @@ function musicRouter(ctx,nodes,clock){
  }
  function keyDown(item,note){
   if(routes.muted(item))return ()=>{};
-  const press={key:item.id+':send',note,releases:new Map()};
+  const press={serial:++keySerial,key:item.id+':send',note,releases:new Map()};
   heldKeys.add(press);
   for(const {m} of routes.notes.get(press.key)||[])playHeld(nodes.get(m.id),press);
   return ()=>{

@@ -15,8 +15,8 @@ function proChoices(feature){
 }
 function backupButton(){return '<button class="secondary" data-backup>'+tr('proBackup')+'</button>'}
 function normalize(s){return s.toLocaleLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'')}
-function inputPicker(id,n,max=12){
- return '<label class="inputPicker">'+tr('inputs')+'<span class="pick"><select id="'+id+'" aria-label="'+tr('inputs')+'">'+
+function inputPicker(id,n,max=12,side="inputs"){
+ return '<label class="inputPicker">'+tr(side)+'<span class="pick"><select id="'+id+'" aria-label="'+tr(side)+'">'+
  Array.from({length:max-1},(_,i)=>'<option '+(i+2===n?'selected':'')+' value="'+(i+2)+'">'+(i+2)+'</option>').join('')+
  '</select>'+icon('ChevronDown')+'</span></label>';
 }
@@ -56,7 +56,7 @@ function showProducts(){
   if(shop&&locked)return '<article class="product proLocked" data-product="'+m.type+'"><div class="productTitle">'+badge+'<h2>'+t.label+'</h2>'+proBadge()+'</div><p>'+tr('proTapeDescription')+'</p>'+proChoices('tapePro')+'</article>';
   const grip=locked?'<span class="grip"></span>':'<span class="grip" title="'+tr('dragHere')+'">'+icon('GripVertical')+'</span>';
   if(shop)return '<article class="product" data-product="'+m.type+'"><div class="productTitle">'+grip+badge+'<h2>'+t.label+'</h2></div><p>'+t.desc+'</p>'+
-   '<div class="buyRow">'+(t.maxInputs?inputPicker(m.type+'Count',m.inputs,t.maxInputs):'<span class="kind">'+(studioAccess.enabled()?studioAccess.isProItem(m)?proBadge():tr('proIncluded'):tr(t.group))+'</span>')+
+   '<div class="buyRow">'+(t.maxPorts?inputPicker(m.type+'Count',m.inputs,t.maxPorts,portSide(m)):'<span class="kind">'+(studioAccess.enabled()?studioAccess.isProItem(m)?proBadge():tr('proIncluded'):tr(t.group))+'</span>')+
    '<button class="primary" data-buy="'+m.type+'" '+(cost>state.cash?'disabled':'')+'>'+addLabel(cost)+'</button></div></article>';
   const placeButton=locked?'<button class="secondary" data-view-pro="tapePro">'+tr('proView')+'</button>':
    '<button class="primary" data-place="'+id+'">'+icon(m.active?'Archive':'ArchiveRestore')+tr(m.active?'put':'unarchive')+'</button>';
@@ -97,28 +97,29 @@ function confirmSale(m){
  save();sound.sync();refresh();notice(studioAccess.enabled()?tr('proRemoved'):tr('sold',formatCredits(state.cash)));
 }
 function configure(m){
- const old=m.inputs||2;
- dialog(moduleName(m),inputPicker('resizeMixer',old)+'<p id="cost"></p><p id="loss"></p><div class="actions"><button class="secondary" data-close>'+tr('cancel')+'</button><button class="primary" id="resizeOK">'+tr('apply')+'</button></div>');
+ const old=portCount(m),side=portSide(m),mixer=m.type==='mix';
+ dialog(moduleName(m),inputPicker('resizeMixer',old,types[m.type].maxPorts,side)+'<p id="cost"></p><p id="loss"></p><div class="actions"><button class="secondary" data-close>'+tr('cancel')+'</button><button class="primary" id="resizeOK">'+tr('apply')+'</button></div>');
  const pick=$('#resizeMixer'),ok=$('#resizeOK');
  function update(){
   const n=Number(pick.value);
   const charge=deskCost(pricing.resize(m,n));
-  const removed=state.links.filter(l=>l.to===m.id&&channels.indexOf(l.port)>=n);
+  const lostPorts=(mixer?inputs(m):selectorKeys(m)).slice(n);
+  const removed=state.links.filter(l=>side==='outputs'?l.from===m.id&&lostPorts.includes(l.source):l.to===m.id&&lostPorts.includes(l.port));
   $('#cost').hidden=studioAccess.enabled();
   $('#cost').textContent=tr('cash')+' · '+formatCredits(state.cash)+' → '+formatCredits(state.cash-charge);
-  $('#loss').textContent=removed.length?tr('disconnect')+' '+removed.map(l=>l.port.toUpperCase()).join(', '):'';
-  const limitedMixer={...m,inputs:n,p:Object.fromEntries(inputs({inputs:n}).map(k=>[k,m.p[k]??65]))};
-  const lost=actionLoss([limitedMixer]);
+  $('#loss').textContent=removed.length?tr('disconnect')+' '+removed.map(l=>portLabel(m,side==='outputs'?l.source:l.port)).join(', '):'';
+  const key=choiceKey(m);
+  const p=mixer?Object.fromEntries(inputs({inputs:n}).map(k=>[k,m.p[k]??65])):{[key]:Math.min(n,m.p[key])};
+  if(!mixer&&m.p[key]>n)$('#loss').textContent+=' '+tr('switchToPort',n);
+  const lost=actionLoss([{...m,[side]:n,p}]);
   if(lost)$('#loss').textContent+=' '+tr('proActionLoss',lost);
   ok.textContent=tr('apply')+(charge?' · '+(charge>0?'−':'+')+formatCredits(Math.abs(charge)):'');
   ok.disabled=old===n||state.cash<charge;
   ok.onclick=()=>{
     modal.close();state.cash-=charge;
-    state.links=state.links.filter(l=>!removed.includes(l));m.inputs=n;
-    m.p=Object.fromEntries(inputs(m).map(k=>[k,m.p[k]??65]));
-    m.strips=mixStrips(m);
-    m.active=false;
-    place(m);balance();
+    state.links=state.links.filter(l=>!removed.includes(l));m[side]=n;m.p=p;
+    if(mixer)m.strips=mixStrips(m);
+    settleDesk([m]);save();sound.sync();refresh();
   };
  }
  pick.onchange=update;update();

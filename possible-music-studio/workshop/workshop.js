@@ -18,7 +18,7 @@ function list(filter=false){
  const q=normalize($('#search').value).split(/\s+/),group=$('#group').value;
  const shown=items.filter(t=>(!group||group===t.group)&&q.every(term=>t.search.includes(term)));
  $('#total').textContent=shown.length+' / '+items.length;
- $('#list').innerHTML=shown.map(t=>'<button data-id="'+t.id+'" aria-current="'+(t.id===selected)+'">'+badge(t)+html(t.name)+'<span class="num">'+(t.id==='mix'?'da ':'')+credits(t.price)+'</span></button>').join('')||'<p>Nessun risultato</p>';
+ $('#list').innerHTML=shown.map(t=>'<button data-id="'+t.id+'" aria-current="'+(t.id===selected)+'">'+badge(t)+html(t.name)+'<span class="num">'+(t.maxPorts?'da ':'')+credits(t.price)+'</span></button>').join('')||'<p>Nessun risultato</p>';
  if(filter&&shown.length&&!shown.some(t=>t.id===selected))show(shown[0].id);
 
 }
@@ -110,7 +110,7 @@ function loadTrial(){renderTrial(api.inspect(lesson?.id||selected,count,voice))}
 function show(id){
  switchView(null);
  selected=id;
- const limit=items.find(t=>t.id===id)?.maxInputs;
+ const limit=items.find(t=>t.id===id)?.maxPorts;
  if(limit)count=Math.min(count,limit);
  const url=new URL(location.href);url.hash=id+(limit?'-'+count:'');
  history.replaceState(null,'',url);
@@ -120,7 +120,7 @@ function show(id){
  $('#summary').innerHTML='<div class="summary"><div class="identity">'+badge(d)+'<div><h1>'+html(d.name)+'</h1><small>'+html(d.category)+' · <code>'+d.id+'</code></small></div></div><div class="price"><small>Acquisto</small><strong>'+credits(d.price)+'</strong></div><div class="price"><small>Rivendita</small><strong>'+credits(d.resale)+'</strong></div></div><p>'+html(d.description)+'</p>';
  for(const b of document.querySelectorAll('#list button'))b.setAttribute('aria-current',String(b.dataset.id===id));
  if(limit){
-  $('#summary .identity').insertAdjacentHTML('afterend','<label class="price"><small>Ingressi</small><select id="inputs">'+api.mixers.filter(n=>n<=limit).map(n=>'<option '+(count===n?'selected':'')+'>'+n+'</option>').join('')+'</select></label>');
+  $('#summary .identity').insertAdjacentHTML('afterend','<label class="price"><small>'+(d.outputSelector?'Outputs':'Ingressi')+'</small><select id="inputs">'+api.mixers.filter(n=>n<=limit).map(n=>'<option '+(count===n?'selected':'')+'>'+n+'</option>').join('')+'</select></label>');
   $('#inputs').onchange=e=>{count=+e.target.value;show(id);$('#inputs').focus()};
  }
  frame.style.height=(d.assembly?510:Math.min(690,Math.max(300,d.size[1]+60)))+'px';
@@ -173,7 +173,7 @@ function readHash(){
  const [id,n]=location.hash.slice(1).split('-');
  const example=id==='sessione'&&api.examples.find(x=>x.id===n);
  if(example)return showLesson(example);
- if(items.find(t=>t.id===id)?.maxInputs&&api.mixers.includes(+n))count=+n;
+ if(items.find(t=>t.id===id)?.maxPorts&&api.mixers.includes(+n))count=+n;
  selectItem(items.some(t=>t.id===id)?id:'noteShift');
 }
 function start(){

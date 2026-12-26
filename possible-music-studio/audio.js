@@ -23,8 +23,9 @@ function audioHost(ctx,state,offline,offset,muted=false){
   return {clock,gain,ramp,bus,silent,master,stop};
 }
 function cablePath(link,nodes){
-  if((PMCore.portSignal(link.port)!=='audio')||(link.source&&link.source!=='send'))return;
-  const from=nodes.get(link.from)?.out,to=nodes.get(link.to);
+  if(PMCore.portSignal(link.port)!=='audio')return;
+  const source=nodes.get(link.from),to=nodes.get(link.to);
+  const from=link.source&&link.source!=='send'?source?.outputs?.[link.source]:source?.out;
   if(!from||!to)return;
   const input=to.ins[link.port],targets=input?[input]:to.params[link.port];
   if(targets)return {id:link.id??link,from,targets,link,key:input?null:modKey(link.port)};
@@ -163,7 +164,7 @@ function circuit(ctx,state,offline=false,offset=0,manual=false,options={}){
       if(!robot&&player?.override(id,k,v))return;
       if(k==='freq'&&n.route)music.retune(n);
       else registry.update(n,k,v);
-      if(k==='inputChoice'&&n.item.type!=='audioSelector')refreshRoutes(false);
+      if(isChoice(k)&&selectorSignals.get(n.item.type)!=='audio')refreshRoutes(false);
       else if(k==='mode'&&musicTypes.has(n.item.type))refreshRoutes();
     },
     fade(crossfade=false){

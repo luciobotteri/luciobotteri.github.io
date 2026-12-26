@@ -48,6 +48,31 @@ function listeningPatch(type,count,voice){
   case 'lfo':
    end=wire(main,add('osc',0,0,{level:35}),'level','send',40);
    hint='Il movimento lento agisce sul volume. Varia la velocità e la forma d’onda.';break;
+  case 'noteOutput':{
+   wire(line(),main,'notes1');
+   end=add('out');
+   selectorKeys(main).forEach((port,i)=>{
+    const voice=add('osc',0,0,{shape:shapes[i%4],level:30});
+    wire(main,voice,'notes',port);wire(voice,end);
+   });
+   hint='Route the next note to a different oscillator.';end=null;break;
+  }
+  case 'audioOutput':{
+   wire(wire(line(),synth(),'notes'),main,'audio1');
+   const out=add('out');
+   selectorKeys(main).forEach((port,i)=>wire(wire(main,add('filter',0,0,{cutoff:160*2**(i*.85)}),'in',port),out));
+   hint='Each output routes the same sound through a different low-pass filter.';end=null;break;
+  }
+  case 'phraseOutput':{
+   const g=add('generator'),out=add('out');g.music.auto=true;
+   wire(g,main,'phrases1');
+   selectorKeys(main).forEach((port,i)=>{
+    const seq=melody(add('seq'),i?[-48,-48,-48,-48]:[48,55,60,55]);
+    wire(main,seq,'phrases',port);
+    wire(wire(seq,add('osc',0,0,{shape:shapes[i%4],level:Math.max(8,42/count)}),'notes'),out);
+   });
+   hint='Choose the sequencer that receives the next phrase. Others keep playing their loops.';end=null;break;
+  }
   case 'audioSelector':
    selectorKeys(main).forEach((port,i)=>wire(add('osc',0,0,{level:32,freq:165+55*i}),main,port));
    hint='Select an input to hear its oscillator.';break;

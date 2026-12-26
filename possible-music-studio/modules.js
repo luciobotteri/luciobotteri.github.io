@@ -33,27 +33,43 @@ musicTypes.set('noteShift',{signal:'notes',create:()=>({}),read:()=>({}),
  size:()=>[320,190],
  face:m=>'<div class="params shiftParams">'+Object.keys(m.p).map(k=>knob(m,k)).join('')+'</div>'});
 module('miniKeys','noteTools','KeyboardMusic',{},{tone:'violet',ports:{send:[100,56]}});
-const selectorSignals=new Map([['phraseSelector','phrases'],['noteSelector','notes'],['audioSelector','audio']]);
-const selectorKeys=m=>inputs(m).map((_,i)=>selectorSignals.get(m.type)+(i+1));
-const selectorChoices=m=>parameterOptions(m.type,'inputChoice').slice(0,m.inputs||2);
-const selectorHeight=m=>82+42*inputs(m).length;
+const selectorSignals=new Map([['phraseSelector','phrases'],['noteSelector','notes'],['audioSelector','audio'],
+ ['phraseOutput','phrases'],['noteOutput','notes'],['audioOutput','audio']]);
+const portCount=m=>m.outputs??m.inputs??2;
+const portSide=m=>types[m.type].outputSelector?'outputs':'inputs';
+const choiceKey=m=>types[m.type].outputSelector?'outputChoice':'inputChoice';
+const isChoice=k=>k==='inputChoice'||k==='outputChoice';
+const selectorChoices=m=>parameterOptions(m.type,choiceKey(m)).slice(0,portCount(m));
+const selectorKeys=m=>selectorChoices(m).map(i=>(types[m.type].outputSelector?'send':selectorSignals.get(m.type))+i);
+const selectorHeight=m=>82+42*portCount(m);
 for(const [type,signal] of selectorSignals){
- module(type,'utility','ListMusic',{inputChoice:1},{tone:signal==='audio'?'green':signal==='notes'?'violet':'orange',maxInputs:8});
- musicTypes.set(type,{signal,create:()=>({}),read:()=>({}),size:m=>[300,selectorHeight(m)],
-  ports:m=>Object.fromEntries([['send',[100,50]],...selectorKeys(m).map((k,i)=>[k,[0,100*(85+42*i)/selectorHeight(m)]])]),
-  face:m=>'<div class="inputSelector">'+selectorChoices(m).map(i=>'<button data-route="'+i+'" aria-pressed="'+(m.p.inputChoice===i)+'"><b>'+i+'</b>'+tr('in')+' '+i+'</button>').join('')+'</div>',
+ const outputSelector=type.endsWith('Output'),param=outputSelector?'outputChoice':'inputChoice';
+ const fixed=outputSelector?signal+'1':'send';
+ module(type,'utility',outputSelector?'Forward':'ListMusic',{[param]:1},{tone:signal==='audio'?'green':signal==='notes'?'violet':'orange',maxPorts:8,outputSelector});
+ const settings=raw=>signal==='notes'?{transferHeld:raw?.transferHeld===true}:{};
+ musicTypes.set(type,{signal,create:()=>settings(),read:settings,size:m=>[300,selectorHeight(m)],
+  ports:m=>Object.fromEntries([[fixed,[outputSelector?0:100,50]],...selectorKeys(m).map((k,i)=>[k,[outputSelector?100:0,100*(85+42*i)/selectorHeight(m)]])]),
+  face:m=>'<div class="inputSelector'+(outputSelector?' toOutput':'')+'">'+selectorChoices(m).map(i=>'<button data-route="'+i+'" aria-pressed="'+(m.p[param]===i)+'"><b></b>'+tr(outputSelector?'outputLabel':'in')+' '+i+'</button>').join('')+'</div>',
   build({item,n,gain,ctx}){
    if(signal!=='audio')return;
-   n.out=gain();
-   const gates=selectorKeys(item).map((key,i)=>{
-    const g=n.ins[key]=gain(i+1===item.p.inputChoice?1:0);
-    g.connect(n.out);return g.gain;
+   // Keep the switching nodes alive while the visible socket count changes.
+   const bus=gain();
+   if(outputSelector){n.ins[fixed]=bus;n.outputs={}}
+   else n.out=bus;
+   const gates=selectorKeys({...item,[portSide(item)]:types[type].maxPorts}).map((key,i)=>{
+    const g=gain(i+1===item.p[param]?1:0);
+    if(outputSelector){bus.connect(g);n.outputs[key]=g}
+    else{n.ins[key]=g;g.connect(bus)}
+    return g.gain;
    });
-   let selected=item.p.inputChoice;
-   n.custom.inputChoice=value=>{
+   if(outputSelector){
+    bus.gain.value=item.mode==='mute'?0:1;
+    n.bindings.mode=[{param:bus.gain,convert:v=>v==='mute'?0:1}];
+   }
+   let selected=item.p[param];
+   n.custom[param]=value=>{
     if(selected===value)return;
     selected=value;
-    // Break before make. Fade the old input out before opening the new one.
     const time=ctx.currentTime;
     gates.forEach((g,i)=>{
      g.cancelScheduledValues(time);g.setValueAtTime(g.value,time);
@@ -61,10 +77,11 @@ for(const [type,signal] of selectorSignals){
      if(i+1===value)g.linearRampToValueAtTime(1,time+.004);
     });
    };
+   n.resize=()=>n.custom[param](item.p[param]);
   }
  });
 }
-module('mix','utility','SlidersVertical',{a:78,b:56},{maxInputs:12,bypass:true,w:222,h:282});
+module('mix','utility','SlidersVertical',{a:78,b:56},{maxPorts:12,bypass:true,w:222,h:282});
 module('osc','source','AudioWaveform',{freq:220,shape:'sine',level:70},{h:204});
 module('filter','filters','ListFilter',{cutoff:800,res:2},{bypass:true,h:210});
 module('scope','utility','Activity',{time:2,scale:1},{w:355,h:266,sockets:{in:{accepts:['audio','envelope']}},ports:{in:[0,52]}});
@@ -129,7 +146,7 @@ function portMap(m){
   const outputs=Object.keys(portMap(lastOf(m))).filter(outputPort);
   const source=triggerOwner(m);
   if(source.type==='drums'&&!outputs.includes('trig0'))outputs.push(...Object.keys(drumPorts()).filter(k=>k!=='send'));
-  outputs.forEach(k=>ports[k]=k==='send'?[100,50]:[(Number(k.slice(4))+1)*100/9,100]);
+  outputs.forEach(k=>ports[k]=k==='send'?[100,50]:k.startsWith('send')?[100,100*Number(k.slice(4))/(outputs.length+1)]:[(Number(k.slice(4))+1)*100/9,100]);
   return ports;
  }
  if(musicTypes.get(m.type)?.ports)return musicTypes.get(m.type).ports(m);

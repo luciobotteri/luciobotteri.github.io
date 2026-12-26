@@ -41,7 +41,7 @@ function triggerOwner(m){
  return sources.length===1?sources[0]:endLeaf(m);
 }
 function signal(m,k){
- return PMCore.portSignal(k,k==='send'?musicTypes.get(endLeaf(m).type)?.signal:undefined);
+ return PMCore.portSignal(k,outputPort(k)?musicTypes.get(endLeaf(m).type)?.signal:undefined);
 }
 function socketRule(m,k){return types[startLeaf(m).type].sockets?.[k]}
 function occupiedInput(m,k,links){

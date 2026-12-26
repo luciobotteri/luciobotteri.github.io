@@ -4,7 +4,7 @@
 function settingsKey(m){
  function shape(unit){
   if(isEnv(unit))return 'envelope';
-  if(types[unit.type].maxInputs)return unit.type+':'+(unit.inputs||2);
+  if(types[unit.type].maxPorts)return unit.type+':'+portCount(unit);
   if(!unit.items)return unit.type;
   const ids=unit.items.map(c=>c.id);
   return [unit.items.map(shape),unit.links.map(l=>[ids.indexOf(l.from),l.source||'send',ids.indexOf(l.to),l.port]).sort()];
@@ -38,7 +38,7 @@ function checkedSettings(m,raw){
   if(m.type==='mix')result.strips=mixStrips(m,raw.strips||{});
   result.params={};
   for(const k of Object.keys(m.p)){
-   const v=raw.params[k],choices=k==='inputChoice'?selectorChoices(m):parameterOptions(m.type,k);
+   const v=raw.params[k],choices=isChoice(k)?selectorChoices(m):parameterOptions(m.type,k);
    if(choices?!choices.includes(v):!Number.isFinite(v)||integerParam(k)&&!Number.isInteger(v)||
     spec[k]&&(v<spec[k][1]||v>spec[k][2]))throw Error('parameter '+k);
    result.params[k]=v;
@@ -106,7 +106,7 @@ function configActions(m){
  });
 }
 function factorySettings(m){
- return m.items?m.defaultConfig:getSettings(factory.purchase(m.id,m.type,m.n,m.inputs));
+ return m.items?m.defaultConfig:getSettings(factory.purchase(m.id,m.type,m.n,portCount(m)));
 }
 function resetForStorage(m,settings=factorySettings(m)){
  removeLinks(m.id);m.active=false;
@@ -158,7 +158,8 @@ function settingFields(m,data){
   if(m.type==='seq')fields.push(['note.value',tr('notes')],['note.isPause',tr('restSteps')],['note.velocity',tr('velocity')],['note.length',tr('duration')],['note.locked',tr('stepLocks')]);
   else fields.push(['drum.on',tr('hitPattern')],['drum.velocity',tr('velocity')],['drum.chance',tr('chanceStep')],['drum.locked',tr('stepLocks')]);
  }else if(m.type==='generator')fields.push(['recipe',tr('recipe')],['content.locks',tr('stepLocks')],['content.output',tr('lastDraw')],['content.count',tr('steps')],['content.auto',tr('everyCycle')],['content.variation',tr('variationAmount')]);
- else if(m.music)fields.push(['music',tr('musicalData')]);
+ else if(selectorSignals.get(m.type)==='notes')fields.push(['content.transferHeld',tr('transferHeld')]);
+ else if(m.music&&!selectorSignals.has(m.type))fields.push(['music',tr('musicalData')]);
  return fields;
 }
 function mergeSettings(m,source,keys){

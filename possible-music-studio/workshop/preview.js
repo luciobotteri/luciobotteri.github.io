@@ -102,7 +102,7 @@ function describeTrial(){
  const parts=state.items.map(m=>({id:m.id,label:displayName(m),type:m.type}));
  const paths=state.links.map(l=>{
   const a=byId(l.from),b=byId(l.to);
-  return displayName(a)+(l.source?.startsWith('trig')?' '+(+l.source.slice(4)+1):'')+' → '+displayName(b)+' · '+portLabel(b,l.port);
+  return displayName(a)+(l.source&&l.source!=='send'?' '+(+l.source.slice(4)+1):'')+' → '+displayName(b)+' · '+portLabel(b,l.port);
  });
  return {parts,paths,steps:trial.steps,hint:trial.hint,selectVoice:trial.selectVoice};
 }
@@ -206,7 +206,7 @@ function portIndex(){
  const list=[];
  for(const type of registry.ids){
   if(registry.get(type).assembly)continue;
-  const m=factory.configured(1,type,1,types[type].maxInputs||2);
+  const m=factory.configured(1,type,1,types[type].maxPorts||2);
   for(const p of portDetails(m)){
    const min=type==='mix'?Math.max(2,channels.indexOf(p.key)+1):selectorSignals.has(type)?Math.max(2,parseInt(p.key.slice(-1))||2):0;
    list.push({...p,type,min,id:type+'.'+p.key,name:registry.get(type).label,

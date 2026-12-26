@@ -1072,3 +1072,5 @@ button.termHelp:is(:hover,:focus-visible){color:var(--blue);background:var(--wel
 .inputSelector button b{width:12px;height:12px;border:2px solid currentColor;border-radius:50%;font-size:0}
 .inputSelector button[aria-pressed=true]{color:var(--tone);box-shadow:inset 0 0 0 1px currentColor}
 .inputSelector button[aria-pressed=true] b{background:currentColor}
+
+.inputSelector.toOutput button{flex-direction:row-reverse}

@@ -255,7 +255,7 @@ var PMCore = (function(exports) {
 		"shiftFine"
 	].includes(key);
 	function options(type, key) {
-		if (key === "inputChoice") return [
+		if (key === "inputChoice" || key === "outputChoice") return [
 			1,
 			2,
 			3,
@@ -318,7 +318,7 @@ var PMCore = (function(exports) {
 		};
 	}
 	// core/signals.ts
-	var outputPort = (key) => key === "send" || /^trig\d+$/.test(key);
+	var outputPort = (key) => /^send[1-8]?$/.test(key) || /^trig\d+$/.test(key);
 	var channel = (k) => /^hit[0-7]$/.test(k);
 	var exclusiveInput = (key) => /^(audio|phrases|notes)[1-8]$/.test(key) || channel(key) || [
 		"notes",
@@ -333,7 +333,7 @@ var PMCore = (function(exports) {
 		if (channel(key) || key === "fire" || key === "clockIn" || /^trig\d+$/.test(key)) return "trigger";
 		if (key === "kitIn") return "kitBus";
 		if (key === "notes" || key === "phrases") return key;
-		return key === "send" ? output : "audio";
+		return /^send[1-8]?$/.test(key) ? output : "audio";
 	}
 	function accepts(source, destination, key, rule, modulated) {
 		if (rule?.accepts) return rule.accepts.includes(source);
@@ -341,6 +341,9 @@ var PMCore = (function(exports) {
 	}
 	// core/pricing.ts
 	var list = freeze({
+		phraseOutput: 12,
+		noteOutput: 12,
+		audioOutput: 12,
 		phraseSelector: 12,
 		noteSelector: 12,
 		audioSelector: 12,
@@ -413,16 +416,17 @@ var PMCore = (function(exports) {
 			const components = id === "rack" ? config.items : parts(id);
 			if (components) return components.reduce((total, m) => total + price(m), 0);
 			if (!Object.hasOwn(prices, id)) throw Error("Missing price " + id);
-			if (id !== "mix") return prices[id];
-			const n = config.inputs ?? 2;
-			if (!Number.isInteger(n) || n < 2 || n > 12) throw RangeError("Mixer inputs");
-			return prices.mix + 4 * (n - 2);
+			const selector = /^(audio|phrase|note)(Selector|Output)$/.test(id);
+			if (id !== "mix" && !selector) return prices[id];
+			const n = config.outputs ?? config.inputs ?? 2;
+			if (!Number.isInteger(n) || n < 2 || n > (selector ? 8 : 12)) throw RangeError("Port count");
+			return prices[id] + (selector ? 2 : 4) * (n - 2);
 		}
 		function price(m) {
 			return getPrice(m.type, m);
 		}
 		function resize(m, inputs) {
-			const delta = getPrice("mix", { inputs }) - price(m);
+			const delta = getPrice(m.type, { inputs }) - price(m);
 			return delta < 0 ? delta * resaleRate : delta;
 		}
 		return freeze({
@@ -438,7 +442,8 @@ var PMCore = (function(exports) {
 			const t = d.registry.get(id);
 			return {
 				id,
-				maxInputs: t.maxInputs,
+				maxPorts: t.maxPorts,
+				outputSelector: t.outputSelector,
 				name: t.label,
 				description: t.desc,
 				group: t.group,
@@ -456,7 +461,7 @@ var PMCore = (function(exports) {
 			const product = m ?? { type: id };
 			const parameters = Object.entries(m?.p ?? {}).map(([k, v]) => ({
 				...parameter(id, k, v),
-				...k === "inputChoice" ? { choices: Array.from({ length: m?.inputs ?? 2 }, (_, i) => i + 1) } : {},
+				...k === "inputChoice" || k === "outputChoice" ? { choices: Array.from({ length: count }, (_, i) => i + 1) } : {},
 				label: d.labels(k)
 			}));
 			return freeze({

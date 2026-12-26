@@ -60,12 +60,22 @@ function musicRoutes(items,links){
  for(const l of links){
   if(!/^(notes|phrases)[1-8]$/.test(l.port))continue;
   const selector=startLeaf(map.get(l.to));
-  if(!muted(selector)&&+l.port.slice(-1)===selector.p.inputChoice)
-   selectedSources.set(selector,endLeaf(map.get(l.from)));
+  if(types[selector.type].outputSelector||+l.port.slice(-1)===selector.p.inputChoice)
+   selectedSources.set(selector,l);
  }
- function selectedSource(m){
-  while(selectedSources.has(m))m=selectedSources.get(m);
-  return m;
+ function selectedSource(link){
+  const switches=[];
+  let from=endLeaf(map.get(link.from));
+  while(selectorSignals.has(from.type)){
+   const choice=from.p[choiceKey(from)];
+   switches.push({item:from,choice});
+   const upstream=selectedSources.get(from);
+   if(muted(from)||!upstream||types[from.type].outputSelector&&link.source!=='send'+choice)
+    return {from,key:from.id+':silent',switches};
+   link=upstream;from=endLeaf(map.get(link.from));
+  }
+  if(link.source?.startsWith('trig'))from=triggerOwner(map.get(link.from));
+  return {from,key:from.id+':'+(link.source||'send'),switches};
  }
  for(const l of links){
   if(l.port==='fire'||l.port==='clockIn'){
@@ -90,29 +100,29 @@ function musicRoutes(items,links){
    continue;
   }
   if(l.port!=='phrases'&&l.port!=='notes')continue;
-  const origin=map.get(l.from),from=l.source?.startsWith('trig')?triggerOwner(origin):selectedSource(endLeaf(origin)),to=map.get(l.to);
+  const {from,key,switches}=selectedSource(l),to=map.get(l.to);
   if(l.port==='phrases'){
    if(from.type==='generator')recipes.set(startLeaf(to),from);
    continue;
   }
-  const key=from.id+':'+(l.source||'send');
   const targets=noteTargets(to,l.noteReceiver);
   const base=l.tuningHz??targets.find(t=>t.p.freq)?.p.freq;
-  for(const m of targets)incoming.set(m,{from,key,base});
+  for(const m of targets)incoming.set(m,{from,key,base,switches});
  }
  // Resolve each exclusive note input back to its source, independent of cable order.
  for(const [m,edge] of incoming){
   if(m.type==='noteShift')continue;
   let {key,from}=edge;
-  const shifts=[];
+  const shifts=[],switches=[...edge.switches];
   while(from.type==='noteShift'){
    shifts.push(from);
    const previous=incoming.get(from);
    if(!previous)break;
+   switches.push(...previous.switches);
    ({key,from}=previous);
   }
   if(!notes.has(key))notes.set(key,[]);
-  notes.get(key).push({m,base:edge.base,shifts});
+  notes.get(key).push({m,base:edge.base,shifts,switches});
  }
  return {direct,overrides,kitSources,notes,kits,pulses,recipes,muted};
 }

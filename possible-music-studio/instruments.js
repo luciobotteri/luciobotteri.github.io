@@ -102,7 +102,7 @@ function instrumentRegistry(ctx,host,state){
   function projectRack(m){
     const first=nodes.get(firstOf(m).id),last=nodes.get(lastOf(m).id);
     const proxy=nodes.get(m.id)||{item:m,custom:{},through:gain()};
-    proxy.ins=first.ins;proxy.out=last.out;proxy.sink=last.sink;
+    proxy.outputs=m.mode==='mute'?undefined:last.outputs;proxy.ins=first.ins;proxy.out=last.out;proxy.sink=last.sink;
     if(m.mode==='mute'){proxy.out=undefined;proxy.sink=undefined}
     if(m.mode==='bypass'&&last.out){
       proxy.ins=Object.fromEntries(Object.keys(first.ins).map(k=>[k,proxy.through]));

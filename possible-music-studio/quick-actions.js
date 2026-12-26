@@ -61,7 +61,7 @@ function cabinetList(items,point){
   rows.get(key).count++;
  }
  return [...rows.values()].map(({m,count})=>({
-  label:(m.items?displayName(m):types[m.type].label)+(types[m.type].maxInputs?' · '+(m.inputs||2):'')+(count>1?' ('+count+')':'')+(lockedInstrument(m)?' · '+tr('proView'):''),
+  label:(m.items?displayName(m):types[m.type].label)+(types[m.type].maxPorts?' · '+portCount(m):'')+(count>1?' ('+count+')':'')+(lockedInstrument(m)?' · '+tr('proView'):''),
   icon:types[m.type].ic,group:types[m.type].group||'rack',run:()=>{
    if(lockedInstrument(m))return studioAccess.offer('tapePro');
    clearSelection();place(m,point);

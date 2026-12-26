@@ -11,10 +11,10 @@ function createInstrumentFactory(registry,behaviors){
  function restore(id,m){return create(id,m.type,m.n,m.x,m.y,0,0,{},m)}
  function configured(id,type,n,count=2){
   const m=create(id,type,n,0,0,0,0);
-  const limit=registry.get(type).maxInputs;
+  const limit=registry.get(type).maxPorts;
   if(limit){
    if(!Number.isInteger(count)||count<2||count>limit)throw RangeError('Instrument inputs');
-   m.inputs=count;if(type==='mix')m.p=newMixParams(count);
+   m[registry.get(type).outputSelector?'outputs':'inputs']=count;if(type==='mix')m.p=newMixParams(count);
   }
   return m;
  }

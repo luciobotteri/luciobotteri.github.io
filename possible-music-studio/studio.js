@@ -23,7 +23,7 @@ function moduleName(m){return escapeName(displayName(m))}
 function defaultName(m){
   const base=types[m.type].label;
   const suffix=m.n<=26?String.fromCharCode(64+m.n):m.n;
-  return base+(m.type==='rack'||m.type==='osc'||m.n>1?' '+suffix:'')+(types[m.type].maxInputs&&m.inputs>2?' · '+m.inputs:'');
+  return base+(m.type==='rack'||m.type==='osc'||m.n>1?' '+suffix:'')+(types[m.type].maxPorts&&portCount(m)>2?' · '+portCount(m):'');
 }
 const factory=createInstrumentFactory(registry,musicTypes);
 const make=factory.create;
@@ -81,16 +81,17 @@ function readPatch(raw){
     if(typeof m.configName==='string')item.configName=m.configName.slice(0,80);
     item.defaultConfig=m.defaultConfig?checkedSettings(item,m.defaultConfig):getSettings(item);
    }
-   if(types[m.type].maxInputs){
-    item.inputs=m.inputs??2;
-    if(!Number.isInteger(item.inputs)||item.inputs<2||item.inputs>types[m.type].maxInputs)throw Error('inputs');
+   if(types[m.type].maxPorts){
+    const side=portSide(m),count=m[side]??2;
+    if(!Number.isInteger(count)||count<2||count>types[m.type].maxPorts)throw Error('port count');
+    item[side]=count;
     if(m.type==='mix')item.p=newMixParams(item.inputs);
     if(m.strips)item.strips=mixStrips(item,m.strips);
    }
    for(const k of Object.keys(item.p)){
     const v=m.p[k];
     if(k==='shape'?!shapes.includes(v):!Number.isFinite(v))throw Error('value');
-    if(k==='inputChoice'&&!selectorChoices(item).includes(v))throw Error('inputChoice');
+    if(isChoice(k)&&!selectorChoices(item).includes(v))throw Error(k);
     if(integerParam(k)&&!Number.isInteger(v))throw Error('integer');
     if(spec[k]&&(v<spec[k][1]||v>spec[k][2]))throw Error('range');
     if((k==='scale'||k==='time')&&(v<=0||v>20))throw Error('scale');
@@ -270,9 +271,12 @@ function insertionPlan(m,link){
  if(!link||inside()||link.dock||link.from===m.id||link.to===m.id)return;
  const from=byId(link.from),to=byId(link.to),source=link.source||'send';
  const ports=Object.keys(portMap(m));
- const inputs=ports.filter(k=>!outputPort(k)&&!modKey(k)&&compatible(from,source,m,k)&&
+ const bank=selectorSignals.has(m.type)?selectorKeys(m):[];
+ const candidates=ports.filter(k=>!bank.includes(k)||k===bank[m.p[choiceKey(m)]-1]);
+ const inputs=candidates.filter(k=>!outputPort(k)&&!modKey(k)&&compatible(from,source,m,k)&&
   !state.links.some(l=>l.to===m.id&&l.port===k));
- const outputs=ports.filter(k=>outputPort(k)&&compatible(m,k,to,link.port));
+ if(m.type==='mix'&&inputs.length>1)inputs.length=1;
+ const outputs=candidates.filter(k=>outputPort(k)&&compatible(m,k,to,link.port));
  if(inputs.length!==1||outputs.length!==1)return;
  // Don't feed the new signal into other, already audible destinations.
  if(state.links.some(l=>l.from===m.id&&(l.source||'send')===outputs[0]))return;
@@ -665,7 +669,7 @@ function pickJack(j){
 }
 function linkText(l){
  const from=byId(l.from),to=byId(l.to);
- const channel=l.source?.startsWith('trig')?' · '+portLabel(from,l.source):'';
+ const channel=l.source&&l.source!=='send'?' · '+portLabel(from,l.source):'';
  const input=l.port==='fire'&&channel?'':' · '+portLabel(to,l.port);
  return moduleName(from)+channel+' → '+moduleName(to)+input;
 }
@@ -720,14 +724,20 @@ function renameButton(m,compactButton=false){
  return '<button class="'+(compactButton?'square rename':'option')+'" data-rename="'+m.id+'" aria-label="'+label+'" title="'+label+'">'+icon('Pencil')+(compactButton?'':tr('rename'))+'</button>';
 }
 function menu(m){
+ const switchOption=(selectorSignals.get(m.type)==='notes'?'<label class="checkRow"><input type="checkbox" id="transferHeld" '+(m.music.transferHeld?'checked':'')+'> '+tr('transferHeld')+'</label><p>'+tr('switchHint')+'</p>':'');
+ function bindSettings(){
+  configActions(m);
+  const option=$('#transferHeld');
+  if(option)option.onchange=e=>{m.music.transferHeld=e.target.checked;save()};
+ }
  if(inside()){
-  dialog(moduleName(m),renameButton(m)+panelButton(m)+presetButtons(m)+rackDefaults(m));configActions(m);
+  dialog(moduleName(m),renameButton(m)+panelButton(m)+presetButtons(m)+rackDefaults(m)+switchOption);bindSettings();
   return;
  }
  const links=state.links.filter(l=>l.from===m.id||l.to===m.id);
  const options=mountWires(m,Object.keys(portMap(m))).map(k=>'<button class="secondary" data-terminal="'+m.id+'" data-k="'+k+'">'+portLabel(m,k)+(modKey(k)?' · '+tr('mod'):'')+'</button>').join('');
- dialog(moduleName(m),renameButton(m)+panelButton(m)+presetButtons(m)+rackDefaults(m)+upgradeButton(m)+(m.type==='mix'?'<button class="option secondary" data-resize="'+m.id+'">'+icon('SlidersHorizontal')+tr('inputs')+' · '+inputs(m).length+'</button>':'')+'<p class="section">'+tr('ports')+'</p><div class="group">'+options+'</div>'+(links.length?'<hr><p class="section">'+tr('links')+'</p>'+links.map(l=>'<button class="option" data-link="'+l.id+'">'+icon('Cable')+linkText(l)+'</button>').join(''):'')+'<hr><button class="option" data-place="'+m.id+'">'+icon('Archive') +tr('put')+'</button><button class="option danger" data-sell="'+m.id+'">'+icon('ShoppingBag')+sellLabel(m)+'</button>');
- configActions(m);
+ dialog(moduleName(m),renameButton(m)+panelButton(m)+presetButtons(m)+rackDefaults(m)+upgradeButton(m)+switchOption+(types[m.type].maxPorts?'<button class="option secondary" data-resize="'+m.id+'">'+icon('SlidersHorizontal')+tr(portSide(m))+' · '+portCount(m)+'</button>':'')+'<p class="section">'+tr('ports')+'</p><div class="group">'+options+'</div>'+(links.length?'<hr><p class="section">'+tr('links')+'</p>'+links.map(l=>'<button class="option" data-link="'+l.id+'">'+icon('Cable')+linkText(l)+'</button>').join(''):'')+'<hr><button class="option" data-place="'+m.id+'">'+icon('Archive') +tr('put')+'</button><button class="option danger" data-sell="'+m.id+'">'+icon('ShoppingBag')+sellLabel(m)+'</button>');
+ bindSettings();
  if($('#upgradeEnv'))$('#upgradeEnv').onclick=()=>upgradeEnvelope(m);
 }
 function edit(m,k){
@@ -805,7 +815,7 @@ document.addEventListener('click',e=>{
   const m=modOf(b),bit=1<<Number(d.step);
   performAction(m,'pattern',m.p.pattern^bit);if(!momentsPanel.take(m,'pattern'))save();
  }
- else if(d.route)musicalControl(modOf(b),'inputChoice',+d.route);
+ else if(d.route){const m=modOf(b);musicalControl(m,choiceKey(m),+d.route)}
  else if(d.strip){
   const m=modOf(b);
   musicalControl(m,d.strip,!actionValue(m,d.strip));

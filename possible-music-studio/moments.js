@@ -58,7 +58,7 @@ function actionFits(m,a){
  return validAction(deskAction(m,a.parameter),a.value);
 }
 function actionLoss(next,removing=false){
- if(!studioAccess.enabled()||!state.automation)return 0;
+ if(!state.automation)return 0;
  const parts=new Map(next.map(m=>[m.id,m]));
  let count=0;
  for(const {actions} of state.automation)for(const a of actions){
