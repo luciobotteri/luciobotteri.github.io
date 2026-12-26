@@ -23,7 +23,7 @@ function audioHost(ctx,state,offline,offset,muted=false){
   return {clock,gain,ramp,bus,silent,master,stop};
 }
 function cablePath(link,nodes){
-  if(exclusiveInput(link.port)||(link.source&&link.source!=='send'))return;
+  if((PMCore.portSignal(link.port)!=='audio')||(link.source&&link.source!=='send'))return;
   const from=nodes.get(link.from)?.out,to=nodes.get(link.to);
   if(!from||!to)return;
   const input=to.ins[link.port],targets=input?[input]:to.params[link.port];
@@ -109,10 +109,10 @@ function circuit(ctx,state,offline=false,offset=0,manual=false,options={}){
   const music=musicRouter(ctx,nodes,clock);
   const player=manual?null:automationPlayer(ctx,clock,state,nodes,music,options.score);
   let bpm=state.bpm,first=true;
-  function refreshRoutes(){
+  function refreshRoutes(syncPlayer=true){
     const enabled=state.items.filter(m=>m.active);
     const links=[...state.links,...definitions(enabled).flatMap(m=>m.links||[])];
-    music.reconcile(enabled,links);player?.sync();
+    music.reconcile(enabled,links);if(syncPlayer)player?.sync();
   }
   function reconcile(rewind=false,feed){
     const enabled=state.items.filter(m=>m.active);
@@ -163,7 +163,8 @@ function circuit(ctx,state,offline=false,offset=0,manual=false,options={}){
       if(!robot&&player?.override(id,k,v))return;
       if(k==='freq'&&n.route)music.retune(n);
       else registry.update(n,k,v);
-      if(k==='mode'&&musicTypes.has(n.item.type))refreshRoutes();
+      if(k==='inputChoice'&&n.item.type!=='audioSelector')refreshRoutes(false);
+      else if(k==='mode'&&musicTypes.has(n.item.type))refreshRoutes();
     },
     fade(crossfade=false){
       music.stop();host.stop(crossfade);
@@ -252,7 +253,7 @@ class Sound {
   }
   cable(link,adding){
     if(!this.graph){endKeyboardAudio();return this.preview()}
-    if(exclusiveInput(link.port))return this.graph.refreshRoutes();
+    if(PMCore.portSignal(link.port)!=='audio')return this.graph.refreshRoutes();
     const {cables,nodes}=this.graph;
     if(adding)cables.add(cablePath(link,nodes));
     else cables.remove(link.id);

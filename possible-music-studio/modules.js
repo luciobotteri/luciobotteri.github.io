@@ -33,7 +33,38 @@ musicTypes.set('noteShift',{signal:'notes',create:()=>({}),read:()=>({}),
  size:()=>[320,190],
  face:m=>'<div class="params shiftParams">'+Object.keys(m.p).map(k=>knob(m,k)).join('')+'</div>'});
 module('miniKeys','noteTools','KeyboardMusic',{},{tone:'violet',ports:{send:[100,56]}});
-module('mix','utility','SlidersVertical',{a:78,b:56},{bypass:true,w:222,h:282});
+const selectorSignals=new Map([['phraseSelector','phrases'],['noteSelector','notes'],['audioSelector','audio']]);
+const selectorKeys=m=>inputs(m).map((_,i)=>selectorSignals.get(m.type)+(i+1));
+const selectorChoices=m=>parameterOptions(m.type,'inputChoice').slice(0,m.inputs||2);
+const selectorHeight=m=>82+42*inputs(m).length;
+for(const [type,signal] of selectorSignals){
+ module(type,'utility','ListMusic',{inputChoice:1},{tone:signal==='audio'?'green':signal==='notes'?'violet':'orange',maxInputs:8});
+ musicTypes.set(type,{signal,create:()=>({}),read:()=>({}),size:m=>[300,selectorHeight(m)],
+  ports:m=>Object.fromEntries([['send',[100,50]],...selectorKeys(m).map((k,i)=>[k,[0,100*(85+42*i)/selectorHeight(m)]])]),
+  face:m=>'<div class="inputSelector">'+selectorChoices(m).map(i=>'<button data-route="'+i+'" aria-pressed="'+(m.p.inputChoice===i)+'"><b>'+i+'</b>'+tr('in')+' '+i+'</button>').join('')+'</div>',
+  build({item,n,gain,ctx}){
+   if(signal!=='audio')return;
+   n.out=gain();
+   const gates=selectorKeys(item).map((key,i)=>{
+    const g=n.ins[key]=gain(i+1===item.p.inputChoice?1:0);
+    g.connect(n.out);return g.gain;
+   });
+   let selected=item.p.inputChoice;
+   n.custom.inputChoice=value=>{
+    if(selected===value)return;
+    selected=value;
+    // Break before make. Fade the old input out before opening the new one.
+    const time=ctx.currentTime;
+    gates.forEach((g,i)=>{
+     g.cancelScheduledValues(time);g.setValueAtTime(g.value,time);
+     g.linearRampToValueAtTime(0,time+.002);
+     if(i+1===value)g.linearRampToValueAtTime(1,time+.004);
+    });
+   };
+  }
+ });
+}
+module('mix','utility','SlidersVertical',{a:78,b:56},{maxInputs:12,bypass:true,w:222,h:282});
 module('osc','source','AudioWaveform',{freq:220,shape:'sine',level:70},{h:204});
 module('filter','filters','ListFilter',{cutoff:800,res:2},{bypass:true,h:210});
 module('scope','utility','Activity',{time:2,scale:1},{w:355,h:266,sockets:{in:{accepts:['audio','envelope']}},ports:{in:[0,52]}});

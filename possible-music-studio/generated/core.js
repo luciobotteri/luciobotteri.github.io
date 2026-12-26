@@ -255,6 +255,16 @@ var PMCore = (function(exports) {
 		"shiftFine"
 	].includes(key);
 	function options(type, key) {
+		if (key === "inputChoice") return [
+			1,
+			2,
+			3,
+			4,
+			5,
+			6,
+			7,
+			8
+		];
 		if (key === "shape") return shapes;
 		if (key === "scale") return type === "spectrum" ? [
 			.25,
@@ -310,7 +320,7 @@ var PMCore = (function(exports) {
 	// core/signals.ts
 	var outputPort = (key) => key === "send" || /^trig\d+$/.test(key);
 	var channel = (k) => /^hit[0-7]$/.test(k);
-	var exclusiveInput = (key) => channel(key) || [
+	var exclusiveInput = (key) => /^(audio|phrases|notes)[1-8]$/.test(key) || channel(key) || [
 		"notes",
 		"phrases",
 		"kitIn",
@@ -318,6 +328,8 @@ var PMCore = (function(exports) {
 		"clockIn"
 	].includes(key);
 	function portSignal(key, output = "audio") {
+		if (/^notes[1-8]$/.test(key)) return "notes";
+		if (/^phrases[1-8]$/.test(key)) return "phrases";
 		if (channel(key) || key === "fire" || key === "clockIn" || /^trig\d+$/.test(key)) return "trigger";
 		if (key === "kitIn") return "kitBus";
 		if (key === "notes" || key === "phrases") return key;
@@ -329,6 +341,9 @@ var PMCore = (function(exports) {
 	}
 	// core/pricing.ts
 	var list = freeze({
+		phraseSelector: 12,
+		noteSelector: 12,
+		audioSelector: 12,
 		soundModule: 48,
 		noteShift: 16,
 		noteArp: 28,
@@ -423,6 +438,7 @@ var PMCore = (function(exports) {
 			const t = d.registry.get(id);
 			return {
 				id,
+				maxInputs: t.maxInputs,
 				name: t.label,
 				description: t.desc,
 				group: t.group,
@@ -440,6 +456,7 @@ var PMCore = (function(exports) {
 			const product = m ?? { type: id };
 			const parameters = Object.entries(m?.p ?? {}).map(([k, v]) => ({
 				...parameter(id, k, v),
+				...k === "inputChoice" ? { choices: Array.from({ length: m?.inputs ?? 2 }, (_, i) => i + 1) } : {},
 				label: d.labels(k)
 			}));
 			return freeze({

@@ -206,9 +206,9 @@ function portIndex(){
  const list=[];
  for(const type of registry.ids){
   if(registry.get(type).assembly)continue;
-  const m=factory.configured(1,type,1,channels.length);
+  const m=factory.configured(1,type,1,types[type].maxInputs||2);
   for(const p of portDetails(m)){
-   const min=type==='mix'?Math.max(2,channels.indexOf(p.key)+1):0;
+   const min=type==='mix'?Math.max(2,channels.indexOf(p.key)+1):selectorSignals.has(type)?Math.max(2,parseInt(p.key.slice(-1))||2):0;
    list.push({...p,type,min,id:type+'.'+p.key,name:registry.get(type).label,
     label:portLabel(m,p.key),peers:[],m});
   }

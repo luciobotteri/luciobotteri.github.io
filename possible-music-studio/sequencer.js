@@ -55,6 +55,18 @@ function musicRoutes(items,links){
  const map=activeMusic(items),incoming=new Map(),notes=new Map(),kits=new Map(),pulses=new Map(),recipes=new Map(),parents=new Map();
  for(const r of map.values())if(r.type==='rack')for(const c of r.items)parents.set(c.id,r);
  function muted(m){while(m){if(m.mode==='mute')return true;m=parents.get(m.id)}return false}
+ // Read only the chosen socket. Resolve chains independently of cable order.
+ const selectedSources=new Map();
+ for(const l of links){
+  if(!/^(notes|phrases)[1-8]$/.test(l.port))continue;
+  const selector=startLeaf(map.get(l.to));
+  if(!muted(selector)&&+l.port.slice(-1)===selector.p.inputChoice)
+   selectedSources.set(selector,endLeaf(map.get(l.from)));
+ }
+ function selectedSource(m){
+  while(selectedSources.has(m))m=selectedSources.get(m);
+  return m;
+ }
  for(const l of links){
   if(l.port==='fire'||l.port==='clockIn'){
    const src=triggerOwner(map.get(l.from)),env=startLeaf(map.get(l.to));
@@ -78,9 +90,10 @@ function musicRoutes(items,links){
    continue;
   }
   if(l.port!=='phrases'&&l.port!=='notes')continue;
-  const origin=map.get(l.from),from=l.source?.startsWith('trig')?triggerOwner(origin):endLeaf(origin),to=map.get(l.to);
+  const origin=map.get(l.from),from=l.source?.startsWith('trig')?triggerOwner(origin):selectedSource(endLeaf(origin)),to=map.get(l.to);
   if(l.port==='phrases'){
-   recipes.set(startLeaf(to),from);continue;
+   if(from.type==='generator')recipes.set(startLeaf(to),from);
+   continue;
   }
   const key=from.id+':'+(l.source||'send');
   const targets=noteTargets(to,l.noteReceiver);

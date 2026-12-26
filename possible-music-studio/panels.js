@@ -34,6 +34,7 @@ function faceControl(r,c){
  const label='<div class="bindingLabel"><b>'+title+'</b><small>'+source+'</small></div>';
  let field;
  if(m.type==='generator')field=editButton(k==='autoLoop'?'auto':k,k==='recipe'?icon('SlidersHorizontal'):k==='autoLoop'?'↻':icon('Orbit'),tr(k),k==='autoLoop'?'aria-pressed="'+m.music.auto+'"':'');
+ else if(k==='inputChoice')field='<select data-set="inputChoice" aria-label="'+title+'">'+selectorChoices(m).map(v=>'<option '+(v===m.p[k]?'selected':'')+'>'+v+'</option>').join('')+'</select>';
  else if(spec[k])field=knob(m,k,false,title);
  else if(k==='shape')field=waveButtons(m.p);
  else if(k==='pattern')field=stepButtons(m.p);
@@ -175,6 +176,7 @@ function hasModJack(m,c){
 }
 function portLabel(m,k){
  const kind=signal(m,k);
+ if(/^(audio|notes|phrases)[1-8]$/.test(k))return tr('in')+' '+k.slice(-1);
  if(/^hit[0-7]$/.test(k))return tr('trigger')+' '+(+k.slice(3)+1);
  if(kind!=='audio')return tr(kind)+(kind==='trigger'&&/^trig[0-9]+$/.test(k)?' '+(+k.slice(4)+1):'');
  const c=m.controls?.find(c=>c.id===k);

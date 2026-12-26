@@ -48,6 +48,21 @@ function listeningPatch(type,count,voice){
   case 'lfo':
    end=wire(main,add('osc',0,0,{level:35}),'level','send',40);
    hint='Il movimento lento agisce sul volume. Varia la velocità e la forma d’onda.';break;
+  case 'audioSelector':
+   selectorKeys(main).forEach((port,i)=>wire(add('osc',0,0,{level:32,freq:165+55*i}),main,port));
+   hint='Select an input to hear its oscillator.';break;
+  case 'noteSelector':
+   selectorKeys(main).forEach((port,i)=>wire(melody(add('seq'),[48+i*3,55+i*3]),main,port));
+   end=playNotes(main);hint='Switch between running sequences. Both keep time.';break;
+  case 'phraseSelector':{
+   const seq=wire(main,add('seq'),'phrases');
+   selectorKeys(main).forEach((port,i)=>{
+    const g=add('generator');g.music.auto=true;
+    wire(g,main,port);
+    if(!i)bankLoop(seq).notes=g.music.output.map(n=>({...n,locked:false}));
+   });
+   end=playNotes(seq);hint='The generators send new phrases each cycle. Select which one can write the next phrase.';break;
+  }
   case 'mix':
    inputs(main).forEach((port,i)=>{
     const m=add('osc',0,0,{freq:[131,196,262,311,392,466,523,622,784,932,1047,1245][i],level:Math.max(7,Math.floor(58/count))});

@@ -1,5 +1,6 @@
 'use strict';
-let group='all',query='',mixCount=2;
+let group='all',query='';
+const shopInputs=new Map(),inputCount=id=>shopInputs.get(id)||2;
 // Subscription mode leaves the simulated wallet untouched, including for
 // projects opened with an existing balance. Catalogue prices remain inspectable.
 const deskCost=amount=>studioAccess.enabled()?0:amount;
@@ -14,9 +15,9 @@ function proChoices(feature){
 }
 function backupButton(){return '<button class="secondary" data-backup>'+tr('proBackup')+'</button>'}
 function normalize(s){return s.toLocaleLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'')}
-function inputPicker(id,n){
+function inputPicker(id,n,max=12){
  return '<label class="inputPicker">'+tr('inputs')+'<span class="pick"><select id="'+id+'" aria-label="'+tr('inputs')+'">'+
- Array.from({length:11},(_,i)=>'<option '+(i+2===n?'selected':'')+' value="'+(i+2)+'">'+(i+2)+'</option>').join('')+
+ Array.from({length:max-1},(_,i)=>'<option '+(i+2===n?'selected':'')+' value="'+(i+2)+'">'+(i+2)+'</option>').join('')+
  '</select>'+icon('ChevronDown')+'</span></label>';
 }
 function catalog(){
@@ -47,7 +48,7 @@ function showProducts(){
  const shop=tab==='store',items=shop?instrumentCatalog.getAll()
   .filter(t=>group==='all'||group===t.group)
   .filter(({id,name,description,category})=>normalize(name+' '+description+' '+category+' '+words[id][1]+(id==='soundModule'?' midi soundfont piano guitar strings sampler gm':id==='miniKeys'?' tastiera keyboard piano':'')).includes(normalize(query.trim())))
-  .map(({id})=>({type:id,inputs:mixCount})):state.items.slice().sort((a,b)=>a.active-b.active);
+  .map(({id})=>({type:id,inputs:inputCount(id)})):state.items.slice().sort((a,b)=>a.active-b.active);
  $('.count').textContent=items.length;
  $('.products').innerHTML=items.map(m=>{
   const t=types[m.type],id=m.id,cost=deskCost(price(m)),locked=lockedInstrument(m)&&!m.active;
@@ -55,20 +56,21 @@ function showProducts(){
   if(shop&&locked)return '<article class="product proLocked" data-product="'+m.type+'"><div class="productTitle">'+badge+'<h2>'+t.label+'</h2>'+proBadge()+'</div><p>'+tr('proTapeDescription')+'</p>'+proChoices('tapePro')+'</article>';
   const grip=locked?'<span class="grip"></span>':'<span class="grip" title="'+tr('dragHere')+'">'+icon('GripVertical')+'</span>';
   if(shop)return '<article class="product" data-product="'+m.type+'"><div class="productTitle">'+grip+badge+'<h2>'+t.label+'</h2></div><p>'+t.desc+'</p>'+
-   '<div class="buyRow">'+(m.type==='mix'?inputPicker('mixCount',mixCount):'<span class="kind">'+(studioAccess.enabled()?studioAccess.isProItem(m)?proBadge():tr('proIncluded'):tr(t.group))+'</span>')+
+   '<div class="buyRow">'+(t.maxInputs?inputPicker(m.type+'Count',m.inputs,t.maxInputs):'<span class="kind">'+(studioAccess.enabled()?studioAccess.isProItem(m)?proBadge():tr('proIncluded'):tr(t.group))+'</span>')+
    '<button class="primary" data-buy="'+m.type+'" '+(cost>state.cash?'disabled':'')+'>'+addLabel(cost)+'</button></div></article>';
   const placeButton=locked?'<button class="secondary" data-view-pro="tapePro">'+tr('proView')+'</button>':
    '<button class="primary" data-place="'+id+'">'+icon(m.active?'Archive':'ArchiveRestore')+tr(m.active?'put':'unarchive')+'</button>';
   return '<div class="row'+(locked?' proLocked':'')+'" data-owned="'+m.id+'">'+grip+badge+'<div class="info"><h2>'+moduleName(m)+' '+renameButton(m,true)+'</h2><p>'+(m.alias?defaultName(m)+' · ':'')+tr(m.active?'on':'off')+costLabel(cost)+(locked?' · '+tr('proRequired'):'')+'</p></div><div class="actions">'+
    placeButton+'<button class="secondary" data-sell="'+id+'">'+sellLabel(m)+'</button></div></div>';
  }).join('')+(!items.length?'<p>'+tr(shop?'none':'nothing')+'</p>':'');
- const pick=$('#mixCount');
- if(pick)pick.onchange=()=>{
-  mixCount=Number(pick.value);
-  const b=$('[data-buy=mix]');b.textContent=addLabel(mixPrice(mixCount));b.disabled=state.cash<deskCost(mixPrice(mixCount));
+ if(shop)for(const pick of all('.products .inputPicker select'))pick.onchange=()=>{
+  const b=pick.closest('article').querySelector('[data-buy]'),id=b.dataset.buy;
+  shopInputs.set(id,+pick.value);
+  const cost=price({type:id,inputs:+pick.value});
+  b.textContent=addLabel(cost);b.disabled=state.cash<deskCost(cost);
  };
 }
-function buy(type,drop=null,wireId=null,count=mixCount){
+function buy(type,drop=null,wireId=null,count=inputCount(type)){
  if(lockedInstrument({type}))return studioAccess.offer('tapePro');
  const cost=deskCost(price({type,inputs:count}));if(state.cash<cost)return;
  if(type==='drumMachine')return buyMachine(drop);
@@ -163,7 +165,7 @@ function initCatalogDrag(){
   if(e.pointerType==='touch'&&!e.target.closest('.grip,.badge'))return;
   const type=card.dataset.product,existing=card.dataset.owned?byId(card.dataset.owned):null;
   if(!existing?.active&&lockedInstrument(existing||{type}))return;
-  if(type&&deskCost(price({type,inputs:mixCount}))>state.cash)return;
+  if(type&&deskCost(price({type,inputs:inputCount(type)}))>state.cash)return;
   catalogDrag={card,type,existing,x:e.clientX,y:e.clientY,id:e.pointerId};
   card.setPointerCapture(e.pointerId);
  });
@@ -173,11 +175,11 @@ function initCatalogDrag(){
   if(!d.started&&Math.hypot(e.clientX-d.x,e.clientY-d.y)<6)return;
   if(!d.started){
    d.started=true;
-   ghost.textContent=d.type?types[d.type].label+costLabel(price({type:d.type,inputs:mixCount})):displayName(d.existing);
+   ghost.textContent=d.type?types[d.type].label+costLabel(price({type:d.type,inputs:inputCount(d.type)})):displayName(d.existing);
    ghost.hidden=false;
    if(d.existing)d.preview=d.existing;
    else if(!types[d.type].assembly){
-    d.preview=factory.configured(state.next,d.type,1,mixCount);
+    d.preview=factory.configured(state.next,d.type,1,inputCount(d.type));
     d.preview.active=false;
    }
   }

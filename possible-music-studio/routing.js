@@ -3,7 +3,7 @@
 // destinations whose source changed need their pending automation replaced.
 function musicRouter(ctx,nodes,clock){
  let routes,players=new Map();
- const transports=new Map();
+ const transports=new Map(),heldKeys=new Set();
  function control(item,reset=false,beat=clock.now()){
   if(Object.hasOwn(patterns,item.type)){
    const when=clock.timeAt(Math.ceil(beat*2-1e-6)/2);
@@ -292,29 +292,42 @@ function musicRouter(ctx,nodes,clock){
    if(!reset&&!tempo&&route?.key===old?.key&&route?.muted===old?.muted){
     n.route=route;continue;
    }
+   for(const press of heldKeys){
+    press.releases.get(n)?.();press.releases.delete(n);
+   }
    if(n.playNote){n.silence();n.route=route}
    else setVoice(n,route,initial);
    if(route&&!route.muted)for(const ev of queues.get(route.key)||[]){
-    if(ev.end>ctx.currentTime)dispatch(n,ev);
+    if(ev.end>ctx.currentTime){ev.transposed?.delete(n);dispatch(n,ev)}
    }
+   if(route&&!route.muted)for(const press of heldKeys)if(press.key===route.key)playHeld(n,press);
   }
  }
  function stop(){
+  heldKeys.clear();
   for(const queue of queues.values())for(const ev of queue)if(ev.time>ctx.currentTime)cancel(ev);
   queues.clear();players.clear();
  }
  function keyDown(item,note){
   if(routes.muted(item))return ()=>{};
-  const releases=[];
-  for(const {m} of routes.notes.get(item.id+':send')||[]){
-   const n=nodes.get(m.id),time=ctx.currentTime;
+  const press={key:item.id+':send',note,releases:new Map()};
+  heldKeys.add(press);
+  for(const {m} of routes.notes.get(press.key)||[])playHeld(nodes.get(m.id),press);
+  return ()=>{
+   heldKeys.delete(press);
+   for(const release of press.releases.values())release?.();
+   press.releases.clear();
+  };
+ }
+ function playHeld(n,{note,releases}){
+   const time=ctx.currentTime;
    const played=shifted(n,{note,time,end:Infinity,velocity:100});
-   if(!played)continue;
+   if(!played)return;
    if(n.playNote){
-    releases.push(n.playNote(played));
-    continue;
+    releases.set(n,n.playNote(played));
+    return;
    }
-   if(!n.gate||!n.route)continue;
+   if(!n.gate||!n.route)return;
    // Oscillator destinations are monophonic, with last-key priority.
    const keys=n.keys??=[];
    const key={note:played.note};keys.push(key);
@@ -325,15 +338,14 @@ function musicRouter(ctx,nodes,clock){
     n.gate.gain.setTargetAtTime(.78,ctx.currentTime,.003);
    };
    soundKey(key.note);
-   releases.push(()=>{
+   releases.set(n,()=>{
     const i=keys.indexOf(key);if(i<0||n.keys!==keys)return;
     keys.splice(i,1);
     if(i!==keys.length)return;
     if(keys.length)soundKey(keys.at(-1).note);
     else n.gate.gain.setTargetAtTime(0,ctx.currentTime,.008);
    });
-  }
-  return ()=>releases.forEach(fn=>fn());
+
  }
  return {reconcile,retune,stop,keyDown,control,transports};
 }

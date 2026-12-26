@@ -17,7 +17,7 @@ function deskAction(m,key){
   return rule&&{...rule,timed:true,gesture:true,musical:true};
  }
  const [label,min,max,unit]=spec[key]||[];
- const choices=parameterOptions(m.type,key);
+ const choices=key==='inputChoice'?selectorChoices(m):parameterOptions(m.type,key);
  const gesture=(types[m.type].gestureControls||[]).includes(key);
  if(choices)return {choices,timed:true,gesture:key!=='shape'};
  if(key==='pattern')return {min:0,max:255,integer:true,unit:'',timed:true,gesture:true,discrete:true};
@@ -62,6 +62,8 @@ function paintAction(m,k){
  if(k==='mode'){
   el.dataset.mode=m.mode||'';
   const quick=el.querySelector('.quickMode');if(quick)quick.outerHTML=quickMode(m);
+ }else if(k==='inputChoice'&&el.querySelector('[data-route]')){
+  for(const button of el.querySelectorAll('[data-route]'))button.setAttribute('aria-pressed',String(+button.dataset.route===m.p[k]));
  }else if(k==='pattern'){
   el.querySelectorAll('.steps [data-step]').forEach(b=>b.setAttribute('aria-pressed',String(!!(m.p.pattern&(1<<b.dataset.step)))));
  }else if(el.querySelector('[data-set="'+k+'"]')){

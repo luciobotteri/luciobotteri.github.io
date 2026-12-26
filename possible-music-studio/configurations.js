@@ -4,7 +4,7 @@
 function settingsKey(m){
  function shape(unit){
   if(isEnv(unit))return 'envelope';
-  if(unit.type==='mix')return 'mix:'+(unit.inputs||2);
+  if(types[unit.type].maxInputs)return unit.type+':'+(unit.inputs||2);
   if(!unit.items)return unit.type;
   const ids=unit.items.map(c=>c.id);
   return [unit.items.map(shape),unit.links.map(l=>[ids.indexOf(l.from),l.source||'send',ids.indexOf(l.to),l.port]).sort()];
@@ -38,7 +38,7 @@ function checkedSettings(m,raw){
   if(m.type==='mix')result.strips=mixStrips(m,raw.strips||{});
   result.params={};
   for(const k of Object.keys(m.p)){
-   const v=raw.params[k],choices=parameterOptions(m.type,k);
+   const v=raw.params[k],choices=k==='inputChoice'?selectorChoices(m):parameterOptions(m.type,k);
    if(choices?!choices.includes(v):!Number.isFinite(v)||integerParam(k)&&!Number.isInteger(v)||
     spec[k]&&(v<spec[k][1]||v>spec[k][2]))throw Error('parameter '+k);
    result.params[k]=v;

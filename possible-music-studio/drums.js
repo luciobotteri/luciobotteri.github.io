@@ -134,6 +134,11 @@ function kitChange(m){changeMusic(m)}
 function initDrumGestures(){
  let stroke,timer;
  const clear=()=>{clearTimeout(timer);stroke=null};
+ rack.addEventListener('contextmenu',e=>{
+  const hit=e.target.closest('[data-hit]');if(!hit)return;
+  e.preventDefault();clear();
+  if(!modal.open)editHit(modOf(hit),+hit.dataset.rowkey,+hit.dataset.pos);
+ });
  rack.addEventListener('pointerdown',e=>{
   if(!e.isPrimary){clear();return}
   clear();

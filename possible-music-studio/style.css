@@ -1066,3 +1066,9 @@ button.termHelp:is(:hover,:focus-visible){color:var(--blue);background:var(--wel
 .hitOdds:after{content:'';position:absolute;bottom:3px;left:2px;right:2px;height:4px;border-radius:4px;background:linear-gradient(to right,var(--green) var(--chance),var(--line) var(--chance))}
 .hitOdds+span{position:absolute;top:-4px;right:-3px;line-height:10px;z-index:1}
 .hitOdds+span .ico{width:11px;height:11px}
+
+.inputSelector{display:grid;gap:6px;margin-bottom:3px}
+.inputSelector button{height:36px;border-radius:8px;display:flex;justify-content:flex-start;gap:12px;background:var(--well);color:var(--dim)}
+.inputSelector button b{width:12px;height:12px;border:2px solid currentColor;border-radius:50%;font-size:0}
+.inputSelector button[aria-pressed=true]{color:var(--tone);box-shadow:inset 0 0 0 1px currentColor}
+.inputSelector button[aria-pressed=true] b{background:currentColor}

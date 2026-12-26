@@ -23,7 +23,7 @@ function moduleName(m){return escapeName(displayName(m))}
 function defaultName(m){
   const base=types[m.type].label;
   const suffix=m.n<=26?String.fromCharCode(64+m.n):m.n;
-  return base+(m.type==='rack'||m.type==='osc'||m.n>1?' '+suffix:'')+(m.type==='mix'&&m.inputs>2?' · '+m.inputs:'');
+  return base+(m.type==='rack'||m.type==='osc'||m.n>1?' '+suffix:'')+(types[m.type].maxInputs&&m.inputs>2?' · '+m.inputs:'');
 }
 const factory=createInstrumentFactory(registry,musicTypes);
 const make=factory.create;
@@ -81,15 +81,16 @@ function readPatch(raw){
     if(typeof m.configName==='string')item.configName=m.configName.slice(0,80);
     item.defaultConfig=m.defaultConfig?checkedSettings(item,m.defaultConfig):getSettings(item);
    }
-   if(m.type==='mix'){
+   if(types[m.type].maxInputs){
     item.inputs=m.inputs??2;
-    if(!Number.isInteger(item.inputs)||item.inputs<2||item.inputs>12)throw Error('inputs');
-    item.p=newMixParams(item.inputs);
+    if(!Number.isInteger(item.inputs)||item.inputs<2||item.inputs>types[m.type].maxInputs)throw Error('inputs');
+    if(m.type==='mix')item.p=newMixParams(item.inputs);
     if(m.strips)item.strips=mixStrips(item,m.strips);
    }
    for(const k of Object.keys(item.p)){
     const v=m.p[k];
     if(k==='shape'?!shapes.includes(v):!Number.isFinite(v))throw Error('value');
+    if(k==='inputChoice'&&!selectorChoices(item).includes(v))throw Error('inputChoice');
     if(integerParam(k)&&!Number.isInteger(v))throw Error('integer');
     if(spec[k]&&(v<spec[k][1]||v>spec[k][2]))throw Error('range');
     if((k==='scale'||k==='time')&&(v<=0||v>20))throw Error('scale');
@@ -180,7 +181,9 @@ function balance(){
  wallet.hidden=studioAccess.enabled();
  if(!wallet.hidden)wallet.innerHTML=icon('Wallet')+formatCredits(state.cash);
 }
-let automaticPower=!studioAccess.preview()&&!document.querySelector('meta[name=studio-demo]')&&new URLSearchParams(location.search).get('power')!=='off';
+let startPowered=true;
+try{startPowered=localStorage.getItem('pm.power.start')!=='0'}catch{}
+let automaticPower=startPowered&&!studioAccess.preview()&&!document.querySelector('meta[name=studio-demo]')&&new URLSearchParams(location.search).get('power')!=='off';
 let waitingForPower=false;
 function powerOnOpen(){
  if(!automaticPower||sound.powered||$('#audio').disabled)return;
@@ -752,8 +755,13 @@ $('#help').onclick=()=>{
 let pushLive=false;
 try{pushLive=localStorage.getItem('pm.drag.push')==='1'}catch{}
 $('#settings').onclick=()=>{
- dialog(tr('settings'),'<label class="checkRow"><input id="pushLive" type="checkbox"> '+tr('pushLive')+'</label><p>'+tr('dragHelp')+'</p>'+
+ dialog(tr('settings'),'<label class="checkRow"><input id="startPowered" type="checkbox"> '+tr('startPowered')+'</label><label class="checkRow"><input id="pushLive" type="checkbox"> '+tr('pushLive')+'</label><p>'+tr('dragHelp')+'</p>'+
  '<label class="checkRow"><input id="warnCabinet" type="checkbox"> '+tr('showWarning')+'</label><div class="actions"><button class="primary" data-close>'+tr('close')+'</button></div>');
+ $('#startPowered').checked=startPowered;
+ $('#startPowered').onchange=e=>{
+  startPowered=e.target.checked;
+  if(!studioAccess.preview())try{localStorage.setItem('pm.power.start',startPowered?'1':'0')}catch{}
+ };
  $('#pushLive').checked=pushLive;
  $('#pushLive').onchange=e=>{
   pushLive=e.target.checked;
@@ -797,6 +805,7 @@ document.addEventListener('click',e=>{
   const m=modOf(b),bit=1<<Number(d.step);
   performAction(m,'pattern',m.p.pattern^bit);if(!momentsPanel.take(m,'pattern'))save();
  }
+ else if(d.route)musicalControl(modOf(b),'inputChoice',+d.route);
  else if(d.strip){
   const m=modOf(b);
   musicalControl(m,d.strip,!actionValue(m,d.strip));
