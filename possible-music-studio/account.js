@@ -14,6 +14,7 @@
  }
  function errorKey(error){
   if(error?.code==='email_address_not_authorized'||/^Email address not authorized\b/i.test(error?.message))return 'mailRestricted';
+  if(error?.code==='taken')return 'usernameTaken';
   if(error?.code==='weak_password')return 'strongPw';
   if(error?.code==='email_not_confirmed')return 'verifyMail';
   if(error?.status===429)return 'tooMany';
@@ -39,6 +40,17 @@
  function profileData(values){
   return {studio_name:values.get('studio_name').trim(),username:values.get('username').trim()};
  }
+ async function claim(data,send){
+  const check=()=>client.rpc('studio_handle_available',{candidate:data.username});
+  const busy={error:{code:'taken'}};
+  if(/^musician-[0-9a-f]{23}$/i.test(data.username)&&data.username.toLowerCase()!=='musician-'+sessionStore.user()?.id.replaceAll('-','').slice(0,23))return busy;
+  const result=await check();
+  if(result.error)return result;
+  if(!result.data)return busy;
+  const saved=await send();
+  if(saved.error&&saved.error.status>=500&&(await check()).data===false)return busy;
+  return saved;
+ }
  function profile(){
   const user=sessionStore.user();
   dialog(tr('myAccount'),'<section id="accountPanel"><p>'+escapeName(user.email||'')+'</p><p id="syncState"></p>'+
@@ -49,7 +61,7 @@
   $('#profileFields').onsubmit=e=>{
    e.preventDefault();
    const data=profileData(new FormData(e.target));
-   request(()=>client.auth.updateUser({data}),result=>{
+   request(()=>claim(data,()=>client.auth.updateUser({data})),result=>{
     if(result.user.id!==sessionStore.user()?.id)return;
     sessionStore.switchUser(result.user,client);
     profile();showMessage('profileSaved');
@@ -124,7 +136,7 @@
    if(login||register)approvedPanel=$('#accountPanel');
    const values=new FormData(e.target);
    const email=values.get('email')?.trim(),password=values.get('password');
-   if(register)request(()=>client.auth.signUp({email,password,options:{emailRedirectTo:home,data:profileData(values)}}),data=>{
+   if(register)request(()=>claim(profileData(values),()=>client.auth.signUp({email,password,options:{emailRedirectTo:home,data:profileData(values)}})),data=>{
      if(!data.session){e.target.reset();showMessage('verifyMail')}
    });
    if(login)request(()=>client.auth.signInWithPassword({email,password}));

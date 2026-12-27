@@ -493,17 +493,16 @@ main{--panel:clamp(355px,30vw,420px)}
 @media(max-width:810px){header .brand img{display:block;width:28px}.brand{min-width:0}.brand .brandText{overflow:hidden;text-overflow:ellipsis}}
 @media(max-width:425px){header .brand img{width:24px}.brand .brandText{max-width:96px;font-size:.76rem;white-space:normal;line-height:1}.brand #library{max-width:98px;height:17px;font-size:.74rem}}
 
-#transport,.deck,#musicTools,.deck label{display:flex;align-items:center}
-#transport{flex:none;min-height:48px;justify-content:center;gap:14px;background:var(--face);border-bottom:1px solid var(--line);padding:4px 10px}
-.deck{gap:2px}.deck button,#musicTools button{height:34px;padding:0 8px}
+#transport,.deck,.deck label{display:flex;align-items:center}
+#transport{flex:none;justify-content:center}
+.deck{gap:2px}.deck button{height:34px;padding:0 8px}
 .deck #play{color:var(--blue)}.deck #play[aria-pressed=true]{background:var(--blue);color:var(--face)}
 .deck output{font:600 .94rem var(--mono);letter-spacing:.3px;background:var(--well);padding:6px 9px;border-radius:7px;margin:0 6px}
 .deck label{color:var(--dim);font-size:.77rem;gap:4px}
 .deck input{border:none;background:var(--well);border-radius:7px;font:600 .94rem var(--mono);padding:6px;width:62px;text-align:center}
 .jack.notes:before,.jack.phrases:before,.jack.trigger:before{border-radius:3px;width:10px;height:10px;border-width:3px}
 .jack.phrases:before{transform:rotate(45deg)}.jack.trigger:before{height:5px}
-#musicTools:empty{display:none}
-@media(max-width:600px){#transport{gap:4px;padding-inline:3px}.deck button,#musicTools button{padding-inline:6px}.deck output{margin:0;padding:6px}.deck input{width:44px;appearance:textfield}.deck input::-webkit-inner-spin-button{appearance:none}.deck{gap:1px}}
+@media(max-width:600px){.deck button{padding-inline:6px}.deck output{margin:0;padding:6px}.deck input{width:44px;appearance:textfield}.deck input::-webkit-inner-spin-button{appearance:none}.deck{gap:1px}}
 
 /* Music modules */
 .pmFace{display:grid;min-width:0;gap:12px;flex:1;align-content:space-between}
@@ -531,7 +530,7 @@ main{--panel:clamp(355px,30vw,420px)}
 .pmRecord button:first-child{display:grid;justify-content:start;text-align:left;gap:2px;height:auto;min-height:44px;min-width:0;flex:1}
 .pmRecord strong,.pmRecord small{overflow:hidden;text-overflow:ellipsis}.pmRecord small{font-weight:400;color:var(--dim)}
 .pmRecord .square{width:32px}
-@media(max-width:600px){#musicTools span{display:none}.pmOps button{white-space:normal;height:auto;padding-block:6px}}
+@media(max-width:600px){.pmOps button{white-space:normal;height:auto;padding-block:6px}}
 
 .pmRecipe{justify-content:space-between;font-size:15px!important;background:var(--well)}
 .pmKeys,.pmPitches{display:grid;grid-template-columns:repeat(12,1fr);gap:3px}
@@ -558,7 +557,7 @@ main{--panel:clamp(355px,30vw,420px)}
 .pmDrumRow [data-music=muteRow][aria-pressed=true]{color:var(--danger)!important}
 .pmFace button[data-music=addRow]{background:var(--well)}
 @media(max-width:740px){
- #transport{flex-wrap:wrap}
+ 
  #pmFocus:not([hidden]){display:flex;flex:0 0 100%;min-width:0;gap:4px;padding-inline:4px;overflow-x:auto;scrollbar-width:none}
  #pmFocus button{flex:none;padding-inline:9px;gap:5px;height:30px;font-size:.79rem;background:var(--well)}
  #pmFocus .ico{width:15px;height:15px}
@@ -1037,7 +1036,7 @@ button.termHelp:is(:hover,:focus-visible){color:var(--blue);background:var(--wel
 .deck #audio{min-width:118px;gap:7px}
 .deck #audio span,.deck #monitor span{display:inline;font-size:14px}
 .deck #audio[aria-pressed=false]{background:color-mix(in srgb,var(--blue) 10%,var(--face));color:var(--blue);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--blue) 36%,transparent)}
-#transport{flex-wrap:wrap}
+
 @media(min-width:1100px){#library{max-width:min(25vw,370px)}}
 @media(max-width:1099px){#library small{display:none}#library:is([data-phase=memoryOnly],[data-phase=cloudChange]) span{display:none}#library:is([data-phase=memoryOnly],[data-phase=cloudChange]) small{display:inline}}
 @media(max-width:600px){
@@ -1095,3 +1094,50 @@ button.termHelp:is(:hover,:focus-visible){color:var(--blue);background:var(--wel
 #repeatForm [role=alert]{color:var(--red)}
 #repeatForm .actions{flex-wrap:wrap}
 @media(max-width:480px){.repeatFields{grid-template-columns:1fr}}
+
+body>header{height:68px;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:thin;padding-inline:clamp(8px,2vw,32px)}
+header .status,header .deck,header .brand{flex:none}
+#sidebar[aria-expanded=true]{color:var(--blue);background:var(--well)}
+#rewind span{font-size:14px}
+#catalog nav{flex:1 1 auto;min-width:0;height:auto;order:0}
+#catalog nav button{flex:1;gap:5px;font-size:.86rem;padding-inline:6px;min-width:0}
+#catalog .panelTitle{gap:5px}
+#catalog .count{font-size:.77rem;margin:0;color:var(--dim)}
+#catalog .panelActions{flex:none}
+@media(max-width:1100px){
+ body>header{gap:6px;height:60px;padding-inline:8px}
+ header .deck button{padding-inline:6px}
+ header .deck #audio{min-width:0}
+}
+@media(max-width:980px){
+ #catalog nav button .ico,header .deck #monitor span,header .locale .ico{display:none}
+ header .deck #monitor{width:36px}
+}
+@media(max-width:850px){
+ header .brandText,header .brand .brandText,header .brand img,header .deck #audio span{display:none}
+ header #library{max-width:118px}
+ header #audio[aria-pressed=true]{color:var(--green)}
+ header #audio[aria-pressed=false]{color:var(--dim)}
+ body>header{height:50px}
+}
+@media(max-width:740px){
+ header #pmFocus:not([hidden]){flex:0 0 auto;overflow:visible}
+ header #library{max-width:84px}
+ header .status{gap:2px}
+ header #sidebar{order:-1}
+ header .deck label{font-size:0;gap:0}
+ header .deck input{width:53px;padding:4px}
+ header .deck button{gap:3px;padding-inline:4px}
+ #catalog nav button{font-size:.8rem}
+}
+@media(max-width:560px){
+ header .deck #monitor span,header #pulseLamp{display:none}
+ header .brand #library{max-width:66px}
+ header .deck #monitor,header .deck #audio,header #sidebar{width:34px;padding:0}
+ header .deck #rewind{padding:0 3px}
+ header .status #account{order:0}
+ header .status #cash,header .status .locale,header .status #theme{order:1}
+ header .status #cash{margin-left:6px}
+ body>header{gap:3px}
+ #catalog nav .count{display:none}
+}

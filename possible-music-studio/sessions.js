@@ -2,7 +2,7 @@
 function studioProfile(user){
  const data=user.user_metadata||{};
  const clean=(v,max)=>typeof v==='string'?v.trim().slice(0,max):'';
- return {name:clean(data.studio_name,60),username:clean(data.username,32)||'musician-'+user.id.slice(0,8)};
+ return {name:clean(data.studio_name,60),username:clean(data.username,32)||'musician-'+user.id.replaceAll('-','').slice(0,23)};
 }
 let viewTimer;
 function saveView(){
@@ -234,7 +234,7 @@ const sessionStore=(()=>{
   return '<button class="square" title="'+tr(label)+'" aria-label="'+tr(label)+'" data-session="'+cmd+'" data-row="'+id+'">'+icon(ic)+'</button>';
  }
  function sessionActions(){
-  return '<div class="sessionActions"><button class="primary" data-session="new">'+icon('Plus')+tr('newTemplate')+'</button><button class="secondary" data-session="save">'+tr('saveDesk')+'</button><button class="secondary" data-session="as">'+tr('saveDeskAs')+'</button></div>';
+  return '<div class="sessionActions"><button class="primary" data-session="new">'+icon('Plus')+tr('newTemplate')+'</button><button class="secondary" data-session="save">'+tr('saveDesk')+'</button><button class="secondary" data-session="as">'+tr('saveDeskAs')+'</button></div><div class="sessionFooter"><button data-files="demo">'+icon('Music')+tr('musicDemo')+'</button><button data-files="library">'+icon('ListMusic')+tr('phrases')+'</button></div>';
  }
  // A suspended graph retains phase, transport and live processors. Never
  // dispose it as a side effect of refreshing the list.
@@ -272,7 +272,7 @@ const sessionStore=(()=>{
     '<button class="openSession" data-session="open" data-row="'+r.id+'"><strong>'+escapeName(r.title)+'</strong><small>'+stamp(r.stamp)+'</small></button>'+
     action(r.id,'rename','Pencil','rename')+action(r.id,'copy','Copy','duplicate')+
     action(r.id,'delete','Trash2','removeSession')+'</div>').join('')+'</div>'+
-    '<div class="sessionFooter"><button data-files="library">'+icon('ListMusic')+tr('phrases')+'</button><button data-files="import">'+tr('importStudioFile')+'</button><button data-files="session">'+tr('saveLocal')+'</button><button data-session="sync">'+icon('RefreshCw')+tr('syncNow')+'</button></div></section>');
+    '<div class="sessionFooter"><button data-files="import">'+tr('importStudioFile')+'</button><button data-files="session">'+tr('saveLocal')+'</button><button data-session="sync">'+icon('RefreshCw')+tr('syncNow')+'</button></div></section>');
   paintHeader();
  }
  function editSession(cmd,row){

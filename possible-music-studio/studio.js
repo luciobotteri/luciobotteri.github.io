@@ -260,7 +260,7 @@ sound.repaint=paint;
 function setTab(next,full=false){
  editors.length=0;clearSelection();
  tab=next;choose(null);notice('');
- all('nav button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.tab===tab)));
+ $('#sidebar').setAttribute('aria-expanded',String(next!=='desk'));
  const show=next!=='desk',main=$('main');
  main.classList.toggle('docked',show&&!full);
  main.classList.toggle('full',show&&full);
@@ -796,7 +796,8 @@ document.addEventListener('click',e=>{
  const d=b.dataset;
  if(d.viewPro)studioAccess.offer(d.viewPro,b);
  else if(d.backup!==undefined)exportProject();
- else if(d.tab||d.go)setTab(d.tab||d.go);
+ else if(b.id==='sidebar')setTab(tab!=='desk'?'desk':state.items.some(m=>!m.active)?'shelf':'store');
+ else if(d.tab||d.go)setTab(d.tab||d.go,!!d.tab&&$('main').classList.contains('full'));
  else if('fold' in d)fold();
  else if('clear' in d)clearSelection();
  else if('leave' in d)leaveRack();

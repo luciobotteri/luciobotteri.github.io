@@ -141,7 +141,7 @@ function timeline(ctx,project,offline,offset){
 function transportView(){
  const active=sound.score.running;
  for(const [id,k] of [['rewind','resetStudio'],['scoreRewind','rewind'],['halt','halt'],['play',active?'pauseClock':'runClock']]){
-  const el=$('#'+id);el.title=tr(k);el.setAttribute('aria-label',el.title);
+  const el=$('#'+id);el.title=(id==='rewind'?'Sync · ':'')+tr(k);el.setAttribute('aria-label',el.title);
  }
  $('#play').setAttribute('aria-pressed',String(active));
  $('#play').innerHTML='<svg class="ico" viewBox="0 0 24 24" fill="currentColor">'+

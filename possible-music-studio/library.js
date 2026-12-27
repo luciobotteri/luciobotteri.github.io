@@ -170,9 +170,6 @@ function phraseLibrary(m){
   else if(cmd==='erase'&&confirm(tr('confirmRemove',r.title))){sessionStore.editClip(r,null);phraseLibrary(m)}
  };
 }
-function musicToolbar(){
- $('#musicTools').innerHTML=`<button data-files="demo" title="${tr('musicDemo')}" aria-label="${tr('musicDemo')}">${icon('Music')}<span>${tr('musicDemo')}</span></button><button data-files="library" title="${tr('phrases')}" aria-label="${tr('phrases')}">${icon('FolderOpen')}<span>${tr('phrases')}</span></button>`;
-}
 function demoPatch(){
  const items=[make(1,'generator',1,0,0,0,0),make(2,'seq',1,425,0,415,0),
   make(3,'osc',1,910,0,890,0,{freq:220,shape:'triangle',level:48}),

@@ -26,8 +26,9 @@ function catalog(){
  const prompt=studioAccess.enabled()?(shop?'proShopIntro':'proCabinetIntro'):full?(shop?'purchases':'half'):(shop?'dragBuy':'dragPlace');
  const actions='<div class="panelActions"><button class="square" data-expand aria-label="'+tr(full?'dock':'expand')+'" title="'+tr(full?'dock':'expand')+'">'+icon(full?'Boxes':'Maximize')+'</button>'+
  '<button class="square" data-go="desk" aria-label="'+tr('close')+'" title="'+tr('close')+'">'+icon('X')+'</button></div>';
+ const tabs='<nav aria-label="'+tr('app')+'">'+['shelf','store'].map(k=>'<button data-tab="'+k+'" aria-pressed="'+(k===tab)+'">'+icon(k==='shelf'?'Archive':'ShoppingBag')+tr(k)+(k===tab?' <span class="count"></span>':'')+'</button>').join('')+'</nav>';
  $('#catalog').setAttribute('aria-label',tr(tab));
- $('#catalog').innerHTML='<div class="list"><div class="intro"><div class="panelTitle"><h1>'+tr(tab)+' <span class="count"></span></h1>'+actions+'</div><p>'+tr(prompt)+'</p>'+
+ $('#catalog').innerHTML='<div class="list"><div class="intro"><div class="panelTitle">'+tabs+actions+'</div><p>'+tr(prompt)+'</p>'+
  (shop?'<label class="search">'+icon('Search')+'<input type="search" autocomplete="off" placeholder="'+tr('search')+'" aria-label="'+tr('search')+'"></label>':'')+'</div>'+
  (shop?'':'<button class="secondary" id="storeAll" '+(state.items.some(m=>m.active)?'':'disabled')+'>'+icon('Archive')+tr('storeAll')+'</button>')+
  (shop?'<div class="groups">'+['all',...groups].map(g=>'<button data-group="'+g+'" aria-pressed="'+(g===group)+'">'+tr(g)+'</button>').join('')+'</div>':'')+
@@ -128,8 +129,7 @@ function setLocale(newLang){
  lang=Object.hasOwn(languages,newLang)?newLang:'en';relabel();momentsPanel.render();
  document.documentElement.lang=lang==='zh'?'zh-Hans':lang;
  document.title='Possible Music Studio · '+tr('app');$('meta[name=description]').content=tr('siteDescription');
- $('nav').setAttribute('aria-label',tr('app'));$('#desk').setAttribute('aria-label',tr('desk'));
- for(const b of all('[data-tab]'))b.lastChild.textContent=tr(b.dataset.tab);
+ $('#sidebar').title=tr('shelf')+' / '+tr('store');$('#sidebar').setAttribute('aria-label',$('#sidebar').title);$('#desk').setAttribute('aria-label',tr('desk'));
  for(const k of ['less','more','fit','settings','help','cash','lang']){
   const el=$('#'+k);el.title=tr(k==='lang'?'language':k);el.setAttribute('aria-label',el.title);
  }
@@ -141,7 +141,7 @@ function setLocale(newLang){
   const v=e.target.value;
   query='';setLocale(v);refresh();sessionStore.paintHeader();sessionStore.savePreferences();
  };
- balance();audioLabel();transportView();musicToolbar();setTheme(document.documentElement.dataset.theme||'light');
+ balance();audioLabel();transportView();setTheme(document.documentElement.dataset.theme||'light');
 }
 
 let catalogDrag=null;
