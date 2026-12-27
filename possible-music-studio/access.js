@@ -8,7 +8,7 @@ const studioAccess=(()=>{
  const plan=preview?new URLSearchParams(location.search).get('plan'):null;
  const enabled=()=>preview||PAYWALLS_ENABLED&&!standardDemo;
  const limited=()=>enabled()&&plan!=='pro';
- const isProItem=m=>m?.type==='tapePro'||m?.type==='rack'&&m.items.some(isProItem);
+ const isProItem=m=>['tapePro','verbPro'].includes(m?.type)||m?.type==='rack'&&m.items.some(isProItem);
  function offer(feature,trigger){
   if(!limited())return;
   const tape=feature==='tapePro';

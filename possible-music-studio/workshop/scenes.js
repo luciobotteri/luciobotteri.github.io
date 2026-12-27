@@ -35,7 +35,11 @@ function workshopScene(id,name,genre,bpm,volume,icon,description,compose){
    tracks.push({end,level});
    return {seq,voice,extra,effects};
   }
-  const steps=compose(track);
+  function drift(target,port,period,level,depth){
+   const source=add('smooth',target.x,target.y+224,{period,level});
+   wire(source,target,port,'send',depth);return source;
+  }
+  const steps=compose(track,drift);
   const x=Math.max(...tracks.map(t=>t.end.x+size(t.end)[0]))+104,y=(tracks.length-1)*222;
   const mix=add('mix',x,y,{},tracks.length);
   tracks.forEach(({end,level},i)=>{mix.p[channels[i]]=level;wire(end,mix,channels[i])});
@@ -96,4 +100,47 @@ workshopScene('drive','Night Drive','New retrowave',112,10,'AudioLines',
  const lead=t('Tail lights',{type:'unison',params:{spread:11},line:[[69,3],71,[72,3],69,[67,3],64,[62,2],-62,64,[69,3],76,[72,3],69,[67,2],64,60,[62,3],-62]},36,[sceneLow(1900),sceneChorus(.48,38),sceneVerb(2.8,23)]);
  t('Road',{beats:['X...X...X...X...','....X.......X...','g.x.g.x.g.x.g.x.','......x.......x.']},66,[sceneVerb(1.3,13)]);
  return [[lead.effects[0],'Open the low-pass filter on the second half of the melody.'],[bass.seq,'Mute the octave jumps on steps 3 and 7 for a flatter bass line.'],[arp.effects[0],'Set the delay to 268 ms. Compare straight eighths with the dotted pulse.']];
+});
+
+workshopScene('groove','Side B','Vinyl',72,62,'Disc',
+ 'A worn record under a quiet piano. Listen for one scratch returning every revolution against the irregular dust.',t=>{
+ const keys=t('Runout',{program:4,line:[60,63,[67,2],70,65,[-65,2],58,62,[65,2],[-65,4]]},82,
+  [['vinyl',{dust:64,scratch:65,rumble:30,warp:44,groove:46,wet:100}]]);
+ t('Felt',{program:32,div:4,line:[[36,3],43,[34,2],41,-41]},49);
+ const vinyl=keys.effects[0];
+ return [[vinyl,'Set Dust to zero. The scratch returns once every 1.8 seconds, even in the rests.'],
+ [keys.seq,'Mute the first two notes. Listen to the surface underneath them.'],
+ [vinyl,'Turn Scratch down, raise Warp, then compare with Bypass.']];
+});
+
+workshopScene('vault','Water Tower','Reverb Pro',60,28,'Waves',
+ 'A metal strike leaves a bright tail that hangs across the next phrase. A low pulse stays outside the room.',t=>{
+ const metal=t('Railing',{type:'fm',params:{index:2.4},div:16,line:[72,[-72,11],79,[-79,3],75,[-75,15]]},35,
+  [['verbPro',{room:87,tail:13,preDelay:91,damping:24,diffusion:65,width:100,motion:32,wet:72}]]);
+ t('Outside',{type:'osc',params:{shape:'sine',level:14},div:4,line:[[36,2],[-36,2],[31,2],[-31,2]]},52);
+ const room=metal.effects[0];
+ return [[room,'Listen across two strikes. Reduce Decay to one second and compare the silence.'],
+ [room,'Bring Decay back to 13 seconds. Raise Damping to take the shine off the tail.'],
+ [metal.voice,'Mute the source just after a strike. The room keeps ringing.']];
+});
+
+workshopScene('tidal','Tidal Glass','Random Smooth',68,39,'Activity',
+ 'A held saw wave changes colour as the filter drifts. A second voice marks time without following the filter.',(t,drift)=>{
+ const bed=t('Current',{type:'osc',params:{shape:'sawtooth',freq:110,level:19}},68,[sceneLow(1230),sceneChorus(.19,42),sceneVerb(4,36)]);
+ const smooth=drift(bed.effects[0],'cutoff',4,75,25);
+ const mark=t('Marker',{program:10,div:4,line:[69,-69,76,-76,-76,71,-71,-71]},44,[sceneEcho(662,25)]);
+ return [[smooth,'Shorten Glide time to half a second. Each new destination is different.'],
+ [bed.effects[0],'Move Cutoff to change the center of the drift.'],
+ [mark.seq,'Mute the marker phrase to hear the continuous movement alone.']];
+});
+
+workshopScene('shards','Glass Negative','Granular',82,92,'Grid2x2',
+ 'A piano note splits into a second, higher phrase. The fragments recall different moments in the live input.',t=>{
+ const pluck=t('Splinters',{program:4,line:[60,67,70,-70,63,[-63,3],58,65,68,[-68,2],62,-62,-62]},84,
+  [['granular',{grainMs:166,grainPitch:12,scatter:74,historyMs:120,grainPan:90,wet:64}],sceneVerb(3.6,22)]);
+ t('String',{program:42,div:2,line:[[36,2],[34,2],[32,2],[31,2]]},44);
+ const cloud=pluck.effects[0];
+ return [[cloud,'Move Wet to 100% to isolate the grains. Try Pitch at −12 instead of +12.'],
+ [cloud,'Shrink the grains to 35 ms. Bring Scatter to zero to align the fragments.'],
+ [pluck.seq,'Change the first note. Listen for it returning after a short delay.']];
 });

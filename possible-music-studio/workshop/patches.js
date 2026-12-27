@@ -51,6 +51,11 @@ function listeningPatch(type,count,voice){
   case 'envelope':
    wire(add('rhythmPulse'),main,'fire');end=wire(main,add('osc',0,0,{level:0}),'level','send',55);
    hint='Ogni impulso apre il volume dell’oscillatore. Metti in mute per sentire la differenza.';break;
+  case 'smooth':{
+   const filter=wire(wire(line(),add('osc',0,0,{shape:'sawtooth',level:34}),'notes'),add('filter',0,0,{cutoff:1200}));
+   wire(main,filter,'cutoff','send',27);end=filter;
+   hint='Shorten the time between random targets. Listen to the tone move without repeating a fixed sweep.';break;
+  }
   case 'lfo':
    end=wire(main,add('osc',0,0,{level:35}),'level','send',40);
    hint='Il movimento lento agisce sul volume. Varia la velocità e la forma d’onda.';break;

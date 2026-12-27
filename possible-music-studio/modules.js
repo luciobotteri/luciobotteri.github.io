@@ -108,6 +108,10 @@ for(const t of ['high','band','notch','allpass'])module(t,'filters','ListFilter'
 for(const t of ['peak','loweq','higheq'])module(t,'filters','ChartSpline',{center:t==='peak'?1000:t==='loweq'?250:3000,boost:6},{bypass:true,h:210});
 module('tape','fx','Disc',{wear:40},{bypass:true,w:280,h:182});
 module('tapePro','fx','Disc',{saturation:40,dullness:40,wow:40,flutter:40,hiss:40,dropouts:40,drift:40,bleed:40},{bypass:true,w:422,h:302});
+module('vinyl','fx','Disc',{dust:36,scratch:16,rumble:24,warp:26,groove:24,wet:90},{bypass:true,w:386,h:302});
+module('verbPro','fx','Waves',{room:58,tail:8,preDelay:22,damping:42,diffusion:74,width:84,motion:22,wet:35},{bypass:true,w:458,h:302});
+module('granular','fx','Grid2x2',{grainMs:135,grainPitch:7,scatter:42,historyMs:60,grainPan:58,wet:58},{bypass:true,w:386,h:302});
+module('smooth','source','Activity',{period:3,level:40},{group:'modulators',ports:{send:[100,55]}});
 module('echo','fx','Copy',{delay:270,wet:38},{bypass:true});
 module('slap','fx','Timer',{delay:90,wet:42},{bypass:true});
 module('verb','fx','Waves',{size:2.4,wet:34},{gestureControls:['size'],bypass:true});

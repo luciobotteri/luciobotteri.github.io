@@ -147,7 +147,7 @@ function circuit(ctx,state,offline=false,offset=0,manual=false,options={}){
     }
     for(const n of added){
       if(manual&&n.gate&&!n.route&&!carriers.has(n))n.gate.gain.value=0;
-      if(manual&&(patterns[n.item.type]||['white','pink','brown','lfo'].includes(n.item.type)))n.custom.mode('mute');
+      if(manual&&(patterns[n.item.type]||['white','pink','brown','lfo','smooth'].includes(n.item.type)))n.custom.mode('mute');
       n.start();
     }
     clock.resuming=false;

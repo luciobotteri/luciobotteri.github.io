@@ -70,6 +70,17 @@ function makeProcessor(ctx,item,n,gain,sources,ramp,bpm=120){
   const o=ctx.createOscillator();o.type=shape;o.frequency.value=freq;sources.push(o);return o;
  };
  const pct=v=>v/100;
+ if(type==='smooth'){
+  const rand=randomSource(3791+item.id),points=Array.from({length:2048},()=>rand());
+  // Resample each 128-frame transition to the chosen glide time.
+  const buffer=ctx.createBuffer(1,points.length*128,8192),data=buffer.getChannelData(0);
+  for(let i=0;i<data.length;i++){
+   const k=i>>7,t=(i%128)/128;
+   data[i]=points[k]+(points[(k+1)%points.length]-points[k])*t*t*(3-2*t);
+  }
+  const src=ctx.createBufferSource();src.loop=true;src.buffer=buffer;sources.push(src);
+  n.out=gain();src.connect(n.out);bind('level',n.out.gain,pct);bind('period',src.playbackRate,v=>1/(64*v));return;
+ }
  if(type in patterns){
   n.out=gain();bind('level',n.out.gain,pct);
   const gates=[],run=gain(item.paused?0:1);
@@ -177,6 +188,9 @@ function makeProcessor(ctx,item,n,gain,sources,ramp,bpm=120){
   const dry=gain(1-pct(p.wet));input.connect(dry).connect(output);
   wet.gain.value=pct(p.wet);
   n.bindings.wet=[{param:dry.gain,convert:v=>1-pct(v)},{param:wet.gain,convert:pct}];
+ }
+ if(['vinyl','granular','verbPro'].includes(type)){
+  makeTexture(ctx,item,n,gain,sources,input,wet);return;
  }
  if(type==='verb'){
   const reverb=ctx.createConvolver();reverb.buffer=impulse(ctx,p.size);
@@ -291,4 +305,103 @@ function makeTape(ctx,item,n,gain,sources,input,output){
   split.connect(side,c);side.connect(direct).connect(join,0,c);side.connect(cross).connect(join,0,1-c);
  }
  join.connect(output);
+}
+
+// Native audio nodes run independently of pointer events and animation frames.
+function makeTexture(ctx,item,n,gain,sources,input,wet){
+ const random=randomSource(2713+item.id);
+ function bind(key,param,convert){
+  param.value=convert(item.p[key]);
+  (n.bindings[key]??=[]).push({param,convert});
+ }
+ function loop(data,rate){
+  const b=ctx.createBuffer(1,data.length,rate);b.getChannelData(0).set(data);
+  const s=ctx.createBufferSource();s.buffer=b;s.loop=true;sources.push(s);return s;
+ }
+ function modulate(hz,key,amount,param){
+  const o=ctx.createOscillator(),depth=gain();
+  o.frequency.value=hz;o.connect(depth).connect(param);sources.push(o);
+  bind(key,depth.gain,v=>v*amount/100);
+ }
+ if(item.type==='vinyl'){
+  const delay=ctx.createDelay(.04),shelf=ctx.createBiquadFilter();
+  delay.delayTime.value=.008;modulate(1/1.8,'warp',.004,delay.delayTime);
+  shelf.type='highshelf';shelf.frequency.value=2800;bind('groove',shelf.gain,v=>-.19*v);
+  input.connect(delay).connect(shelf).connect(wet);
+  // One periodic defect and independent irregular contact noise.
+  for(const [key,seconds,count] of [['scratch',1.8,1],['dust',11,204]]){
+   const data=new Float32Array(24000*seconds);
+   for(let j=0;j<count;j++){
+    const start=count===1?3400:Math.floor((random()+1)*.5*(data.length-240));
+    const a=count===1?.19:.115*random()**3;
+    for(let i=0;i<220;i++)data[start+i]+=a*random()*Math.exp(-i/(count===1?38:9));
+   }
+   const level=gain();loop(data,24000).connect(level).connect(wet);bind(key,level.gain,v=>v/100);
+  }
+  const rumble=ctx.createBiquadFilter(),level=gain();
+  rumble.type='bandpass';rumble.frequency.value=47;rumble.Q.value=1.5;
+  loop(Float32Array.from({length:81920},random),8192).connect(rumble).connect(level).connect(wet);
+  bind('rumble',level.gain,v=>v*.0028);return;
+ }
+ if(item.type==='granular'){
+  // Four Hann windows, staggered by a quarter grain. A delay ramp with
+  // slope 1 - pitchRatio reads the live input at the desired pitch.
+  const frames=512,cycles=61;
+  for(let j=0;j<4;j++){
+   const win=[],phase=[],offset=[],delay=ctx.createDelay(3.2);
+   let location=(1+random())*.5;
+   for(let i=0;i<frames*cycles;i++){
+    const t=((i+j*frames/4)%frames)/frames;
+    if(!t)location=(1+random())*.5;
+    win.push(.25-.25*Math.cos(2*Math.PI*t));phase.push(t);offset.push(location);
+   }
+   const control=data=>{
+    const s=loop(data,8192);
+    bind('grainMs',s.playbackRate,v=>62.5/v);return s;
+   };
+   const pitch=gain(),duration=gain(),scatter=gain(),windowGain=gain(0),pan=ctx.createStereoPanner();
+   control(win).connect(windowGain.gain);
+   control(phase).connect(pitch).connect(duration).connect(delay.delayTime);
+   control(offset).connect(scatter).connect(delay.delayTime);
+   bind('historyMs',delay.delayTime,v=>.405+v/1000);
+   bind('grainMs',duration.gain,v=>v/1000);
+   bind('grainPitch',pitch.gain,v=>1-2**(v/12));
+   bind('scatter',scatter.gain,v=>v*.008);
+   bind('grainPan',pan.pan,v=>[-1,.35,1,-.35][j]*v/100);
+   input.connect(delay).connect(windowGain).connect(pan).connect(wet);
+  }
+  return;
+ }
+ // Four independent damped combs. Keep movement outside the feedback
+ // paths so changing it cannot inject energy back into the room.
+ const start=ctx.createDelay(.3);input.connect(start);bind('preDelay',start.delayTime,v=>v/1000);
+ const feed=gain(.45),early=gain(),direct=gain();
+ start.connect(direct).connect(feed);bind('diffusion',direct.gain,v=>1-v/100);
+ let smear=start;
+ for(const ms of [3.7,6.1,11.3,17.9]){
+  const tap=ctx.createDelay(.08);
+  bind('room',tap.delayTime,v=>ms*(.25+v*.017)/1000);
+  smear.connect(tap);
+  const sum=gain();tap.connect(gain(.65)).connect(sum);smear.connect(gain(.35)).connect(sum);
+  smear=sum;
+ }
+ smear.connect(early).connect(feed);bind('diffusion',early.gain,v=>v/100);
+ const times=[.0371,.0437,.0533,.0617];
+ const lines=times.map((sec,i)=>{
+  const d=ctx.createDelay(.1),tone=ctx.createBiquadFilter(),loss=gain(),pan=ctx.createStereoPanner();
+  d.delayTime.value=sec;
+  tone.type='lowpass';tone.Q.value=-6;
+  bind('damping',tone.frequency,v=>18000*2**(-v/21));
+  bind('tail',loss.gain,v=>Math.min(.995,10**(-3*sec/v)));
+  bind('width',pan.pan,v=>(i%2?1:-1)*v/100);
+  const guard=ctx.createWaveShaper();
+  guard.curve=Float32Array.from({length:4097},(_,k)=>Math.tanh(k/2048-1));
+  feed.connect(d);d.connect(tone).connect(loss).connect(guard).connect(d);
+  const driftDelay=ctx.createDelay(.02);driftDelay.delayTime.value=.004;
+  modulate(.13+i*.057,'motion',.0012,driftDelay.delayTime);
+  const diffuse=ctx.createBiquadFilter();diffuse.type='allpass';diffuse.frequency.value=370+i*331;
+  tone.connect(driftDelay).connect(diffuse).connect(gain(.42)).connect(pan).connect(wet);
+  return guard;
+ });
+ n.dispose=()=>lines.forEach(guard=>guard.disconnect());
 }

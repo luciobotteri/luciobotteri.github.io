@@ -27,6 +27,99 @@ var PMCore = (function(exports) {
 	}
 	// core/parameters.ts
 	var ranges = {
+		period: [
+			.1,
+			240,
+			" s",
+			true
+		],
+		dust: [
+			0,
+			100,
+			"%"
+		],
+		scratch: [
+			0,
+			100,
+			"%"
+		],
+		rumble: [
+			0,
+			100,
+			"%"
+		],
+		warp: [
+			0,
+			100,
+			"%"
+		],
+		groove: [
+			0,
+			100,
+			"%"
+		],
+		room: [
+			0,
+			100,
+			"%"
+		],
+		tail: [
+			.4,
+			40,
+			" s",
+			true
+		],
+		preDelay: [
+			0,
+			250,
+			" ms"
+		],
+		damping: [
+			0,
+			100,
+			"%"
+		],
+		diffusion: [
+			0,
+			100,
+			"%"
+		],
+		width: [
+			0,
+			100,
+			"%"
+		],
+		motion: [
+			0,
+			100,
+			"%"
+		],
+		grainMs: [
+			25,
+			400,
+			" ms",
+			true
+		],
+		grainPitch: [
+			-12,
+			12,
+			" st"
+		],
+		scatter: [
+			0,
+			100,
+			"%"
+		],
+		historyMs: [
+			0,
+			1500,
+			" ms"
+		],
+		grainPan: [
+			0,
+			100,
+			"%"
+		],
 		wear: [
 			0,
 			100,
@@ -382,6 +475,10 @@ var PMCore = (function(exports) {
 		peak: 24,
 		loweq: 24,
 		higheq: 24,
+		vinyl: 32,
+		verbPro: 52,
+		granular: 48,
+		smooth: 16,
 		tape: 22,
 		tapePro: 42,
 		echo: 26,

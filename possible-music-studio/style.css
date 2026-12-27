@@ -1171,3 +1171,4 @@ header .deck label{margin-right:8px}
  header .brand #library{height:34px}
 }
 
+.ahControls.grainPanel{grid-template-columns:repeat(3,1fr);row-gap:16px}
