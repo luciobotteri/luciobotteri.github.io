@@ -250,17 +250,34 @@ function paint(){
  }
 }
 sound.repaint=paint;
-function setTab(next,full=false){
- editors.length=0;clearSelection();
+let panelSlide;
+function setTab(next,full=false,{preserveView=false}={}){
+ const panel=$('#catalog'),main=$('main'),show=next!=='desk';
+ const opening=panel.hidden,closing=!show&&main.classList.contains('docked');
+ if(!preserveView){editors.length=0;clearSelection()}
  tab=next;choose(null);notice('');
- $('#sidebar').setAttribute('aria-expanded',String(next!=='desk'));
- const show=next!=='desk',main=$('main');
- main.classList.toggle('docked',show&&!full);
- main.classList.toggle('full',show&&full);
+ $('#sidebar').setAttribute('aria-expanded',String(show));
  $('#desk').hidden=show&&full;momentsPanel.render();
- $('#catalog').hidden=!show;
- if(show){catalog();$('#catalog').scrollTop=0}else $('#catalog').replaceChildren();
- if(!$('#desk').hidden){renderDesk();fit()}
+ const start=panelSlide?getComputedStyle(panel).transform:null;
+ panelSlide?.cancel();panelSlide=null;
+ const animate=!matchMedia('(prefers-reduced-motion: reduce)').matches&&panel.animate;
+ const away=matchMedia('(max-width:800px)').matches?'translateY(100%)':'translateX(100%)';
+ function slide(from,to,done){
+  const animation=panelSlide=panel.animate([{transform:from},{transform:to}],{duration:190,easing:'cubic-bezier(.2,.7,.25,1)'});
+  animation.onfinish=()=>{if(panelSlide===animation){panelSlide=null;done?.()}};
+ }
+ function hide(){
+  panel.hidden=true;panel.replaceChildren();main.classList.remove('docked');
+ }
+ main.classList.toggle('full',show&&full);
+ panel.inert=!show;
+ if(show){
+  main.classList.toggle('docked',!full);
+  panel.hidden=false;catalog();panel.scrollTop=0;
+  if(animate&&!full&&(opening||start))slide(start||away,'none');
+ }else if(closing&&animate)slide(start||'none',away,hide);
+ else hide();
+ if(!$('#desk').hidden&&!preserveView){renderDesk();fit()}
 }
 function removeLinks(id){
  for(const l of [...state.links])if(l.from===id&&l.dock)releasePart(byId(l.to),byId(id));
@@ -797,15 +814,15 @@ document.addEventListener('click',e=>{
  const d=b.dataset;
  if(d.viewPro)studioAccess.offer(d.viewPro,b);
  else if(d.backup!==undefined)exportProject();
- else if(b.id==='sidebar')setTab(tab!=='desk'?'desk':state.items.some(m=>!m.active)?'shelf':'store');
- else if(d.tab||d.go)setTab(d.tab||d.go,!!d.tab&&$('main').classList.contains('full'));
+ else if(b.id==='sidebar')setTab(tab!=='desk'?'desk':state.items.some(m=>!m.active)?'shelf':'store',false,{preserveView:true});
+ else if(d.tab||d.go)setTab(d.tab||d.go,!!d.tab&&$('main').classList.contains('full'),{preserveView:true});
  else if('fold' in d)fold();
  else if('clear' in d)clearSelection();
  else if('leave' in d)leaveRack();
  else if(d.panel)editPanel(byId(d.panel));
  else if(d.enter)enterRack(byId(d.enter));
  else if(d.unfold)unfold(inside()||byId(d.unfold));
- else if('expand' in d)setTab(tab,!$('main').classList.contains('full'));
+ else if('expand' in d)setTab(tab,!$('main').classList.contains('full'),{preserveView:true});
  else if(d.rename)rename(byId(d.rename));
  else if(d.buy)buy(d.buy);
  else if(d.place){modal.close();const m=byId(d.place);if(m.active)storeInCabinet([m]);else place(m)}

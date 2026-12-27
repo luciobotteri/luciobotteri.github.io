@@ -336,7 +336,10 @@ dialog .actions button,.option{white-space:normal;height:auto;min-height:40px;pa
 
 /* The workbench keeps its own coordinate system while a library is open. */
 main{--panel:clamp(355px,30vw,420px)}
-.docked #desk{right:var(--panel)}
+main{overflow:clip}
+#desk{isolation:isolate}
+.docked #catalog{z-index:3;box-shadow:0 6px 26px #0002}
+#catalog[inert]{pointer-events:none}
 .docked #catalog{left:auto;width:var(--panel);background:var(--paper);border-left:1px solid var(--line);padding:0 14px 36px;scrollbar-gutter:stable;overscroll-behavior:contain}
 .panelTitle,.panelActions,.grip{display:flex;align-items:center}
 .panelTitle{justify-content:space-between;gap:12px}
@@ -376,7 +379,7 @@ main{--panel:clamp(355px,30vw,420px)}
 #dropGhost.valid{background:var(--blue);border-color:var(--blue);color:var(--face)}
 @media(max-width:800px){
  main{--panel:44%}
- .docked #desk{right:0;bottom:var(--panel)}
+
  .docked #catalog{width:100%;top:auto;height:var(--panel);padding:0 12px 36px;border-top:1px solid var(--line);border-left:0}
  .docked .intro{padding-top:7px;margin-bottom:5px}
  .docked .intro p{font-size:.8rem;margin-top:1px}
@@ -385,7 +388,7 @@ main{--panel:clamp(355px,30vw,420px)}
  .docked .grip{width:32px}
  .docked .row{grid-template-columns:32px 30px minmax(0,1fr)}
  .docked .productTitle{min-height:38px}
- .docked #tools,.docked #help{bottom:6px}
+
  .full .intro{display:block}
 }
 

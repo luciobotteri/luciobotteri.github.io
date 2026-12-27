@@ -152,6 +152,14 @@ function overDesk(e){
 }
 function initCatalogDrag(){
  const panel=$('#catalog'),ghost=$('#dropGhost');
+ // Browsing keeps the current rack in view. Inventory operations target the outer desk.
+ function outerDesk(){
+  if(!inside())return;
+  scene=editors[0].scene;editors.length=0;renderDesk();apply();
+ }
+ panel.addEventListener('click',e=>{
+  if(e.target.closest('[data-place],[data-sell],[data-buy],#storeAll'))outerDesk();
+ },true);
  panel.addEventListener('pointerdown',e=>{
   if(e.button!==0||catalogDrag||!$('main').classList.contains('docked'))return;
   const card=e.target.closest('[data-product],[data-owned]');
@@ -168,6 +176,7 @@ function initCatalogDrag(){
   if(!d||d.id!==e.pointerId)return;
   if(!d.started&&Math.hypot(e.clientX-d.x,e.clientY-d.y)<6)return;
   if(!d.started){
+   outerDesk();
    d.started=true;
    ghost.textContent=d.type?types[d.type].label+costLabel(price({type:d.type,inputs:inputCount(d.type)})):displayName(d.existing);
    ghost.hidden=false;
