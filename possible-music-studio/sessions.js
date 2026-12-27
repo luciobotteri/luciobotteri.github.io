@@ -211,7 +211,7 @@ const sessionStore=(()=>{
   guestProjectName='';settingsClipboard=null;clipClipboard=null;client=db;book=readBook(user);
   restorePreferences();
   activate(current(),null,false);
-  if(user)sync().then(powerOnOpen);
+  if(user){workshopCopy();sync().then(powerOnOpen)}
  }
  const stamp=v=>new Date(v).toLocaleString(lang,{dateStyle:'medium',timeStyle:'short'});
  function action(id,cmd,ic,label){
@@ -312,7 +312,22 @@ const sessionStore=(()=>{
    return '<label><input type="radio" name="starter" value="'+id+'" '+(i?'':'checked')+'>'+face+'</label>';
   }).join('')+'</div>';
  }
+ // Only an explicit same-tab handoff can create a copy. Consume before activation.
+ function workshopCopy(){
+  if(location.hash!=='#workshop-copy')return false;
+  history.replaceState(null,'',location.pathname+location.search);
+  try{
+   const key='pm.workshop.copy',raw=sessionStorage.getItem(key);
+   sessionStorage.removeItem(key);
+   const {title,patch}=importDocument(JSON.parse(raw));
+   if(!patch)throw Error('session');
+   if(book.user)addRecord(title,patch);
+   else{guestProjectName=title;activate(null,patch)}
+   return true;
+  }catch{notice(tr('badFile'));return false}
+ }
  function welcome(){
+  if(workshopCopy())return;
   if(book.user||modal.open)return;
   if(location.hash==='#desk'||deskHistory.canUndo())return powerOnOpen();
   const seen='possibleMusicStudio.welcome.v1';

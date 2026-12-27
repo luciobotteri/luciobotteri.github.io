@@ -141,6 +141,7 @@ document.addEventListener('keydown',e=>{
 window.workshop=Object.freeze({
  actions:(type,count)=>registry.get(type).assembly?[]:actionCatalog(factory.configured(1,type,1,count)),
  categories:()=>groups.map(id=>[id,tr(id)]),
+ studioCopy:name=>({format:'pm-studio',version:2,name,patch:encodeRecord({...state,cash:99999})}),
  listen,silence,focusPart,swapVoice,examples:examples.map(({build,...entry})=>entry),
  starterMix:()=>Object.values(registry.get("mix").p).map(n=>n+"%").join(" / "),
  studioLocales,translations,checks,linksFor,portIndex,extras, list:instrumentCatalog.getAll, get:instrumentCatalog.get,inspect,icon,setTheme,

@@ -71,6 +71,7 @@ function switchView(example){
  $('#summary').hidden=$('#workspace').hidden=false;
  for(const b of document.querySelectorAll('#mode button'))b.setAttribute('aria-pressed','false');
  lesson=example;
+ $('#openStudio').hidden=!lesson;
  $('#inventory').hidden=$('#details').hidden=!!lesson;
  $('#lessons').hidden=$('#guide').hidden=!lesson;
  $('#sessions').setAttribute('aria-pressed',String(!!lesson&&!lesson.genre));
@@ -203,6 +204,13 @@ function start(){
  };
  $('#reset').onclick=loadTrial;
  frame.contentWindow.addEventListener('partfocus',e=>guidePart(e.detail));
+ $('#openStudio').onclick=()=>{
+  if(!lesson)return;
+  try{
+   sessionStorage.setItem('pm.workshop.copy',JSON.stringify(api.studioCopy(lesson.name)));
+   api.silence();location.assign('../#workshop-copy');
+  }catch{alert('Could not open this copy. Allow temporary tab storage and try again.')}
+ };
  $('#listen').disabled=false;
  $('#listen').onclick=()=>api.listen();
  frame.contentWindow.addEventListener('rehearsal',e=>{
