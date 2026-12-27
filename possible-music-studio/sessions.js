@@ -4,12 +4,6 @@ function studioProfile(user){
  const clean=(v,max)=>typeof v==='string'?v.trim().slice(0,max):'';
  return {name:clean(data.studio_name,60),username:clean(data.username,32)||'musician-'+user.id.replaceAll('-','').slice(0,23)};
 }
-let viewTimer;
-function saveView(){
- clearTimeout(viewTimer);
- if(!inside()&&tab==='desk')viewTimer=setTimeout(save,180);
-}
-
 const sessionStore=(()=>{
  const prefix='possibleMusicStudio.library.v1.';
  const uid=()=>crypto.randomUUID?.()||'10000000-1000-4000-8000-100000000000'.replace(/[018]/g,c=>
@@ -196,22 +190,12 @@ const sessionStore=(()=>{
  }
  function activate(row,guest,start=true){
   endKeyboardAudio();computerKeys=null;
-  clearTimeout(viewTimer);
   if(sound.graph){sound.stop();audioLabel()}
   drag=null;pointers.clear();cancelCatalogDrag();
   editors.length=0;selection.clear();selecting=false;
   if(row)book.current=row.id;
   state=row?row.patch:guest||initial();sound.state=state;sound.offset=0;sound.score={running:false,beat:0};sound.suspended=false;transportView();
   sound.frozen.clear();balance();setTab('desk');deskHistory.reset();
-  const v=state.view;
-  if(v&&v.small===phone()){
-   const old=scene;scene={x:v.x,y:v.y,z:v.z};apply();
-   const field=$field.getBoundingClientRect();
-   if(!all('.unit').some(el=>{
-     const r=el.getBoundingClientRect();
-     return r.right>field.left+25&&r.left<field.right-25&&r.top<field.bottom-25&&r.bottom>field.top+25;
-   })){scene=old;apply()}
-  }
   sound.preview();persist();if(start)powerOnOpen();
  }
  function switchUser(user,db){

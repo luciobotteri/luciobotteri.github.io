@@ -42,6 +42,8 @@ const deskHistory=(()=>{
   forward.length=0;back.push({changes,label,size});bytes+=size;
   while(back.length>100||bytes>limit&&back.length>1)bytes-=back.shift().size;
   base=structuredClone(model());display();
+  // One project change per completed gesture or batch, even at the undo size limit.
+  sessionStore.saveCurrent();
  }
  // A transport tick must not become part of the next user gesture.
  function follow(m,key,value){

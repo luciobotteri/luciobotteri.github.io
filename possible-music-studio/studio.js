@@ -139,9 +139,6 @@ function readPatch(raw){
   const sections=readRepeats(raw.repeats,result.automation);
   if(sections.length)result.repeats=sections;
  }
- if(raw.view&&[raw.view.x,raw.view.y,raw.view.z].every(Number.isFinite)){
-  const {x,y,z,small}=raw.view;result.view={x,y,z:clamp(z,.15,2.4),small:!!small};
- }
  return result;
 }
 const phone=()=>innerWidth<740&&innerHeight>innerWidth*.94;
@@ -156,8 +153,7 @@ function notice(message,duration=2800){
  if(duration)toastTimer=setTimeout(()=>toast.hidden=true,duration);
 }
 function save(){
- if(!inside()&&tab==='desk')state.view={...scene,small:phone()};
- pruneMoments(state);deskHistory.record();sessionStore.saveCurrent();
+ pruneMoments(state);deskHistory.record();
 }
 const sound=new Sound(state,notice);
 initPlayableKeys();
@@ -619,15 +615,15 @@ function focusModule(m){
  const link=phone()&&patch().links.find(l=>l.port==='kitIn'&&l.dock&&(l.from===m.id||l.to===m.id));
  const extra=link?76:0,dx=link?.to===m.id?-extra:extra;
  const z=clamp(Math.min((W-(link?16:36))/(w+extra),(H-(inside()?145:90))/h),.15,1.45);
- scene={x:W/2-(x+(w+dx)/2)*z,y:(H-34)/2-(y+h/2)*z,z};apply();saveView();
+ scene={x:W/2-(x+(w+dx)/2)*z,y:(H-34)/2-(y+h/2)*z,z};apply();
 }
 rack.addEventListener('dblclick',e=>{if(e.target.closest('.caption'))focusModule(modOf(e.target))});
 function zoom(z,x=$field.clientWidth/2,y=$field.clientHeight/2){
  const n=clamp(z,.15,2.4),ratio=n/scene.z;
- scene={x:x-(x-scene.x)*ratio,y:y-(y-scene.y)*ratio,z:n};apply();saveView();
+ scene={x:x-(x-scene.x)*ratio,y:y-(y-scene.y)*ratio,z:n};apply();
 }
 $('#less').onclick=()=>zoom(scene.z/1.18);$('#more').onclick=()=>zoom(scene.z*1.18);
-$('#fit').onclick=()=>{fit();saveView()};$('#zoom').onclick=()=>zoom(1);
+$('#fit').onclick=fit;$('#zoom').onclick=()=>zoom(1);
 $field.onwheel=e=>{
  e.preventDefault();
  const rect=$field.getBoundingClientRect();
@@ -1010,7 +1006,7 @@ function finish(e){
   if(e.type==='pointercancel'){setParam(d.m,d.k,d.original);momentsPanel.cancel();return}
   if(momentsPanel.take(d.m,d.k))return;
  }
- if(d.kind==='control'||d.kind==='move'||d.kind==='pan')save();
+ if(d.kind==='control'||(d.kind==='move'&&d.moved))save();
 }
 $field.addEventListener('pointerup',finish);
 $field.addEventListener('pointercancel',finish);
