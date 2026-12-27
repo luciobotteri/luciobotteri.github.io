@@ -122,7 +122,7 @@ function unitActions(m){
  if(targets.length)actions.push({icon:muted?'Volume2':'VolumeX',label:tr(muted?'unmute':'mute'),run(){
   deskHistory.batch(()=>{for(const x of targets)setAudioMode(x,muted?'':'mute')});
  }});
- if(!multi&&canBypass(m))actions.push({icon:m.mode==='bypass'?'Check':'Bypass',label:tr('bypass'),run:()=>toggleMode(m,'bypass')});
+ if(!multi&&canBypass(m))actions.push({icon:'Bypass',checked:m.mode==='bypass',label:tr('bypass'),run:()=>toggleMode(m,'bypass')});
  if(!multi)actions.push(...settingsActions(m));
  if(multi)actions.push({icon:'Boxes',label:tr('fold'),disabled:!!analysis().reason,run:fold});
  const cables=state.links.filter(l=>list.some(x=>x.id===l.from||x.id===l.to));
@@ -158,6 +158,10 @@ function initQuickActions(){
     const button=document.createElement('button');
     button.innerHTML=icon(action.icon||'Boxes');
     const label=document.createElement('span');label.textContent=action.label;button.append(label);
+    if(action.checked!==undefined){
+     button.setAttribute('aria-pressed',String(action.checked));
+     if(action.checked)button.insertAdjacentHTML('beforeend',icon('Check'));
+    }
     if(action.note){const note=document.createElement('small');note.textContent=action.note;button.append(note)}
     if(action.children)button.insertAdjacentHTML('beforeend',icon('Forward'));
     button.disabled=!!action.disabled;

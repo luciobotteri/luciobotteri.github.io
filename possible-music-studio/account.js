@@ -31,15 +31,33 @@
    delete form.dataset.busy;form.querySelectorAll('button').forEach(b=>b.disabled=false);
   }
  }
+ function profileFields(user){
+  const values=user?studioProfile(user):{name:'',username:''};
+  return '<label>'+tr('profileName')+'<input autocomplete="name" name="studio_name" maxlength="60" value="'+escapeName(values.name)+'"></label>'+
+   '<label>'+tr('profileUsername')+'<input autocomplete="username" name="username" required pattern="\\S+" maxlength="32" title="'+tr('usernameHint')+'" value="'+escapeName(values.username)+'"></label>';
+ }
+ function profileData(values){
+  return {studio_name:values.get('studio_name').trim(),username:values.get('username').trim()};
+ }
  function profile(){
   const user=sessionStore.user();
   dialog(tr('myAccount'),'<section id="accountPanel"><p>'+escapeName(user.email||'')+'</p><p id="syncState"></p>'+
+   '<form id="profileFields">'+profileFields(user)+'<button type="submit" class="primary wideAction">'+tr('saveProfile')+'</button></form><hr>'+
    '<button class="option" data-session="list">'+icon('FolderOpen')+tr('sessions')+'</button>'+
    '<hr><button class="option" id="logOut">'+icon('LogOut')+tr('signOut')+'</button><p id="authStatus" role="status"></p></section>');
   sessionStore.paintHeader();
+  $('#profileFields').onsubmit=e=>{
+   e.preventDefault();
+   const data=profileData(new FormData(e.target));
+   request(()=>client.auth.updateUser({data}),result=>{
+    if(result.user.id!==sessionStore.user()?.id)return;
+    sessionStore.switchUser(result.user,client);
+    profile();showMessage('profileSaved');
+   });
+  };
   $('#logOut').onclick=async()=>{
    if(sessionStore.unsaved())await sessionStore.sync();
-   if(sessionStore.user()!==user||!modal.open||!$('#logOut'))return;
+   if(sessionStore.user()?.id!==user.id||!modal.open||!$('#logOut'))return;
    if(sessionStore.unsaved())return exitWarning();
    signOut();
   };
@@ -93,6 +111,7 @@
   }
   dialog(tr(mode),'<section id="accountPanel">'+
    (login||register?'<p class="guestTip">'+tr('guestFilesTip')+'</p>':'')+social+(social?'<hr>':'')+'<form id="credentials">'+
+   (register?profileFields():'')+
    (!reset?'<label>'+tr('emailField')+'<input autocomplete="email" type="email" name="email" required maxlength="254"></label>':'')+
    (!recover?'<label>'+tr('passwordField')+'<input type="password" name="password" autocomplete="'+(login?'current-password':'new-password')+'" required '+(login?'':'minlength="8"')+'></label>':'')+
    (register||reset?'<small>'+tr('strongPw')+'</small>':'')+
@@ -105,7 +124,7 @@
    if(login||register)approvedPanel=$('#accountPanel');
    const values=new FormData(e.target);
    const email=values.get('email')?.trim(),password=values.get('password');
-   if(register)request(()=>client.auth.signUp({email,password,options:{emailRedirectTo:home}}),data=>{
+   if(register)request(()=>client.auth.signUp({email,password,options:{emailRedirectTo:home,data:profileData(values)}}),data=>{
      if(!data.session){e.target.reset();showMessage('verifyMail')}
    });
    if(login)request(()=>client.auth.signInWithPassword({email,password}));
@@ -146,6 +165,7 @@
      return;
     }
     if(different){pendingUser=approvedPanel=null;sessionStore.switchUser(session.user,client)}
+    else if(event==='USER_UPDATED'||event==='SIGNED_IN'||event==='TOKEN_REFRESHED')sessionStore.switchUser(session.user,client);
     if(event==='PASSWORD_RECOVERY'){resetting=true;form('newPw');return}
     if(event==='SIGNED_IN'&&different&&!resetting)sessionStore.library();
    },0);

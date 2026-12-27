@@ -433,9 +433,11 @@ main{--panel:clamp(355px,30vw,420px)}
 .guestTip{font-size:.86rem}
 .provider,.wideAction{display:flex;width:100%;margin-top:10px}
 .provider{border:1px solid var(--line)}
-#credentials label{display:block;margin:14px 0 5px}
-#credentials input{appearance:none;display:block;font-size:1rem;padding:10px 12px;color:var(--ink);background:var(--paper);border:1px solid var(--line);border-radius:8px}
-#credentials .primary{margin-top:18px}
+#account span{max-width:clamp(88px,10vw,170px);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#accountPanel p{overflow-wrap:anywhere}
+#credentials label,#profileFields label{display:block;margin:14px 0 5px}
+#credentials input,#profileFields input{width:100%;appearance:none;display:block;font-size:1rem;padding:10px 12px;color:var(--ink);background:var(--paper);border:1px solid var(--line);border-radius:8px}
+#credentials .primary,#profileFields .primary{margin-top:18px}
 #authStatus:empty{display:none}
 .authLinks{flex-wrap:wrap;justify-content:center}
 .authLinks button{color:var(--blue);font-size:.86rem;white-space:normal;height:auto;padding:10px 6px}

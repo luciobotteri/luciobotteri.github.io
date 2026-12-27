@@ -1,4 +1,9 @@
 'use strict';
+function studioProfile(user){
+ const data=user.user_metadata||{};
+ const clean=(v,max)=>typeof v==='string'?v.trim().slice(0,max):'';
+ return {name:clean(data.studio_name,60),username:clean(data.username,32)||'musician-'+user.id.slice(0,8)};
+}
 let viewTimer;
 function saveView(){
  clearTimeout(viewTimer);
@@ -129,9 +134,11 @@ const sessionStore=(()=>{
   if(!status){status=document.createElement('small');btn.append(status)}
   status.textContent=tr(phase);
   btn.title+=' · '+status.textContent;btn.setAttribute('aria-label',btn.title);
-  account.title=book.user?tr('myAccount'):tr('signIn');
+  const profile=book.user&&studioProfile(book.user);
+  const label=profile?profile.name||profile.username:tr('signIn');
+  account.title=profile?tr('myAccount')+' · '+label:label;
   account.setAttribute('aria-label',account.title);
-  account.innerHTML=icon('CircleUserRound')+'<span>'+escapeName(book.user?tr('myAccount'):tr('signIn'))+'</span>';
+  account.innerHTML=icon('CircleUserRound')+'<span>'+escapeName(label)+'</span>';
   const badge=$('#syncState');
   if(badge)badge.textContent=tr(phase);
   for(const control of all('#cloudReview button'))control.disabled=!!book.running||book.phase==='saving';
@@ -208,7 +215,10 @@ const sessionStore=(()=>{
   sound.preview();persist();if(start)powerOnOpen();
  }
  function switchUser(user,db){
-  if(book.user?.id===user?.id)return;
+  if(book.user?.id===user?.id){
+   if(user){book.user=user;paintHeader()}
+   return;
+  }
   clearTimeout(timer);
   if(modal.open)modal.close();
   if(book.user&&!book.rows.some(r=>r.dirty)){
