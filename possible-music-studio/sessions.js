@@ -149,7 +149,7 @@ const sessionStore=(()=>{
    try{prefs=JSON.parse(localStorage.getItem(book.storage+'.preferences'))}catch{}
   }
   const system=matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light';
-  document.documentElement.dataset.theme=['dark','light'].includes(prefs?.theme)?prefs.theme:system;
+  document.documentElement.dataset.theme=['dark','light'].includes(prefs?.theme)?prefs.theme:system;updateThemeColor();
   setLocale(Object.hasOwn(languages,prefs?.lang)?prefs.lang:prefs?.lang?'en':'it');
  }
  function persist(){

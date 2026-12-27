@@ -2,7 +2,7 @@
 *{box-sizing:border-box}
 :root{color-scheme:light;--paper:#f5f6f7;--face:#fff;--line:#dce0e5;--dots:#d3d9e0;--ink:#1d2129;--dim:#5b626e;--well:#eef1f4;--blue:#3659e7;--orange:#df642c;--green:#00836f;--violet:#8253ca;--scope:#eef9f5;--trace:#00836f;--danger:#bf3238;--shadow:0 3px 7px #14233d09,0 1px 2px #14233d0d;--mono:'SFMono-Regular',Menlo,Consolas,monospace}
 :root[data-theme=dark]{color-scheme:dark;--paper:#12151a;--face:#20242c;--line:#373e49;--dots:#303641;--ink:#f3f5fa;--dim:#b3bcca;--well:#2f3540;--blue:#829bff;--orange:#ff965f;--green:#54d7bb;--violet:#c8a4ff;--scope:#122f2c;--trace:#66ebc5;--danger:#ff8a90;--shadow:0 3px 9px #0002,0 1px 2px #0003}
-body{margin:0;height:100dvh;color:var(--ink);background:var(--paper);font:1rem/1.35 -apple-system,BlinkMacSystemFont,"Helvetica Neue",Arial,sans-serif;display:flex;flex-direction:column;overscroll-behavior:none}
+body{padding:env(safe-area-inset-top,0px) env(safe-area-inset-right,0px) env(safe-area-inset-bottom,0px) env(safe-area-inset-left,0px);margin:0;height:100dvh;color:var(--ink);background:var(--paper);font:1rem/1.35 -apple-system,BlinkMacSystemFont,"Helvetica Neue",Arial,sans-serif;display:flex;flex-direction:column;overscroll-behavior:none}
 [hidden]{display:none!important}
 button,input,select{font:inherit;color:inherit}
 button,select{cursor:pointer;touch-action:manipulation}
@@ -857,6 +857,10 @@ button.termHelp:is(:hover,:focus-visible){color:var(--blue);background:var(--wel
 .portRow{margin-top:12px;display:flex;align-items:center;justify-content:space-between;gap:12px;overflow-wrap:anywhere}
 .portRow button{flex:none}
 
+@media(pointer:coarse){
+ body{background:var(--face);padding-top:calc(env(safe-area-inset-top,0px) + 6px);padding-bottom:calc(env(safe-area-inset-bottom,0px) + 6px)}
+ main{background-color:var(--paper)}
+}
 /* Session-level automation lives outside the pan and zoom surface. */
 #moments{flex:none;background:var(--face);border-top:1px solid var(--line);font-size:.84rem;position:relative}
 #momentHead,#momentTools,#moments label,.autoRow,.autoTarget,.momentDetails{display:flex;align-items:center;gap:8px}

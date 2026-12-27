@@ -168,8 +168,12 @@ function move(m,x,y){
  }
  m.x=x;m.y=y;
 }
+function updateThemeColor(){
+ const meta=$('meta[name="theme-color"]');
+ if(meta)meta.content=getComputedStyle(document.documentElement).getPropertyValue('--face').trim();
+}
 function setTheme(next){
- document.documentElement.dataset.theme=next;
+ document.documentElement.dataset.theme=next;updateThemeColor();
  paint();
 }
 function balance(){
@@ -196,7 +200,50 @@ function wakeDesk(e){
  toggleAudio(true);
 }
 for(const event of ['pointerdown','pointerup','keydown','click'])document.addEventListener(event,wakeDesk,true);
+const screenAwake=(()=>{
+ let enabled=false,lock=null,pending=false,wanted=false,failed=false;
+ const supported=!!navigator.wakeLock?.request;
+ const available=()=>enabled&&sound.powered&&!document.hidden&&!studioAccess.preview()&&!document.querySelector('meta[name=studio-demo]');
+ try{enabled=localStorage.getItem('pm.screen.awake')==='1'}catch{}
+ function status(){
+  const el=$('#awakeStatus');
+  if(el)el.textContent=!supported||failed?tr('awakeDenied'):lock?tr('awakeActive'):'';
+ }
+ async function sync(){
+  const next=available();
+  if(next===wanted)return;
+  wanted=next;failed=false;
+  if(!wanted){
+   const old=lock;lock=null;status();
+   if(old)await old.release().catch(()=>{});
+   return;
+  }
+  if(!supported||pending)return;
+  pending=true;
+  try{
+   const acquired=await navigator.wakeLock.request('screen');
+   if(!wanted){pending=false;acquired.release().catch(()=>{});return}
+   lock=acquired;
+   acquired.addEventListener('release',()=>{
+    if(lock===acquired){lock=null;failed=wanted;status()}
+   },{once:true});
+  }catch{failed=wanted}
+  finally{pending=false;status()}
+ }
+ document.addEventListener('visibilitychange',sync);
+ return {sync,bind(){
+  const input=$('#keepAwake');
+  input.checked=enabled;input.disabled=!supported;
+  input.onchange=()=>{
+   enabled=input.checked;
+   if(!studioAccess.preview())try{localStorage.setItem('pm.screen.awake',enabled?'1':'0')}catch{}
+   sync();status();
+  };
+  status();
+ }};
+})();
 function audioLabel(){
+ screenAwake.sync();
  const on=sound.powered, b=$('#audio');
  b.title=tr(on?'turnOffDesk':'turnOnDesk');
  const mute=$('#monitor');
@@ -777,17 +824,25 @@ $('#help').onclick=()=>{
 };
 let pushLive=false;
 try{pushLive=localStorage.getItem('pm.drag.push')==='1'}catch{}
+function installHelp(){
+ if(!document.querySelector('link[rel=manifest]')||navigator.standalone||!matchMedia('(display-mode: browser)').matches)return '';
+ const apple=/iPhone|iPad|iPod/.test(navigator.userAgent)||navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1;
+ const key=apple?'installApple':/Android/.test(navigator.userAgent)?'installAndroid':'installComputer';
+ return '<hr><details><summary>'+tr('installStudio')+'</summary><p>'+tr(key)+'</p></details>';
+}
 $('#settings').onclick=()=>{
  const languagesMenu=Object.entries(languages).map(([k,label])=>'<option lang="'+k+'" value="'+k+'" '+(k===lang?'selected':'')+'>'+label+'</option>').join('');
  const themeMenu=['light','dark'].map(k=>'<option value="'+k+'" '+(document.documentElement.dataset.theme===k?'selected':'')+'>'+tr(k)+'</option>').join('');
  dialog(tr('settings'),'<div class="preferences"><label>'+icon('Globe')+tr('language')+'<select id="lang">'+languagesMenu+'</select></label>'+
- '<label>'+icon('Sun')+tr('appearance')+'<select id="theme">'+themeMenu+'</select></label></div><hr><label class="checkRow"><input id="startPowered" type="checkbox"> '+tr('startPowered')+'</label><label class="checkRow"><input id="pushLive" type="checkbox"> '+tr('pushLive')+'</label><p>'+tr('dragHelp')+'</p>'+
- '<label class="checkRow"><input id="warnCabinet" type="checkbox"> '+tr('showWarning')+'</label><div class="actions"><button class="primary" data-close>'+tr('close')+'</button></div>');
+ '<label>'+icon('Sun')+tr('appearance')+'<select id="theme">'+themeMenu+'</select></label></div><hr><label class="checkRow"><input id="startPowered" type="checkbox"> '+tr('startPowered')+'</label>'+
+ '<label class="checkRow"><input id="keepAwake" type="checkbox" aria-describedby="awakeStatus"> '+tr('keepAwake')+'</label><small id="awakeStatus" role="status"></small><label class="checkRow"><input id="pushLive" type="checkbox"> '+tr('pushLive')+'</label><p>'+tr('dragHelp')+'</p>'+
+ '<label class="checkRow"><input id="warnCabinet" type="checkbox"> '+tr('showWarning')+'</label>'+installHelp()+'<div class="actions"><button class="primary" data-close>'+tr('close')+'</button></div>');
  $('#lang').onchange=e=>{
   query='';setLocale(e.target.value);refresh();sessionStore.paintHeader();sessionStore.savePreferences();
   $('#settings').onclick();$('#lang').focus();
  };
  $('#theme').onchange=e=>{setTheme(e.target.value);sessionStore.savePreferences()};
+ screenAwake.bind();
  $('#startPowered').checked=startPowered;
  $('#startPowered').onchange=e=>{
   startPowered=e.target.checked;
@@ -891,7 +946,9 @@ function canvasPoint(e){
 }
 function pinch(){
  const [a,b]=pointers.values();
- return Math.hypot(a[0]-b[0],a[1]-b[1]);
+ const field=$field.getBoundingClientRect();
+ return {x:(a[0]+b[0])/2-field.left,y:(a[1]+b[1])/2-field.top,
+  distance:Math.max(1,Math.hypot(a[0]-b[0],a[1]-b[1]))};
 }
 $field.addEventListener('pointerdown',e=>{
  if(e.button!==0)return;
@@ -904,11 +961,15 @@ $field.addEventListener('pointerdown',e=>{
    if(drag?.targets)restoreDrag(drag,true);
    for(const target of drag?.targets||[])target.el.classList.remove('moving','inserting','overlapping');
    previewInsertion(null);
+   if(drag?.targets||drag?.kind==='wire')cables();
    $('#marquee').hidden=true;
-   drag={kind:'pinch',distance:pinch(),z:scene.z};
+   if(drag?.kind==='wire')choose(null);
+   const p=pinch();
+   drag={kind:'pinch',distance:p.distance,z:scene.z,
+    anchorX:(p.x-scene.x)/scene.z,anchorY:(p.y-scene.y)/scene.z};
    $field.setPointerCapture(e.pointerId);return;
  }
- if(pointers.size>2)return;
+ if(pointers.size>2){pointers.delete(e.pointerId);return}
  const d={id:e.pointerId,x:e.clientX,y:e.clientY,m,unit:t.closest('.unit')};
  const multi=!inside()&&(selecting||e.shiftKey||e.metaKey||e.ctrlKey);
  if(!m&&multi){
@@ -946,7 +1007,11 @@ function handleMove(e){
  if(!d||!pointers.has(e.pointerId))return;
  pointers.set(e.pointerId,[e.clientX,e.clientY]);
  if(d.kind==='pinch'){
-   if(pointers.size===2)zoom(d.z*pinch()/Math.max(1,d.distance));
+   if(pointers.size===2){
+    const p=pinch(),z=clamp(d.z*p.distance/d.distance,.15,2.4);
+    scene={x:p.x-d.anchorX*z,y:p.y-d.anchorY*z,z};
+    apply();
+   }
    return;
  }
  if(e.pointerId!==d.id)return;
