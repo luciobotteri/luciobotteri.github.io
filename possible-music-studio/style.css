@@ -561,9 +561,11 @@ main{overflow:clip}
 .pmFace button[data-music=addRow]{background:var(--well)}
 @media(max-width:740px){
  
- #pmFocus:not([hidden]){display:flex;flex:0 0 100%;min-width:0;gap:4px;padding-inline:4px;overflow-x:auto;scrollbar-width:none}
- #pmFocus button{flex:none;padding-inline:9px;gap:5px;height:30px;font-size:.79rem;background:var(--well)}
- #pmFocus .ico{width:15px;height:15px}
+ #pmFocus:not([hidden]){display:flex;align-items:center;flex:none;gap:4px;padding:5px 8px;overflow-x:auto;overscroll-behavior-x:contain;scrollbar-width:thin;background:var(--face);border-bottom:1px solid var(--line);scroll-padding-inline:8px}
+ #pmFocus button{flex:none;padding-inline:10px;gap:6px;height:34px;font-size:.81rem;background:var(--well)}
+ #pmFocus button span{max-width:145px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+ #pmFocus button:active{color:var(--blue)}
+ #pmFocus .ico{width:16px;height:16px}
 }
 
 .pmDrumRow [data-pos]:nth-child(4n+7){margin-left:3px}
@@ -1040,7 +1042,7 @@ button.termHelp:is(:hover,:focus-visible){color:var(--blue);background:var(--wel
 .deck #audio span,.deck #monitor span{display:inline;font-size:14px}
 .deck #audio[aria-pressed=false]{background:color-mix(in srgb,var(--blue) 10%,var(--face));color:var(--blue);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--blue) 36%,transparent)}
 
-@media(min-width:1100px){#library{max-width:min(25vw,370px)}}
+
 @media(max-width:1099px){#library small{display:none}#library:is([data-phase=memoryOnly],[data-phase=cloudChange]) span{display:none}#library:is([data-phase=memoryOnly],[data-phase=cloudChange]) small{display:inline}}
 @media(max-width:600px){
  .deck #audio{min-width:96px;gap:4px}
@@ -1049,8 +1051,7 @@ button.termHelp:is(:hover,:focus-visible){color:var(--blue);background:var(--wel
  #pulseLamp{margin:0 2px}
  #modal:has(#welcome) .dialogHead img{width:37px}
 }
-@media(max-width:389px){.deck #monitor span{display:none}}
-@media(min-width:390px){.deck #monitor{width:84px}}
+
 
 #proOffer .proFeature{font-size:1.15rem;font-weight:650;line-height:1.4}
 #proOffer .proPrice{font:700 1.5rem Figtree,system-ui;margin-bottom:4px}
@@ -1098,8 +1099,15 @@ button.termHelp:is(:hover,:focus-visible){color:var(--blue);background:var(--wel
 #repeatForm .actions{flex-wrap:wrap}
 @media(max-width:480px){.repeatFields{grid-template-columns:1fr}}
 
-body>header{height:68px;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:thin;padding-inline:clamp(8px,2vw,32px)}
-header .status,header .deck,header .brand{flex:none}
+/* Symmetric side tracks keep the transport independent of session and account text. */
+body>header{display:grid;grid-template-columns:minmax(0,1fr) max-content minmax(0,1fr);height:68px;padding-inline:clamp(8px,2vw,32px)}
+header .status{justify-self:end}
+header .brand,header .brand>div{min-width:0}
+header .brand #library{width:100%;max-width:min(100%,370px)}
+header .brand #library .ico{flex:none}
+header #transport{justify-self:center}
+header #pulseLamp{margin-left:0}
+header .deck label{margin-right:8px}
 #sidebar[aria-expanded=true]{color:var(--blue);background:var(--well)}
 #rewind span{font-size:14px}
 #catalog nav{flex:1 1 auto;min-width:0;height:auto;order:0}
@@ -1110,53 +1118,43 @@ header .status,header .deck,header .brand{flex:none}
 @media(max-width:1100px){
  body>header{gap:6px;height:60px;padding-inline:8px}
  header .deck button{padding-inline:6px}
- header .deck #audio{min-width:0}
 }
 @media(max-width:980px){
- #catalog nav button .ico,header .deck #monitor span{display:none}
- header .deck #monitor{width:36px}
-}
-@media(max-width:850px){
- header .brandText,header .brand .brandText,header .brand img,header .deck #audio span{display:none}
- header #library{max-width:118px}
+ #catalog nav button .ico,header .deck :is(#audio,#monitor,#rewind) span{display:none}
+ header .deck :is(#audio,#monitor,#rewind){width:38px;min-width:0;padding:0}
  header #audio[aria-pressed=true]{color:var(--green)}
  header #audio[aria-pressed=false]{color:var(--dim)}
+}
+@media(max-width:850px){
+ header .brand .brandText,header .brand img{display:none}
  body>header{height:50px}
 }
 @media(max-width:740px){
- header #pmFocus:not([hidden]){flex:1 1 36px;min-width:36px;overflow-x:auto;padding:0}
- header #pmFocus button{font-size:0;gap:0}
- header .status{order:1}
- header #library{max-width:84px}
  header .status{gap:2px}
-
- header .deck label{font-size:0;gap:0}
+ header .deck label{font-size:0;gap:0;margin-right:2px}
  header .deck input{width:53px;padding:4px}
- header .deck button{gap:3px;padding-inline:4px}
  #catalog nav button{font-size:.8rem}
 }
-@media(max-width:560px){
- header .deck #monitor span,header #pulseLamp{display:none}
- header .brand #library{max-width:clamp(28px,calc(100vw - 350px),66px)}
- header .deck #monitor,header .deck #audio,header #sidebar{width:34px;padding:0}
- header .deck #rewind{padding:0 3px}
+.compactBalance{display:none}
+@media(max-width:640px){
  header .status #cash{display:none}
  #catalog .compactBalance{display:inline-flex;align-items:center;font-size:.78rem;gap:4px;padding-top:8px}
- header #settings,header #account,header #sidebar{width:32px;padding:0}
- body>header{gap:3px}
  #catalog nav .count{display:none}
+ body>header{gap:3px;padding-inline:5px}
+ header #pulseLamp{display:none}
+ header .deck :is(#audio,#monitor,#rewind),header #settings,header #account,header #sidebar{width:32px;padding:0}
 }
-
-.compactBalance{display:none}
+@media(max-width:370px){
+ body>header{padding-inline:2px;gap:1px}
+ header .status,header .deck{gap:0}
+ header .deck input{width:44px}
+ header .deck :is(#audio,#monitor,#rewind),header #settings,header #account,header #sidebar{width:29px}
+}
 .preferences{display:grid;gap:12px;margin:12px 0 18px}
 .preferences label{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .preferences select{margin-left:auto;width:min(165px,100%);height:38px;border:1px solid var(--line);border-radius:8px;padding:0 10px;background:var(--paper);color:var(--ink)}
 .preferences .ico{width:18px;height:18px;color:var(--dim)}
 @media(max-width:410px){
- header .brand #library span,header .brand #library small{display:none}
- header .brand #library{width:28px;height:34px}
- header .brand #library .ico{flex:none}
- header #pmFocus:not([hidden]){flex:0 0 36px;scroll-snap-type:x mandatory}
- header #pmFocus button{scroll-snap-align:start}
+ header .brand #library{height:34px}
 }
 

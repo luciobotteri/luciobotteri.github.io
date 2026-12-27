@@ -604,9 +604,10 @@ function fit(){
 }
 function focusTools(){
  const tools=$('#pmFocus'),items=visibleItems();
- tools.hidden=!items.some(m=>musicTypes.has(m.type));
+ tools.hidden=items.length<2;
+ tools.setAttribute('aria-label',tr('instrumentTabs'));
  if(tools.hidden)return;
- tools.innerHTML=items.map(m=>'<button data-zoom-to="'+m.id+'" title="'+moduleName(m)+'">'+icon(types[m.type].ic)+moduleName(m)+'</button>').join('');
+ tools.innerHTML=items.map(m=>'<button data-zoom-to="'+m.id+'" title="'+moduleName(m)+'">'+icon(types[m.type].ic)+'<span>'+moduleName(m)+'</span></button>').join('');
  tools.onclick=e=>{
   const btn=e.target.closest('button');
   if(btn){focusModule(byId(btn.dataset.zoomTo));btn.scrollIntoView({block:'nearest',inline:'center'})}
