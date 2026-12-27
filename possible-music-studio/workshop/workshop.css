@@ -254,3 +254,7 @@ main.accessWide{grid-template-columns:1fr}
 .translation b{color:var(--orange)}
 #onlyMissing{width:auto;height:auto}
 @media(max-width:680px){.translation{grid-template-columns:1fr;gap:5px}}
+
+#mode #scenes{grid-column:1/-1;grid-row:2}
+#lessons button[hidden]{display:none}
+#lessons button[data-scene][aria-current=true]{background:var(--well);color:var(--blue)}

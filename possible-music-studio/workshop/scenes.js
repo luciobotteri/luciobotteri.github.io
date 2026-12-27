@@ -1,0 +1,99 @@
+'use strict';
+// A line is a separate instrument on the desk. Negative pitches are silent steps.
+// [pitch, duration in steps, velocity] allows long tones without retriggering.
+function workshopScene(id,name,genre,bpm,volume,icon,description,compose){
+ examples.push({id,name,genre,bpm,icon,description,build(desk){
+  const {add,wire,melody,output}=desk,tracks=[];
+  function track(label,source,level,fx=[]){
+   const y=tracks.length*444;
+   const sourceAt=(type,p={})=>add(type,0,y,p);
+   let seq,voice,extra;
+   if(source.beats){
+    seq=sourceAt('drums');
+    bankLoop(seq).rows.forEach((row,i)=>{
+     row.hits=Array.from(source.beats[i],v=>drumHit(v!=='.',v==='X'?108:v==='x'?76:51,v==='?'?38:100));
+    });
+    voice=wire(seq,add('drumKit',590,y),'kitIn');
+   }else if(source.live){
+    extra=sourceAt('rhythmPulse');extra.music.hits=source.live;
+    seq=wire(extra,add('generatorLive',448,y),'clockIn');
+    Object.assign(seq.music,{cycle:28,division:8});
+    Object.assign(seq.music.recipe,{shape:[2,4,8,6,9,5,3,7],freedom:17});
+    voice=wire(seq,add('fm',910,y,{index:.63}),'notes');
+   }else if(source.line){
+    const steps=source.line.map(n=>Array.isArray(n)?n:[n]);
+    seq=melody(sourceAt('seq'),steps.map(n=>n[0]));
+    const clip=bankLoop(seq);clip.division=source.div||8;
+    clip.notes.forEach((n,i)=>{n.length=steps[i][1]??1;n.velocity=steps[i][2]??86});
+    voice=wire(seq,add(source.type||'soundModule',520,y,source.params),'notes');
+    if(source.program!=null)voice.music.program=source.program;
+   }else voice=sourceAt(source.type,source.params);
+   if(seq)seq.alias=label;
+   voice.alias=label+' · '+types[voice.type].label;
+   let end=voice;
+   const effects=fx.map(([type,p])=>end=wire(end,add(type,end.x+size(end)[0]+76,y+45,p)));
+   tracks.push({end,level});
+   return {seq,voice,extra,effects};
+  }
+  const steps=compose(track);
+  const x=Math.max(...tracks.map(t=>t.end.x+size(t.end)[0]))+104,y=(tracks.length-1)*222;
+  const mix=add('mix',x,y,{},tracks.length);
+  tracks.forEach(({end,level},i)=>{mix.p[channels[i]]=level;wire(end,mix,channels[i])});
+  output(mix,x+size(mix)[0]+80,y).p.volume=volume;
+  return [...steps,[mix,'Solo each channel, then bring the other layers back one at a time.']];
+ }});
+}
+const sceneVerb=(size,wet)=>['verb',{size,wet}],sceneEcho=(delay,wet)=>['echo',{delay,wet}],
+ sceneLow=cutoff=>['filter',{cutoff,res:0}],sceneTape=wear=>['tape',{wear}],
+ sceneChorus=(rate,depth)=>['chorus',{rate,depth}];
+
+workshopScene('checkout','Late Checkout','Lo-fi',76,39,'Music',
+ 'A lazy electric piano over a dry kit. The last chord leaves a small gap for the pickup.',t=>{
+ const keys=t('Window seat',{program:4,line:[[64,3],67,[71,2],-69,62,[60,3],64,[67,2],-67,59,[57,3],60,[64,2],67,-67,[59,2],62,66,[69,2],-69,62]},78,[sceneLow(3400),sceneTape(39),sceneVerb(2.2,17)]);
+ t('Inside voice',{program:4,div:4,line:[[59,3],-59,[55,3],-55,[53,3],-53,[54,3],-54]},52,[sceneChorus(.27,23)]);
+ t('Upright',{program:32,line:[[40,4],47,-47,43,38,[36,5],43,47,-47,[33,4],40,-40,43,45,[35,5],42,-42,39]},76);
+ const beat=t('Brushes',{beats:['X.....x...X..x..','....x.......X..?','x.g.x.g.x.g.x.g.','.......?.......g']},48,[sceneLow(5400)]);
+ return [[keys.effects[1],'Bypass Tape for one phrase. Bring it back during the high piano notes.'],[beat.seq,'Turn off the kick on step 7. Listen to the space before the second snare.'],[keys.seq,'Unmute step 4 to fill the gap after B4.']];
+});
+
+workshopScene('atrium','Atrium 97','Vaporwave',66,73,'Disc',
+ 'A slow electric piano jingle drifts against sustained strings and a soft, half-time beat.',t=>{
+ const lead=t('Advertisement',{program:5,line:[[68,3],65,63,-63,[60,2],[63,3],65,[58,3],-58,[61,3],60,[56,2],-56,53,[55,2],58,60,[63,2],[-63,2]]},84,[sceneChorus(.35,46),sceneTape(60),sceneEcho(682,26)]);
+ t('Ceiling speakers',{program:50,div:2,line:[[56,2],[55,2],[53,2],51,55]},52,[sceneVerb(4,38)]);
+ t('Escalator',{program:38,div:4,line:[[37,3],44,[36,3],43,[34,3],41,[39,2],46,39]},62,[sceneLow(970)]);
+ const beat=t('Slow motion',{beats:['X......x..x.....','........X.......','..g...x...g...x.','..............?.']},38,[sceneVerb(2.8,28)]);
+ return [[lead.effects[0],'Reduce Depth to zero, then widen the pitch movement again.'],[lead.effects[2],'Change the echo from 682 to 455 ms to move it onto eighth notes.'],[beat.effects[0],'Turn the kit almost completely wet to push it behind the strings.']];
+});
+
+workshopScene('pool','Indoor Pool','Dreamcore',84,43,'Waves',
+ 'Two music boxes answer across an empty pool. Their phrases meet in a different place each time.',t=>{
+ const box=t('Diving board',{program:10,line:[74,-74,81,[78,2],-78,76,-76,[73,2],[-73,3],69,-69]},74,[sceneEcho(536,30),sceneVerb(4.9,57)]);
+ const reply=t('Reflection',{program:8,div:4,line:[62,-62,69,-69,-69,64,66,-66]},56,[['stereo',{pan:32}],sceneVerb(4.6,48)]);
+ t('Underwater',{type:'pad',params:{level:26},div:2,line:[[50,4],[47,4],[43,4],[45,4]]},68,[sceneLow(860),sceneChorus(.16,36)]);
+ return [[box.effects[1],'Take the room from five seconds down to one. Listen for the separate echoes.'],[reply.seq,'Mute the last two sounding notes. Let the higher box finish alone.'],[box.seq,'Lengthen the last pause by one step to align the two loops.']];
+});
+
+workshopScene('between','Somewhere Between','Generative ambient',54,14,'Activity',
+ 'A slowly rising contour crosses a held fifth. A fourteen-beat bass phrase slips past the pulse.',t=>{
+ const live=t('Glass',{live:3},24,[sceneEcho(833,33),sceneVerb(5,58)]);
+ t('Undertow',{type:'osc',params:{shape:'sine',level:27},div:4,line:[[36,4],[43,3],[39,4],[34,3]]},68,[['tremolo',{rate:.08,depth:48}]]);
+ t('Horizon',{program:89,div:2,line:[[55,4],[58,4],[53,4],[55,4]]},54,[sceneChorus(.09,42),sceneVerb(5,46)]);
+ return [[live.seq,'Draw a valley in Contour and listen for seven bars. The pulse stays in place.'],[live.extra,'Reduce the number of hits to one. Let each echo die away.'],[live.effects[0],'Try 556 ms for eighth-note reflections.']];
+});
+
+workshopScene('vacant','Vacant','Liminalcore',60,26,'Radio',
+ 'Ventilation, a wavering electrical hum and a distant announcement. The room keeps running in the gaps.',t=>{
+ const air=t('Air duct',{type:'brown',params:{level:24}},50,[['band',{cutoff:460,res:2}],['tremolo',{rate:.05,depth:38}]]);
+ const hum=t('Fluorescent light',{type:'osc',params:{shape:'sine',freq:110,level:12}},42,[['vibrato',{rate:.19,depth:13}]]);
+ const chime=t('Last call',{program:11,div:4,line:[76,71,[66,2],[-66,8],72,71,[-71,10]]},78,[['band',{cutoff:1300,res:0}],sceneTape(48),sceneVerb(5,62)]);
+ return [[chime.effects[2],'Bypass the reverb just before the next announcement.'],[air.effects[0],'Sweep the filter slowly between 250 and 900 Hz to change the ventilation noise.'],[hum.voice,'Lower the hum from 110 to 55 Hz. Try headphones at low volume.']];
+});
+
+workshopScene('drive','Night Drive','New retrowave',112,10,'AudioLines',
+ 'A sixteenth-note motor, a descending bass and a wide saw lead over four steady kicks.',t=>{
+ const arp=t('Lane markers',{type:'osc',params:{shape:'triangle',level:35},div:16,line:[57,64,72,76,64,72,76,79,53,60,69,72,60,69,72,76,48,55,64,67,55,64,67,72,55,62,69,74,62,69,74,77]},58,[sceneEcho(402,24),['autopan',{rate:.21,depth:39}]]);
+ const bass=t('Engine',{type:'bass',params:{level:45},line:[45,45,57,45,41,41,53,41,36,36,48,36,43,43,55,43]},72,[sceneLow(940)]);
+ const lead=t('Tail lights',{type:'unison',params:{spread:11},line:[[69,3],71,[72,3],69,[67,3],64,[62,2],-62,64,[69,3],76,[72,3],69,[67,2],64,60,[62,3],-62]},36,[sceneLow(1900),sceneChorus(.48,38),sceneVerb(2.8,23)]);
+ t('Road',{beats:['X...X...X...X...','....X.......X...','g.x.g.x.g.x.g.x.','......x.......x.']},66,[sceneVerb(1.3,13)]);
+ return [[lead.effects[0],'Open the low-pass filter on the second half of the melody.'],[bass.seq,'Mute the octave jumps on steps 3 and 7 for a flatter bass line.'],[arp.effects[0],'Set the delay to 268 ms. Compare straight eighths with the dotted pulse.']];
+});

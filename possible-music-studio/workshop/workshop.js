@@ -73,15 +73,20 @@ function switchView(example){
  lesson=example;
  $('#inventory').hidden=$('#details').hidden=!!lesson;
  $('#lessons').hidden=$('#guide').hidden=!lesson;
- $('#sessions').setAttribute('aria-pressed',String(!!lesson));
+ $('#sessions').setAttribute('aria-pressed',String(!!lesson&&!lesson.genre));
+ $('#scenes').setAttribute('aria-pressed',String(!!lesson?.genre));
+ if(lesson){
+  $('#lessons').querySelector('h2').textContent=lesson.genre?'Scenes':'Sessioni di esempio';
+  for(const b of document.querySelectorAll('[data-lesson]'))b.hidden=b.hasAttribute('data-scene')!==!!lesson.genre;
+ }
  $('#instruments').setAttribute('aria-pressed',String(!lesson));
 }
 function showLesson(example){
  switchView(example);
- const url=new URL(location.href);url.hash='sessione-'+lesson.id;history.replaceState(null,'',url);
+ const url=new URL(location.href);url.hash=(lesson.genre?'scenes-':'sessione-')+lesson.id;history.replaceState(null,'',url);
  $('article').scrollTop=0;
  for(const b of document.querySelectorAll('[data-lesson]'))b.setAttribute('aria-current',String(b.dataset.lesson===lesson.id));
- $('#summary').innerHTML='<div class="identity">'+badge({...lesson,tone:'violet'})+'<div><h1>'+html(lesson.name)+'</h1><small>Sessione di esempio · '+lesson.bpm+' BPM</small></div></div><p>'+html(lesson.description)+'</p>';
+ $('#summary').innerHTML='<div class="identity">'+badge({...lesson,tone:'violet'})+'<div><h1>'+html(lesson.name)+'</h1><small>'+html(lesson.genre||'Sessione di esempio')+' · '+lesson.bpm+' BPM</small></div></div><p>'+html(lesson.description)+'</p>';
  frame.style.height='450px';loadTrial();
 }
 function guidePart(id,step){
@@ -171,7 +176,7 @@ function readHash(){
  closeAccess();
  if(openManual(location.hash.slice(1)))return;
  const [id,n]=location.hash.slice(1).split('-');
- const example=id==='sessione'&&api.examples.find(x=>x.id===n);
+ const example=id==='scenes'?api.examples.find(x=>x.genre&&(!n||x.id===n)):id==='sessione'&&api.examples.find(x=>x.id===n);
  if(example)return showLesson(example);
  if(items.find(t=>t.id===id)?.maxPorts&&api.mixers.includes(+n))count=+n;
  selectItem(items.some(t=>t.id===id)?id:'noteShift');
@@ -209,8 +214,9 @@ function start(){
  $('#accessPlan').onchange=$('#accessDemo').onchange=$('#accessReset').onclick=loadAccess;
  $('#accessExpand').onclick=()=>expandAccess(!$('main').classList.contains('accessWide'));
  $('#instruments').onclick=()=>{if(lesson||$('#workspace').hidden)selectItem(selected)};
- $('#sessions').onclick=()=>{if(!lesson||$('#workspace').hidden)showLesson(api.examples[0])};
- $('#lessons').innerHTML='<h2>Sessioni di esempio</h2>'+api.examples.map(ex=>'<button data-lesson="'+ex.id+'">'+badge({...ex,tone:'violet'})+'<span>'+html(ex.name)+'<small>'+ex.bpm+' BPM</small></span></button>').join('');
+ $('#scenes').onclick=()=>{if(!lesson?.genre||$('#workspace').hidden)showLesson(api.examples.find(x=>x.genre))};
+ $('#sessions').onclick=()=>{if(!lesson||lesson.genre||$('#workspace').hidden)showLesson(api.examples[0])};
+ $('#lessons').innerHTML='<h2>Sessioni di esempio</h2>'+api.examples.map(ex=>'<button '+(ex.genre?'data-scene ':'')+'data-lesson="'+ex.id+'">'+badge({...ex,tone:'violet'})+'<span>'+html(ex.name)+'<small>'+(ex.genre?html(ex.genre)+' · ':'')+ex.bpm+' BPM</small></span></button>').join('');
  $('#lessons').onclick=e=>{
   const b=e.target.closest('button');
   if(b)showLesson(api.examples.find(x=>x.id===b.dataset.lesson));
