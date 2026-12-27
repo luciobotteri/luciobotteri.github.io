@@ -30,7 +30,7 @@ nav button:hover,.shapes button:hover,.secondary:hover{background:color-mix(in s
 #audio[aria-pressed=true]:hover{filter:brightness(.93)}
 main{flex:1;min-height:0;position:relative;background:radial-gradient(circle,var(--dots) 1px,transparent 1.3px) 0 0/21px 21px}
 #desk,#catalog,#field{position:absolute;inset:0;overflow:hidden}
-#field{touch-action:none;cursor:grab;user-select:none;-webkit-user-select:none}
+#field{-webkit-touch-callout:none;touch-action:none;cursor:grab;user-select:none;-webkit-user-select:none}
 #world{position:absolute;top:0;left:0;transform-origin:0 0}
 #cables{width:1px;height:1px;position:absolute;overflow:visible}
 .wire{fill:none;stroke-width:3.6;pointer-events:none}
@@ -858,7 +858,7 @@ button.termHelp:is(:hover,:focus-visible){color:var(--blue);background:var(--wel
 .portRow button{flex:none}
 
 @media(pointer:coarse){
- body{background:var(--face);padding-top:calc(env(safe-area-inset-top,0px) + 6px);padding-bottom:calc(env(safe-area-inset-bottom,0px) + 6px)}
+ body{background:var(--face);padding-top:calc(env(safe-area-inset-top,0px) + 6px + min(12px,env(safe-area-inset-top,0px)));padding-bottom:calc(env(safe-area-inset-bottom,0px) + 6px)}
  main{background-color:var(--paper)}
 }
 /* Session-level automation lives outside the pan and zoom surface. */

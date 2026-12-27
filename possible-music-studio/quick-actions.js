@@ -141,9 +141,50 @@ function initQuickActions(){
    rows[(rows.indexOf(document.activeElement)+(e.key==='ArrowDown'?1:-1)+rows.length)%rows.length]?.focus();
   }
  });
+ // Keep touch gestures on musical controls, including the drum detail gesture.
+ let hold,consumeTap=false;
+ document.addEventListener('keydown',e=>{
+  if(e.key==='Escape'&&box.popover==='manual'&&box.matches(':popover-open')){
+   e.preventDefault();e.stopPropagation();box.hidePopover();
+  }
+ },true);
+ function cancelHold(){clearTimeout(hold?.timer);hold=null}
+ document.addEventListener('pointerdown',e=>{
+  cancelHold();consumeTap=false;
+  if(box.popover==='manual'&&box.matches(':popover-open')&&!box.contains(e.target))box.hidePopover();
+  if(e.pointerType!=='touch'||!e.isPrimary||inside()||window.workshop||!$field.contains(e.target))return;
+  const target=e.target;
+  if(!target.closest('.jack,[data-link]')&&target.closest('button,input,textarea,select,a,.lawPlot,.piano,.ahDisplay .contourShape,.grabPanel,[data-key],[role=slider],[contenteditable]'))return;
+  const {clientX,clientY,pointerId}=e;
+  hold={clientX,clientY,timer:setTimeout(()=>{
+   cancelHold();
+   if(!target.isConnected||modal.open||drag?.kind==='pinch'||drag?.moved)return;
+   if(drag?.id===pointerId){
+    if(drag.kind==='box')$('#marquee').hidden=true;
+    pointers.delete(pointerId);drag=null;
+   }
+   consumeTap=true;
+   openAt({target,clientX,clientY},true);
+  },440)};
+ },true);
+ document.addEventListener('pointermove',e=>{
+  if(hold&&Math.hypot(e.clientX-hold.clientX,e.clientY-hold.clientY)>=4)cancelHold();
+ },true);
+ for(const type of ['pointerup','pointercancel','visibilitychange'])document.addEventListener(type,cancelHold,true);
+ document.addEventListener('click',e=>{
+  if(!consumeTap||!e.detail||!$field.contains(e.target))return;
+  consumeTap=false;e.preventDefault();e.stopImmediatePropagation();
+ },true);
  $field.addEventListener('contextmenu',e=>{
   if(inside()||window.workshop||e.defaultPrevented||e.target.closest('input,textarea,select'))return;
-  e.preventDefault();choose(null);
+  e.preventDefault();
+  if(hold||consumeTap||e.pointerType==='touch')return;
+  openAt(e);
+ });
+ function openAt(e,touch=false){
+  // Auto popovers dismiss on release of the same finger that opened them.
+  box.popover=touch?'manual':'auto';
+  choose(null);
   const el=e.target.closest('.unit');
   const jack=e.target.closest('.jack'),wire=e.target.closest('[data-link]');
   function show(rows,back,parentLabel){
@@ -184,5 +225,5 @@ function initQuickActions(){
   }
   show(jack?portActions(endpoint(jack)):wire?cableActions(state.links.find(l=>l.id===+wire.dataset.link)):
    el?unitActions(byId(el.dataset.id)):deskActions(canvasPoint(e)));
- });
+ }
 }
