@@ -174,15 +174,8 @@ function move(m,x,y){
 }
 function setTheme(next){
  document.documentElement.dataset.theme=next;
- const dark=next==='dark',b=$('#theme');
- b.title=dark?tr('light'):tr('dark');b.setAttribute('aria-label',b.title);
- b.innerHTML=icon(dark?'Sun':'Moon');
  paint();
 }
-$('#theme').onclick=()=>{
- const next=document.documentElement.dataset.theme==='dark'?'light':'dark';
- setTheme(next);sessionStore.savePreferences();
-};
 function balance(){
  const wallet=$('#cash');
  wallet.hidden=studioAccess.enabled();
@@ -771,8 +764,16 @@ $('#help').onclick=()=>{
 let pushLive=false;
 try{pushLive=localStorage.getItem('pm.drag.push')==='1'}catch{}
 $('#settings').onclick=()=>{
- dialog(tr('settings'),'<label class="checkRow"><input id="startPowered" type="checkbox"> '+tr('startPowered')+'</label><label class="checkRow"><input id="pushLive" type="checkbox"> '+tr('pushLive')+'</label><p>'+tr('dragHelp')+'</p>'+
+ const languagesMenu=Object.entries(languages).map(([k,label])=>'<option lang="'+k+'" value="'+k+'" '+(k===lang?'selected':'')+'>'+label+'</option>').join('');
+ const themeMenu=['light','dark'].map(k=>'<option value="'+k+'" '+(document.documentElement.dataset.theme===k?'selected':'')+'>'+tr(k)+'</option>').join('');
+ dialog(tr('settings'),'<div class="preferences"><label>'+icon('Globe')+tr('language')+'<select id="lang">'+languagesMenu+'</select></label>'+
+ '<label>'+icon('Sun')+tr('appearance')+'<select id="theme">'+themeMenu+'</select></label></div><hr><label class="checkRow"><input id="startPowered" type="checkbox"> '+tr('startPowered')+'</label><label class="checkRow"><input id="pushLive" type="checkbox"> '+tr('pushLive')+'</label><p>'+tr('dragHelp')+'</p>'+
  '<label class="checkRow"><input id="warnCabinet" type="checkbox"> '+tr('showWarning')+'</label><div class="actions"><button class="primary" data-close>'+tr('close')+'</button></div>');
+ $('#lang').onchange=e=>{
+  query='';setLocale(e.target.value);refresh();sessionStore.paintHeader();sessionStore.savePreferences();
+  $('#settings').onclick();$('#lang').focus();
+ };
+ $('#theme').onchange=e=>{setTheme(e.target.value);sessionStore.savePreferences()};
  $('#startPowered').checked=startPowered;
  $('#startPowered').onchange=e=>{
   startPowered=e.target.checked;
