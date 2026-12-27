@@ -857,8 +857,17 @@ button.termHelp:is(:hover,:focus-visible){color:var(--blue);background:var(--wel
 .portRow{margin-top:12px;display:flex;align-items:center;justify-content:space-between;gap:12px;overflow-wrap:anywhere}
 .portRow button{flex:none}
 
+/* WebKit samples a fixed, full-width surface taller than 10px.
+   Clip to empty text so this changes neither paint nor layout.
+   https://github.com/HKUDS/nanobot/pull/5942 */
+#appTopEdge{display:none}
+@supports (-webkit-touch-callout:none){
+ @media (display-mode:standalone){
+  #appTopEdge{display:block;position:fixed;inset:0 0 auto;height:11px;pointer-events:none;background-color:var(--face);-webkit-background-clip:text;background-clip:text}
+ }
+}
 @media(pointer:coarse){
- body{background:var(--face);padding-top:calc(env(safe-area-inset-top,0px) + 6px + min(12px,env(safe-area-inset-top,0px)));padding-bottom:calc(env(safe-area-inset-bottom,0px) + 6px)}
+ body{background:var(--face);padding-bottom:calc(env(safe-area-inset-bottom,0px) + 6px)}
  main{background-color:var(--paper)}
 }
 /* Session-level automation lives outside the pan and zoom surface. */

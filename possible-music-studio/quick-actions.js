@@ -132,10 +132,9 @@ function unitActions(m){
 }
 function initQuickActions(){
  const box=document.createElement('div');
- box.id='quickActions';box.popover='auto';document.body.append(box);
+ box.id='quickActions';box.popover='manual';document.body.append(box);
  box.addEventListener('keydown',e=>{
   e.stopPropagation();
-  if(e.key==='Escape'){e.preventDefault();box.hidePopover()}
   if(['ArrowDown','ArrowUp'].includes(e.key)){
    e.preventDefault();const rows=[...box.querySelectorAll('button:enabled')];
    rows[(rows.indexOf(document.activeElement)+(e.key==='ArrowDown'?1:-1)+rows.length)%rows.length]?.focus();
@@ -144,14 +143,14 @@ function initQuickActions(){
  // Keep touch gestures on musical controls, including the drum detail gesture.
  let hold,consumeTap=false;
  document.addEventListener('keydown',e=>{
-  if(e.key==='Escape'&&box.popover==='manual'&&box.matches(':popover-open')){
+  if(e.key==='Escape'&&box.matches(':popover-open')){
    e.preventDefault();e.stopPropagation();box.hidePopover();
   }
  },true);
  function cancelHold(){clearTimeout(hold?.timer);hold=null}
  document.addEventListener('pointerdown',e=>{
   cancelHold();consumeTap=false;
-  if(box.popover==='manual'&&box.matches(':popover-open')&&!box.contains(e.target))box.hidePopover();
+  if(box.matches(':popover-open')&&!box.contains(e.target))box.hidePopover();
   if(e.pointerType!=='touch'||!e.isPrimary||inside()||window.workshop||!$field.contains(e.target))return;
   const target=e.target;
   if(!target.closest('.jack,[data-link]')&&target.closest('button,input,textarea,select,a,.lawPlot,.piano,.ahDisplay .contourShape,.grabPanel,[data-key],[role=slider],[contenteditable]'))return;
@@ -164,7 +163,7 @@ function initQuickActions(){
     pointers.delete(pointerId);drag=null;
    }
    consumeTap=true;
-   openAt({target,clientX,clientY},true);
+   openAt({target,clientX,clientY});
   },440)};
  },true);
  document.addEventListener('pointermove',e=>{
@@ -181,9 +180,9 @@ function initQuickActions(){
   if(hold||consumeTap||e.pointerType==='touch')return;
   openAt(e);
  });
- function openAt(e,touch=false){
-  // Auto popovers dismiss on release of the same finger that opened them.
-  box.popover=touch?'manual':'auto';
+ // Safari can dispatch contextmenu before pointerup. Only a new outside
+ // press, Escape or an action dismisses the menu, regardless of input type.
+ function openAt(e){
   choose(null);
   const el=e.target.closest('.unit');
   const jack=e.target.closest('.jack'),wire=e.target.closest('[data-link]');
