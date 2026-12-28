@@ -106,6 +106,8 @@ select:hover{background:var(--well)}
 #empty{position:absolute;top:46%;left:50%;transform:translate(-50%,-50%);text-align:center;padding:30px;width:min(94%,440px)}
 #message{position:fixed;bottom:26px;left:50%;transform:translateX(-50%);padding:12px 18px;font-size:.91rem;max-width:85vw;text-align:center;background:var(--ink);color:var(--face);border-radius:12px;box-shadow:var(--shadow);z-index:10;pointer-events:none}
 #catalog{overflow:auto;padding:clamp(22px,6vh,70px) 4% 90px}
+#catalog{-webkit-user-select:none;user-select:none}
+#catalog input,#catalog textarea{-webkit-user-select:text;user-select:text}
 .list{max-width:950px;margin:auto}
 h1,h2,h3,p{margin:0}
 h1{font-size:1.75rem;letter-spacing:-.8px}
@@ -1194,6 +1196,7 @@ header .deck label{margin-right:8px}
 .transportRow [data-media]{touch-action:none;user-select:none;-webkit-touch-callout:none}
 .tapeTrack,.sampleWave{position:relative;height:9px;background:#303846}
 .tapeTrack canvas,.sampleWave canvas,.trimPreview canvas{height:100%;width:100%;color:var(--tone)}
+.tapeTrack canvas,.sampleWave canvas{display:block;position:absolute;inset:0}
 .tapeTrack i{position:absolute;background:var(--orange);width:3px;top:-3px;bottom:-3px}
 .sampleWave{height:98px;background:var(--well);touch-action:none;overflow:hidden}
 .sampleWave i{position:absolute;inset-block:0;pointer-events:none;background:color-mix(in srgb,var(--tone) 16%,transparent);border-inline:3px solid var(--tone)}

@@ -183,6 +183,10 @@ function overDesk(e){
 }
 function initCatalogDrag(){
  const panel=$('#catalog'),ghost=$('#dropGhost');
+ // WebKit can select line breaks between non-selectable cards during drag.
+ panel.addEventListener('selectstart',e=>{
+  if(!e.composedPath().some(el=>el.matches?.('input,textarea')))e.preventDefault();
+ });
  // Browsing keeps the current rack in view. Inventory operations target the outer desk.
  function outerDesk(){
   if(!inside())return;

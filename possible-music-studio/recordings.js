@@ -135,7 +135,7 @@ function buildRecorder({ctx,item:m,n,gain,silent,clock}){
  }
  function position(){
   const elapsed=ctx.currentTime-since;
-  if(mode==='play'||mode==='wind'||mode==='home')
+  if(mode==='play'||mode==='scan'||mode==='wind'||mode==='home')
    head.pos=clamp(base+elapsed*direction*rate*mediaRate,0,capacity);
   return head.pos/mediaRate;
  }
@@ -174,7 +174,14 @@ function buildRecorder({ctx,item:m,n,gain,silent,clock}){
    filter.out.connect(tap);tap.connect(silent);
   }catch{finish();notice(tr('noaudio'))}
  }
+ // A held key temporarily overrides direction and speed. Only a playing
+ // deck monitors the tape. A later Stop or a new gesture invalidates release.
  function wind(sign,auto=false){
+  if(!auto&&(mode==='play'||mode==='scan')){
+   play(sign);
+   const id=token;
+   return ()=>{if(id===token&&mode==='scan')resumeScan()};
+  }
   finish();base=head.pos;direction=sign;since=ctx.currentTime;rate=auto?10:4;
   mode=auto?'home':'wind';
   const id=token;
@@ -186,22 +193,33 @@ function buildRecorder({ctx,item:m,n,gain,silent,clock}){
    }else timeout=setTimeout(check,16);
   }
   check();
+  return ()=>{if(id===token&&mode==='wind')finish()};
  }
- function play(){
+ function resumeScan(){
+  finish();
+  if(m.music.reverse?head.pos>0:head.pos<capacity)return play();
+  tapeEnd(m.music.reverse);
+ }
+ function tapeEnd(rev){
+  head.pos=rev?0:capacity;m.music.position=position();
+  if(m.music.loop===1){m.music.reverse=!rev;play()}
+  else if(m.music.loop===2)wind(rev?1:-1,true);
+ }
+ function play(scan=0){
   finish();load();
-  const rev=deck&&m.music.reverse;
-  if(deck&&(rev?head.pos<=0:head.pos>=capacity))return wind(rev?1:-1,true);
+  const rev=scan?scan<0:deck&&m.music.reverse;
+  if(deck&&!scan&&(rev?head.pos<=0:head.pos>=capacity))return wind(rev?1:-1,true);
   if(!deck&&!m.pcm)return;
-  base=deck?head.pos:m.music.start*mediaRate;direction=rev?-1:1;rate=deck?m.music.speed:1;
-  since=ctx.currentTime;mode='play';
+  base=deck?head.pos:m.music.start*mediaRate;direction=rev?-1:1;rate=scan?4:deck?m.music.speed:1;
+  since=ctx.currentTime;mode=scan?'scan':'play';
+  if(scan&&(rev?base<=0:base>=capacity))return;
   voice=ctx.createBufferSource();voice.buffer=mediaBuffer(ctx,data,rev);
   voice.playbackRate.value=rate;voice.connect(output);
+  const started=token;
   voice.onended=()=>{
+   if(started!==token||scan)return; // Hold at the physical limit until release.
    if(!deck)return finish();
-   const loop=m.music.loop;
-   finish();head.pos=rev?0:capacity;m.music.position=position();
-   if(loop===1){m.music.reverse=!rev;play()}
-   if(loop===2)wind(rev?1:-1,true);
+   finish();tapeEnd(rev);
   };
   if(deck)voice.start(0,(rev?capacity-base:base)/mediaRate);
   else voice.start(0,m.music.start,m.music.end-m.music.start);
@@ -349,7 +367,7 @@ function paintMedia(){
    });
    el.querySelector('.tapeTrack i').style.left=f*100+'%';
    mediaWave(el.querySelector('canvas'),data,0,10*mediaRate,true,rec);
-   mediaLabel(play.firstElementChild,mode!=='idle'?'■':(d.reverse?pos<=0:pos>=10)?(d.reverse?'▶|':'|◀'):d.reverse?'◀':'▶');
+   mediaLabel(play.firstElementChild,mode!=='idle'&&mode!=='wind'?'■':(d.reverse?pos<=0:pos>=10)?(d.reverse?'▶|':'|◀'):d.reverse?'◀':'▶');
    el.querySelector('[data-media=reverse]').setAttribute('aria-pressed',String(d.reverse));
   }else{
    const [x,width]=rec?[0,5]:sampleWindow(m),w=el.querySelector('.sampleWave'),p=w.querySelector('i');
@@ -427,9 +445,11 @@ document.addEventListener('pointerdown',e=>{
  if(e.button)return;
  const el=e.target.closest('.sampleWave,[data-media=back],[data-media=forward]');if(!el)return;
  e.stopPropagation();const m=modOf(el),c=mediaClocks.get(m);
+ let release;
  if(el.dataset.media){
   if(!c||!sound.powered)return notice(tr('audioPower'));
-  c.wind(el.dataset.media==='back'?-1:1);
+  release=c.wind(el.dataset.media==='back'?-1:1);
+  el.setAttribute('aria-pressed','true');
  }else{
   if(!m.pcm||c?.mode==='record')return;
   const {start,end}=m.music,{k}=mediaEdge(e,el,m),x=e.clientX,w=sampleWindow(m)[1],len=mediaSamples(m).length/mediaRate;
@@ -442,7 +462,10 @@ document.addEventListener('pointerdown',e=>{
   };
  }
  el.setPointerCapture(e.pointerId);
- el.onlostpointercapture=()=>{if(el.dataset.media)c.finish();el.onpointermove=null;el.style.cursor='';save();paintMedia()};
+  el.onlostpointercapture=()=>{
+  if(el.dataset.media){release?.();el.setAttribute('aria-pressed','false')}
+  el.onpointermove=null;el.style.cursor='';save();paintMedia();
+ };
 },true);
 function clipSocket(m,index=0,fallback=''){
  const clip=mediaSlot(m,index);
