@@ -6,7 +6,7 @@ function assemblyParts(type){
 }
 const pricing=PMCore.createPricing(assemblyParts);
 const price=pricing.price,mixPrice=inputs=>pricing.getPrice('mix',{inputs});
-const groups=['generators','noteTools','source','beat','modulators','filters','fx','utility'];
+const groups=['beat','noteTools','generators','sampling','source','fx','filters','modulators','utility','selectors'];
 const filters={filter:'lowpass',high:'highpass',band:'bandpass',notch:'notch',allpass:'allpass',peak:'peaking',loweq:'lowshelf',higheq:'highshelf'};
 const patterns={kick:17,snare:68,hat:170,clap:64,tom:36,bell:73,arp:255};
 const spec={},labels={},types={};
@@ -52,7 +52,7 @@ const selectorHeight=m=>82+42*portCount(m);
 for(const [type,signal] of selectorSignals){
  const outputSelector=type.endsWith('Output'),param=outputSelector?'outputChoice':'inputChoice';
  const fixed=outputSelector?signal+'1':'send';
- module(type,'utility',outputSelector?'Forward':'ListMusic',{[param]:1},{tone:signal==='audio'?'green':signal==='notes'?'violet':'orange',maxPorts:8,outputSelector});
+ module(type,'utility',outputSelector?'Forward':'ListMusic',{[param]:1},{group:'selectors',tone:signal==='audio'?'green':signal==='notes'?'violet':'orange',maxPorts:8,outputSelector});
  const settings=raw=>signal==='notes'?{transferHeld:raw?.transferHeld===true}:{};
  musicTypes.set(type,{signal,create:()=>settings(),read:settings,size:m=>[300,selectorHeight(m)],
   ports:m=>Object.fromEntries([['nextIn',[50,0]],[fixed,[outputSelector?0:100,50]],...selectorKeys(m).map((k,i)=>[k,[outputSelector?100:0,100*(85+42*i)/selectorHeight(m)]])]),

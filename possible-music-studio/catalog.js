@@ -1,5 +1,21 @@
 'use strict';
 let group='all',query='';
+// A shelf order for discovery. The registry still defines every product.
+const shopFirst=['drumMachine','seq','generator','generatorLive','soundModule','osc','mix','miniKeys',
+ 'drums','drumKit','rhythmPulse','interplay','tapeDeck','sampler','samplePlayer','filter','echo','verb','tape','vinyl'];
+const shopStars=new Set();
+try{
+ const saved=JSON.parse(localStorage.getItem('pm.shop.stars')||'[]');
+ if(Array.isArray(saved))for(const id of saved)if(typeof id==='string')shopStars.add(id);
+}catch{}
+function shopRank(id){
+ const i=shopFirst.indexOf(id);
+ return (shopStars.has(id)?0:shopFirst.length+1)+(i<0?shopFirst.length:i);
+}
+function starButton(t,id){
+ const title=tr('shopStar',t.label);
+ return '<button class="shopStar" data-star="'+id+'" title="'+title+'" aria-label="'+title+'" aria-pressed="'+shopStars.has(id)+'"><svg viewBox="0 0 24 24" class="ico" aria-hidden="true"><path d="m12 2 3 6.4 7 1-5 5 1.2 7-6.2-3.3-6.2 3.3 1.2-7-5-5 7-1Z"/></svg></button>';
+}
 const shopInputs=new Map(),inputCount=id=>shopInputs.get(id)||2;
 // Subscription mode leaves the simulated wallet untouched, including for
 // projects opened with an existing balance. Catalogue prices remain inspectable.
@@ -23,21 +39,25 @@ function inputPicker(id,n,max=12,side="inputs"){
 function catalog(){
  balance();
  const shop=tab==='store',full=$('main').classList.contains('full');
+ const categories=['all',...groups];
  const prompt=studioAccess.enabled()?(shop?'proShopIntro':'proCabinetIntro'):full?(shop?'purchases':'half'):(shop?'dragBuy':'dragPlace');
  const actions='<div class="panelActions"><button class="square" data-expand aria-label="'+tr(full?'dock':'expand')+'" title="'+tr(full?'dock':'expand')+'">'+icon(full?'Boxes':'Maximize')+'</button></div>';
  const tabs='<nav aria-label="'+tr('app')+'">'+['shelf','store'].map(k=>'<button data-tab="'+k+'" aria-pressed="'+(k===tab)+'">'+icon(k==='shelf'?'Archive':'ShoppingBag')+tr(k)+(k===tab?' <span class="count"></span>':'')+'</button>').join('')+'</nav>';
  $('#catalog').setAttribute('aria-label',tr(tab));
  $('#catalog').innerHTML='<div class="list"><div class="intro"><div class="panelTitle">'+tabs+actions+'</div>'+($('#cash').hidden?'':'<span class="compactBalance">'+$('#cash').innerHTML+'</span>')+'<p>'+tr(prompt)+'</p>'+
- (shop?'<label class="search">'+icon('Search')+'<input type="search" autocomplete="off" placeholder="'+tr('search')+'" aria-label="'+tr('search')+'"></label>':'')+'</div>'+
+ (shop?'<div class="shopFilters"><label class="search">'+icon('Search')+'<input type="search" autocomplete="off" placeholder="'+tr('search')+'" aria-label="'+tr('search')+'"></label>'+
+ '<span class="categoryPicker"><select class="shopCategory" aria-label="'+tr('shopCategory')+'">'+categories.map(k=>'<option value="'+k+'">'+tr(k)+'</option>').join('')+'</select>'+icon('ChevronDown')+'</span></div>':'')+'</div>'+
  (shop?'':'<button class="secondary" id="storeAll" '+(state.items.some(m=>m.active)?'':'disabled')+'>'+icon('Archive')+tr('storeAll')+'</button>')+
- (shop?'<div class="groups">'+['all',...groups].map(g=>'<button data-group="'+g+'" aria-pressed="'+(g===group)+'">'+tr(g)+'</button>').join('')+'</div>':'')+
+ (shop?'<div class="groups">'+categories.map(g=>'<button data-group="'+g+'" aria-pressed="'+(g===group)+'">'+tr(g)+'</button>').join('')+'</div>':'')+
  '<div class="products'+(shop?' shop':'')+'"></div></div>';
  if(!shop)$('#storeAll').onclick=()=>storeInCabinet(state.items.filter(m=>m.active),true);
  if(shop){
   const search=$('.search input');search.value=query;
   search.oninput=()=>{query=search.value;showProducts()};
+  const picker=$('.shopCategory');picker.value=group;
+  picker.onchange=()=>$('.groups [data-group="'+picker.value+'"]').click();
   for(const button of all('[data-group]'))button.onclick=()=>{
-   group=button.dataset.group;
+   group=picker.value=button.dataset.group;
    for(const g of all('[data-group]'))g.setAttribute('aria-pressed',String(g===button));
    showProducts();
   };
@@ -48,6 +68,7 @@ function showProducts(){
  const shop=tab==='store',items=shop?instrumentCatalog.getAll()
   .filter(t=>group==='all'||group===t.group)
   .filter(({id,name,description,category})=>normalize(name+' '+description+' '+category+' '+words[id][1]+(id==='soundModule'?' midi soundfont piano guitar strings sampler gm':id==='miniKeys'?' tastiera keyboard piano':'')).includes(normalize(query.trim())))
+  .sort((a,b)=>shopRank(a.id)-shopRank(b.id))
   .map(({id})=>({type:id,inputs:inputCount(id)})):state.items.slice().sort((a,b)=>a.active-b.active);
  $('.count').textContent=items.length;
  $('.products').innerHTML=items.map(m=>{
@@ -55,7 +76,7 @@ function showProducts(){
   const badge='<span class="badge" style="--tone:'+variable(shop?t.tone:tone(m))+'">'+icon(t.ic)+'</span>';
   if(shop&&locked)return '<article class="product proLocked" data-product="'+m.type+'"><div class="productTitle">'+badge+'<h2>'+t.label+'</h2>'+proBadge()+'</div><p>'+(m.type==='verbPro'?t.desc:tr('proTapeDescription'))+'</p>'+proChoices('tapePro')+'</article>';
   const grip=locked?'<span class="grip"></span>':'<span class="grip" title="'+tr('dragHere')+'">'+icon('GripVertical')+'</span>';
-  if(shop)return '<article class="product" data-product="'+m.type+'"><div class="productTitle">'+grip+badge+'<h2>'+t.label+'</h2></div><p>'+t.desc+'</p>'+
+  if(shop)return '<article class="product" data-product="'+m.type+'"><div class="productTitle">'+grip+badge+'<h2>'+t.label+'</h2>'+starButton(t,m.type)+'</div><p>'+t.desc+'</p>'+
    '<div class="buyRow">'+(t.maxPorts?inputPicker(m.type+'Count',m.inputs,t.maxPorts,portSide(m)):'<span class="kind">'+(studioAccess.enabled()?studioAccess.isProItem(m)?proBadge():tr('proIncluded'):tr(t.group))+'</span>')+
    '<button class="primary" data-buy="'+m.type+'" '+(cost>state.cash?'disabled':'')+'>'+addLabel(cost)+'</button></div></article>';
   const placeButton=locked?'<button class="secondary" data-view-pro="tapePro">'+tr('proView')+'</button>':
@@ -63,6 +84,13 @@ function showProducts(){
   return '<div class="row'+(locked?' proLocked':'')+'" data-owned="'+m.id+'">'+grip+badge+'<div class="info"><h2>'+moduleName(m)+' '+renameButton(m,true)+'</h2><p>'+(m.alias?defaultName(m)+' · ':'')+tr(m.active?'on':'off')+costLabel(cost)+(locked?' · '+tr('proRequired'):'')+'</p></div><div class="actions">'+
    placeButton+'<button class="secondary" data-sell="'+id+'">'+sellLabel(m)+'</button></div></div>';
  }).join('')+(!items.length?'<p>'+tr(shop?'none':'nothing')+'</p>':'');
+ // Apply new ranks on the next list render so the card stays under the pointer.
+ if(shop)for(const star of all('[data-star]'))star.onclick=()=>{
+  const id=star.dataset.star;
+  if(!shopStars.delete(id))shopStars.add(id);
+  star.setAttribute('aria-pressed',String(shopStars.has(id)));
+  try{localStorage.setItem('pm.shop.stars',JSON.stringify([...shopStars]))}catch{}
+ };
  if(shop)for(const pick of all('.products .inputPicker select'))pick.onchange=()=>{
   const b=pick.closest('article').querySelector('[data-buy]'),id=b.dataset.buy;
   shopInputs.set(id,+pick.value);

@@ -69,18 +69,24 @@ function cabinetList(items,point){
  })).sort((a,b)=>a.label.localeCompare(b.label));
 }
 function shopShortcuts(point){
- const product=(id,count=2)=>{
-  const priceTag=deskCost(price({type:id,inputs:count})),locked=lockedInstrument({type:id});
-  return {icon:types[id].ic,label:id==='mix'?count+' '+tr('inputs'):types[id].label,
+ const product=id=>{
+  const priceTag=deskCost(price({type:id})),locked=lockedInstrument({type:id});
+  return {icon:types[id].ic,label:types[id].label,
    note:locked?'Pro':priceTag?formatCredits(priceTag):'',disabled:!locked&&state.cash<priceTag,
-   run:()=>buy(id,point,null,count)};
+   run:()=>buy(id,point)};
  };
- const category=(label,ic,ids)=>({label:tr(label),icon:ic,children:ids.map(id=>product(id))});
+ const open={icon:'ShoppingBag',label:tr('openShop'),run:()=>{
+  group='all';query='';setTab('store',false,{preserveView:true});
+ }};
+ // Leave room for Back and Open shop even in the longest submenu.
+ const category=(label,ic,ids)=>({label:tr(label),icon:ic,children:[...ids.map(product),null,open]});
  return [
+  category('quickRhythm','Drum',['seq','drumMachine','drums','drumKit','rhythmPulse','interplay']),
   category('noteSources','Music',['generator','generatorLive','miniKeys']),
   category('soundEngines','AudioWaveform',['soundModule','osc','fm','unison','bass']),
-  category('quickEffects','Waves',['filter',...registry.ids.filter(id=>id!=='filter'&&['filters','fx'].includes(types[id].group))]),
-  {label:types.mix.label,icon:'SlidersVertical',children:channels.slice(1).map((_,i)=>product('mix',i+2))}
+  category('sampling','Radio',['tapeDeck','sampler','samplePlayer']),
+  category('quickEffects','Waves',['filter','echo','verb','chorus','tape','vinyl']),
+  null,open
  ];
 }
 function deskActions(point){

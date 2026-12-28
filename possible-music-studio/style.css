@@ -1240,3 +1240,17 @@ header .deck label{margin-right:8px}
 .printTray .fragment{width:53%;flex:none;box-shadow:0 2px 3px #0002}
 .printTray:has(.fragment){touch-action:none;cursor:grab;user-select:none;-webkit-user-select:none}
 .printTray>span{display:flex;align-items:center;gap:5px;font-size:13px;font-weight:650;color:var(--dim)}
+.productTitle .shopStar{margin-left:auto;flex:none;width:34px;height:34px;padding:0;border-radius:8px;color:var(--dim)}
+.shopStar:hover{background:var(--well)}
+.shopStar[aria-pressed=true] .ico{fill:#ffda62;stroke:#966800}
+.shopFilters{display:contents}
+.categoryPicker{display:none}
+@media(max-width:800px){
+ main.docked:has(.shopFilters){--panel:max(44%,min(326px,65%))}
+ .docked .categoryPicker{display:flex;align-items:center;position:relative;min-width:0}
+ .docked .categoryPicker svg{pointer-events:none;position:absolute;right:9px;width:15px}
+ .docked .shopFilters{display:grid;grid-template-columns:1.2fr 1fr;gap:7px;margin:6px 0 10px}
+ .docked .shopFilters .search{margin:0;min-width:0;padding:0 9px;gap:5px;font-size:.86rem}
+ .docked .shopCategory{display:block;width:100%;min-width:0;height:39px;background:var(--face);color:var(--ink);border:1px solid var(--line);border-radius:11px;padding:0 26px 0 9px;font-size:.86rem}
+ .docked .groups{display:none}
+}

@@ -290,9 +290,9 @@ function playerFace(m){
  mediaSelect('mode',tr('playbackMode'),d.mode,tr('sampleModes').split('|'))+'</label></div>'+
  '<div class="transportRow">'+knob(m,'level')+mediaKey('reverse',tr('mediaReverse'),'mediaReverse','aria-pressed="'+d.reverse+'"')+'</div></div>';
 }
-module('tapeDeck','utility','Radio',{},{tone:'orange',ports:{in:[0,82.5],send:[100,82.5]}});
-module('sampler','utility','AudioWaveform',{},{tone:'violet',ports:{in:[0,42],send:[100,42]}});
-module('samplePlayer','source','AudioWaveform',{level:75},{tone:'violet',ports:{notes:[0,47],level:[0,81],send:[100,47]}});
+module('tapeDeck','utility','Radio',{},{group:'sampling',tone:'orange',ports:{in:[0,82.5],send:[100,82.5]}});
+module('sampler','utility','AudioWaveform',{},{group:'sampling',tone:'violet',ports:{in:[0,42],send:[100,42]}});
+module('samplePlayer','source','AudioWaveform',{level:75},{group:'sampling',tone:'violet',ports:{notes:[0,47],level:[0,81],send:[100,47]}});
 musicTypes.set('tapeDeck',{signal:'audio',create:()=>({position:0,speed:1,reverse:false,loop:0}),
  read:v=>({position:mediaNumber(v.position,0,10),speed:readInt(Math.round(v.speed*10),1,20)/10,reverse:v.reverse===true,loop:readInt(v.loop,0,2)}),
  size:()=>[366,468],face:deckFace,build:buildRecorder});
