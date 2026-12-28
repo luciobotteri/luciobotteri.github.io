@@ -96,6 +96,7 @@ function generateNow(g,robot=false,record=true){
  if(g.mode==='mute')return notice(tr('mute'));
  const output=generateOutput(g.music);
  if(!output)return notice(tr(g.music.recipe.weights?'noWeights':'badRecipe'));
+ if(!robot)studioMetrics.instrument('generate',g.type);
  redrawMusic(g);
  let changed=false;
  for(const m of targetsOf(g)){

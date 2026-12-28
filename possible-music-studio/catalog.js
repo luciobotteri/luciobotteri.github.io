@@ -76,7 +76,7 @@ function buy(type,drop=null,wireId=null,count=inputCount(type)){
  if(type==='drumMachine')return buyMachine(drop);
  const n=1+Math.max(0,...definitions(state.items).filter(i=>i.type===type).map(i=>i.n));
  const m=factory.purchase(state.next++,type,n,count);
- m.active=false;state.items.push(m);state.cash-=cost;
+ m.active=false;state.items.push(m);state.cash-=cost;studioMetrics.instrument('purchase',type);
  if(studioAccess.enabled())return place(m,drop,wireId);
  if(drop){place(m,drop,wireId);notice(displayName(m) +' · −'+formatCredits(cost));return}
  save();catalog();

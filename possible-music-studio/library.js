@@ -23,9 +23,9 @@ async function exportProject(name=sessionStore.current()?.title||guestProjectNam
   const a=document.createElement('a');a.href=URL.createObjectURL(file);
   a.download=name.replace(/[^\p{L}\p{N} _.-]/gu,'_').slice(0,80)+'.pms';
   document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),30000);
-  notice(tr("checkFile"),5000);
+  studioMetrics.milestone('file_requested');notice(tr("checkFile"),5000);
   return true;
- }catch{notice(tr('badFile'));return false}
+ }catch{studioMetrics.problem('export');notice(tr('badFile'));return false}
 }
 async function readProjectText(file){
  if(file.size>maxProjectBytes+65536)throw Error('size');
@@ -130,7 +130,7 @@ function importFile(m,dropped,welcome){
    if(welcome){
     if(!modal.open||!welcome.isConnected||user)return;
     if(!patch)throw Error('session required');
-    modal.close();guestProjectName=title;sessionStore.openGuest(patch);return;
+    studioMetrics.milestone('file_opened');modal.close();guestProjectName=title;sessionStore.openGuest(patch);return;
    }
    if(clip&&!user)return canKeep();
    if(patch&&m||clip&&m&&clip.kind!==m.type)throw Error('kind');
@@ -139,12 +139,13 @@ function importFile(m,dropped,welcome){
    $('#acceptPM').onclick=()=>{
     if(user!==sessionStore.user()||state!==original)return;
     modal.close();
+    if(patch)studioMetrics.milestone('file_opened');
     if(!user){guestProjectName=title;sessionStore.openGuest(patch);return}
     sessionStore.addRecord(title,patch||sessionStore.storedClip(clip));
     if(clip){if(m)applyClip(clip,m);else phraseLibrary()}
    };
   }catch{
-   if(welcome)return welcomeError(welcome);
+   studioMetrics.problem('import');if(welcome)return welcomeError(welcome);
    dialog(tr('importStudioFile'),'<p>'+tr('badFile')+'</p>');
   }
  };

@@ -137,7 +137,7 @@
    const values=new FormData(e.target);
    const email=values.get('email')?.trim(),password=values.get('password');
    if(register)request(()=>claim(profileData(values),()=>client.auth.signUp({email,password,options:{emailRedirectTo:home,data:profileData(values)}})),data=>{
-     if(!data.session){e.target.reset();showMessage('verifyMail')}
+     studioMetrics.milestone('signup_requested');if(!data.session){e.target.reset();showMessage('verifyMail')}
    });
    if(login)request(()=>client.auth.signInWithPassword({email,password}));
    if(recover)request(()=>client.auth.resetPasswordForEmail(email,{redirectTo:home}),()=>showMessage('verifyMail'));

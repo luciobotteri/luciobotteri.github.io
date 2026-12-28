@@ -321,6 +321,7 @@ const sessionStore=(()=>{
    sessionStorage.removeItem(key);
    const {title,patch}=importDocument(JSON.parse(raw));
    if(!patch)throw Error('session');
+   studioMetrics.milestone('workshop_copy');
    if(book.user)addRecord(title,patch);
    else{guestProjectName=title;activate(null,patch)}
    return true;
@@ -335,17 +336,18 @@ const sessionStore=(()=>{
   if(preview)history.replaceState(null,'',location.pathname+location.search);
   try{if(!preview&&localStorage.getItem(seen))return powerOnOpen()}catch{}
   dialog('<span class="brandText">Possible Music <span>Studio</span></span>','<section id="welcome"><button id="openStarter">'+icon('FolderOpen')+'<strong>'+tr('haveSession')+'</strong><span>'+tr('dropSession')+'</span></button>'+
-   '<p role="alert" hidden></p><h3>'+tr('startIdea')+'</h3>'+starterCards(true)+
+   '<p role="alert" hidden></p><h3>'+tr('startIdea')+'</h3>'+starterCards(true)+studioMetrics.option(true)+
    '<footer><span>'+tr('guestLocal')+'</span><button data-files="login">'+tr('signIn')+'</button></footer></section>');
   const mark=$('.brand img').cloneNode();mark.width=50;
   $('#modalName').before(mark);
+  studioMetrics.bind();
   const panel=$('#welcome'),drop=$('#openStarter');
   function remember(){if(!modal.open&&!book.user)powerOnOpen();try{localStorage.setItem(seen,'1')}catch{}}
   modal.addEventListener('close',remember,{once:true});
   panel.onclick=e=>{
    const start=e.target.closest('[data-start]');
    if(start){
-    const patch=starterPatch(start.dataset.start);
+    const patch=starterPatch(start.dataset.start);studioMetrics.template(start.dataset.start);
     modal.close();guestProjectName=start.querySelector('strong').textContent;activate(null,patch);
    }
   };
@@ -365,7 +367,7 @@ const sessionStore=(()=>{
   $('#sessionEdit').onsubmit=e=>{
    e.preventDefault();
    const title=$('#sessionName').value.trim();if(!title)return;
-   const patch=starterPatch(new FormData(e.target).get('starter'));
+   const kind=new FormData(e.target).get('starter'),patch=starterPatch(kind);studioMetrics.template(kind);
    modal.close();
    if(book.user)addRecord(title,patch);
    else{guestProjectName=title;activate(null,patch)}
@@ -444,7 +446,7 @@ const sessionStore=(()=>{
    }
    fork(row);return;
   }
-  row.revision=data.revision;
+  row.revision=data.revision;studioMetrics.milestone('cloud_write');
   if(row.change===change){row.dirty=false;row.stamp=Date.parse(data.updated_at)}
  }
  async function synchronize(b){
@@ -504,6 +506,7 @@ const sessionStore=(()=>{
   if(b.running){b.again=true;return b.running}
   clearTimeout(timer);deadline=0;
   b.running=synchronize(b).catch(()=>{
+   studioMetrics.problem('sync');
    if(book!==b)return;
    b.phase='offlinePending';paintHeader();
    clearTimeout(timer);timer=setTimeout(sync,30000);

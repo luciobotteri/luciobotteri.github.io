@@ -134,7 +134,7 @@ function buildSoundModule({ctx,item,n,gain,clock}){
    if(dead||revision!==rev)return;
    console.warn('Sound Module',e);
    if(voice){bankRetries.set(item,id);item.music.bank=voice.id;save();redrawMusic(item)}
-   if(!clock.offline)reportBank(item,'bankError');
+   if(!clock.offline){studioMetrics.problem('bank');reportBank(item,'bankError')}
   }
  }
  n.playNote=play;n.custom.tune=setup;n.custom.program=setup;n.custom.bank=load;

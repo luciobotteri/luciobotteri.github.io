@@ -208,12 +208,13 @@ function start(){
   if(!lesson)return;
   try{
    sessionStorage.setItem('pm.workshop.copy',JSON.stringify(api.studioCopy(lesson.name)));
-   api.silence();location.assign('../#workshop-copy');
+   studioMetrics.trial('transfer',lesson);api.silence();location.assign('../#workshop-copy');
   }catch{alert('Could not open this copy. Allow temporary tab storage and try again.')}
  };
  $('#listen').disabled=false;
  $('#listen').onclick=()=>api.listen();
  frame.contentWindow.addEventListener('rehearsal',e=>{
+  if(e.detail===true)studioMetrics.trial('listen',lesson);
   $('#listen').textContent=e.detail==='loading'?'■ Attendi…':e.detail?'■ Ferma':'▶ Ascolta';
   $('#listen').setAttribute('aria-pressed',String(!!e.detail));
  });

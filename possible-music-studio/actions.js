@@ -49,6 +49,7 @@ function performAction(m,k,v,robot=false){
  if(!robot&&k!=='mode'&&m?.type!=='rack'&&lockedInstrument(m))return false;
  const rule=deskAction(m,k);
  if(!validAction(rule,v))return false;
+ if(!robot&&k!=='generate')studioMetrics.instrument('edit',m.type);
  if(rule.musical)return performMusic(m,k,v,rule,robot);
  if(k==='running'||k==='reset'){setTransport(m,k,v);return true}
  writeAction(m,k,v);

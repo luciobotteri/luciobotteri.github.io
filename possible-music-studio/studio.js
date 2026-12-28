@@ -265,7 +265,7 @@ async function toggleAudio(auto=false){
    if(auto!==true&&!hasConnectedOutput())notice(tr('noout'));
    requestAnimationFrame(animate);
   }
- }catch(e){console.error(e);notice(tr('noaudio'))}
+ }catch(e){studioMetrics.problem('audio');console.error(e);notice(tr('noaudio'))}
  finally{b.disabled=false;audioLabel();transportView()}
 }
 $('#audio').onclick=toggleAudio;
@@ -288,6 +288,7 @@ function paint(){
   const data=sound.graph&&sound.read(+meter.dataset.id);
   let peak=0;
   if(data)for(const v of data)peak=Math.max(peak,Math.abs(v));
+  if(peak>.0001&&!sound.muted)studioMetrics.output();
   const value=peak?clamp(1+20*Math.log10(peak)/48,0,1):0;
   meter.style.setProperty('--lev',Math.round(value*16)*6.25+'%');
  }
@@ -371,6 +372,7 @@ function insertOnCable(m,id){
  if(!plan)return;
  state.next++;
  state.links.splice(index,1,plan.first,plan.last);
+ studioMetrics.instrument('insert',m.type);
  return plan.first.id;
 }
 function place(m,drop=null,wireId=null){
@@ -399,6 +401,7 @@ function place(m,drop=null,wireId=null){
     if(point)move(m,...point);
    }
   m.active=true;settleDesk([m]);
+  if(!reposition)studioMetrics.instrument('place',m.type);
   if(m.type==='soundModule'&&!sound.graph&&!reposition)primeBank(m);
  }
  const feed=wireId&&insertOnCable(m,wireId);
@@ -712,6 +715,7 @@ function connect(a,b){
  const existing=state.links.find(l=>l.from===from&&l.to===to&&l.port===port&&(l.source||"send")===a.k);
  if(existing)return editLink(existing);
  const issue=connectionIssue(a,b);
+ studioMetrics.cable(a,b,issue);
  if(issue)return notice(tr(issue));
  const item={id:state.next++,from,to,port,depth:modKey(port)==='freq'?2:50};
  if(a.k!=='send')item.source=a.k;
@@ -836,12 +840,13 @@ $('#settings').onclick=()=>{
  dialog(tr('settings'),'<div class="preferences"><label>'+icon('Globe')+tr('language')+'<select id="lang">'+languagesMenu+'</select></label>'+
  '<label>'+icon('Sun')+tr('appearance')+'<select id="theme">'+themeMenu+'</select></label></div><hr><label class="checkRow"><input id="startPowered" type="checkbox"> '+tr('startPowered')+'</label>'+
  '<label class="checkRow"><input id="keepAwake" type="checkbox" aria-describedby="awakeStatus"> '+tr('keepAwake')+'</label><small id="awakeStatus" role="status"></small><label class="checkRow"><input id="pushLive" type="checkbox"> '+tr('pushLive')+'</label><p>'+tr('dragHelp')+'</p>'+
- '<label class="checkRow"><input id="warnCabinet" type="checkbox"> '+tr('showWarning')+'</label>'+installHelp()+'<div class="actions"><button class="primary" data-close>'+tr('close')+'</button></div>');
+ '<label class="checkRow"><input id="warnCabinet" type="checkbox"> '+tr('showWarning')+'</label>'+studioMetrics.option()+installHelp()+'<div class="actions"><button class="primary" data-close>'+tr('close')+'</button></div>');
+ studioMetrics.bind();
  $('#lang').onchange=e=>{
-  query='';setLocale(e.target.value);refresh();sessionStore.paintHeader();sessionStore.savePreferences();
+  query='';setLocale(e.target.value);studioMetrics.preferences();refresh();sessionStore.paintHeader();sessionStore.savePreferences();
   $('#settings').onclick();$('#lang').focus();
  };
- $('#theme').onchange=e=>{setTheme(e.target.value);sessionStore.savePreferences()};
+ $('#theme').onchange=e=>{setTheme(e.target.value);studioMetrics.preferences();sessionStore.savePreferences()};
  screenAwake.bind();
  $('#startPowered').checked=startPowered;
  $('#startPowered').onchange=e=>{
