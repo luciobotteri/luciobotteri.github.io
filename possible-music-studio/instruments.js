@@ -20,7 +20,7 @@ function instrumentRegistry(ctx,host,state){
     const sources=[],p=item.p;
     const n={item,bindings:{},params:{},ins:{},voices:[],transforms:{},custom:{},after:{},sources};
     if(musicTypes.has(item.type)){
-      musicTypes.get(item.type).build?.({ctx,item,n,gain,clock,sources});
+      musicTypes.get(item.type).build?.({ctx,item,n,gain,clock,sources,silent,project:state});
     }else if(item.type==='osc'||item.type==='lfo'){
       const pitch=item.type==='osc'?'freq':'rate';
       n.out=gain(p.level/100);

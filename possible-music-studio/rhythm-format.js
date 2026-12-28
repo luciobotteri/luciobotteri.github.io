@@ -50,6 +50,7 @@ function encodeRecord(patch){
  return {...project,items:patch.items.map(item=>{
   // Version 2 readers before the unified desk expect a second pair.
   const m={...item,cx:item.x,cy:item.y};
+  mediaClocks.get(item)?.snapshot(m);
   if(m.type==='rack')return encodeRecord(m);
   if(m.type!=='drums')return m;
   return {...m,music:{...m.music,loops:m.music.loops.map(encodeClip)}};

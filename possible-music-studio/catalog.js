@@ -70,12 +70,15 @@ function showProducts(){
   b.textContent=addLabel(cost);b.disabled=state.cash<deskCost(cost);
  };
 }
-function buy(type,drop=null,wireId=null,count=inputCount(type)){
+function buy(type,drop=null,wireId=null,count=inputCount(type),shell){
+ if(['tapeDeck','sampler'].includes(type)&&definitions(state.items).some(m=>m.type===type))return notice(tr('oneRecorder'));
+ if(type==='tapeDeck'&&shell===undefined)return chooseTape(i=>buy(type,drop,wireId,count,i));
  if(lockedInstrument({type}))return studioAccess.offer('tapePro');
- const cost=deskCost(price({type,inputs:count}));if(state.cash<cost)return;
+ const cost=deskCost(price({type,inputs:count,shell}));if(state.cash<cost)return;
  if(type==='drumMachine')return buyMachine(drop);
  const n=1+Math.max(0,...definitions(state.items).filter(i=>i.type===type).map(i=>i.n));
  const m=factory.purchase(state.next++,type,n,count);
+ if(type==='tapeDeck')m.shell=shell;
  m.active=false;state.items.push(m);state.cash-=cost;studioMetrics.instrument('purchase',type);
  if(studioAccess.enabled())return place(m,drop,wireId);
  if(drop){place(m,drop,wireId);notice(displayName(m) +' · −'+formatCredits(cost));return}
@@ -88,12 +91,12 @@ function sell(m){
  const wires=state.links.filter(l=>l.to===m.id||l.from===m.id).length;
  const lost=actionLoss(definitions([m]),true);
  const summary=access?tr('proRemoveSummary',wires,lost):tr('refund',formatCredits(refund),formatCredits(state.cash+refund))+(m.active?' '+tr('disconnect'):'');
- dialog(title,'<p>'+summary+'</p>'+(lockedInstrument(m)||lost?backupButton():'')+
+ dialog(title,(definitions([m]).some(o=>o.pcm)?'<p>'+tr('loseRecording')+'</p>':'')+'<p>'+summary+'</p>'+(lockedInstrument(m)||lost?backupButton():'')+
   '<div class="actions"><button data-close class="secondary">'+tr('cancel')+'</button><button class="primary" data-confirm="'+m.id+'">'+sellLabel(m)+'</button></div>');
 }
 function confirmSale(m){
  if(!m)return;
- state.cash+=deskCost(pricing.resale(m));removeLinks(m.id);state.items=state.items.filter(i=>i!==m);
+ ejectMedia(m,true);state.cash+=deskCost(pricing.resale(m));removeLinks(m.id);state.items=state.items.filter(i=>i!==m);
  save();sound.sync();refresh();notice(studioAccess.enabled()?tr('proRemoved'):tr('sold',formatCredits(state.cash)));
 }
 function configure(m){
@@ -210,4 +213,19 @@ function initCatalogDrag(){
   if(catalogDrag?.id===e.pointerId)cancelCatalogDrag();
  });
  window.addEventListener('blur',cancelCatalogDrag);
+}
+function chooseTape(done){
+ const names=tr('tapeNames').split('|');
+ const cost=i=>deskCost(price({type:'tapeDeck',shell:i}));
+ const label=i=>names[i]+costLabel(cost(i));
+ dialog(tr('tapeDeck'),'<div id="shellPreview"></div><div class="shellChoice">'+names.map((name,i)=>
+  '<button aria-label="'+label(i)+'" data-shell="'+i+'">'+tapeArt(i)+'<small>'+formatCredits(cost(i))+'</small></button>').join('')+
+  '</div><div class="actions"><button class="secondary" data-close>'+tr('cancel')+'</button><button class="primary" id="takeTape"></button></div>');
+ function select(i){
+  $('#shellPreview').innerHTML=tapeArt(i)+'<strong>'+names[i]+'</strong>';
+  all('[data-shell]').forEach(b=>b.setAttribute('aria-pressed',String(+b.dataset.shell===i)));
+  const ok=$('#takeTape');ok.textContent=addLabel(cost(i));ok.disabled=state.cash<cost(i);
+  ok.onclick=()=>{modal.close();done(i)};
+ }
+ all('[data-shell]').forEach(b=>b.onclick=()=>select(+b.dataset.shell));select(0);
 }

@@ -437,6 +437,9 @@ var PMCore = (function(exports) {
 	}
 	// core/pricing.ts
 	var list = freeze({
+		tapeDeck: 40,
+		sampler: 28,
+		samplePlayer: 24,
 		phraseOutput: 12,
 		noteOutput: 12,
 		audioOutput: 12,
@@ -516,6 +519,18 @@ var PMCore = (function(exports) {
 			const components = id === "rack" ? config.items : parts(id);
 			if (components) return components.reduce((total, m) => total + price(m), 0);
 			if (!Object.hasOwn(prices, id)) throw Error("Missing price " + id);
+			if (id === "tapeDeck") return prices[id] + [
+				0,
+				0,
+				0,
+				4,
+				4,
+				8,
+				12,
+				16,
+				24,
+				12
+			][config.shell ?? 0];
 			const selector = /^(audio|phrase|note)(Selector|Output)$/.test(id);
 			if (id !== "mix" && !selector) return prices[id];
 			const n = config.outputs ?? config.inputs ?? 2;

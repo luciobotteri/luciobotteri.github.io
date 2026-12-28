@@ -16,7 +16,8 @@ function decodeKit(value){
 }
 const defaultKitMix=()=>({volume:100,pan:0,mute:false});
 const kitKey=(kit,channel,key)=>kit.music.mapping[channel-1]??key;
-function buildKit({n,item,ctx,gain}){
+function buildKit({n,item,ctx,gain,project}){
+ const ringing=new Map();
  // Bind to the internal bus before the registry adds the mute switch.
  const bus=n.out=gain(.65);
  const channels=new Map();
@@ -40,7 +41,12 @@ function buildKit({n,item,ctx,gain}){
  n.strike=(event,key)=>{
   const path=voicePath(key,event.drum.pan);
   const voice=ctx.createBufferSource(),amp=gain(event.velocity/127);
-  voice.buffer=drumBuffer(ctx,key);voice.connect(amp).connect(path.level);
+  const slot=event.drum.channel-1,clip=mediaSlot(item,slot,project);
+  if(clip){
+   ringing.get(slot)?.stop(event.time);ringing.set(slot,voice);
+   voice.buffer=clipBuffer(ctx,clip);
+  }else voice.buffer=drumBuffer(ctx,key);
+  voice.connect(amp).connect(path.level);
   voice.onended=()=>{voice.disconnect();amp.disconnect()};
   voice.start(event.time);
   return ()=>{voice.stop();voice.disconnect()};
@@ -79,7 +85,7 @@ function kitRows(m){
  const rows=kitPhrase(m)?.rows||[],mask=directMask(m);
  return m.music.mapping.map((_,i)=>{
   const row=rows.find(r=>r.channel===i+1);
-  return {channel:i+1,direct:!!(mask&(1<<i)),key:kitKey(m,i+1,row?.key??(mask&(1<<i)?directKeys[i]:null)),row};
+  return {channel:i+1,direct:!!(mask&(1<<i)),key:kitKey(m,i+1,row?.key??(mask&(1<<i)||mediaSlot(m,i)?directKeys[i]:null)),row};
  });
 }
 function kitFace(m){
@@ -89,7 +95,7 @@ function kitFace(m){
    const voice=m.music.voices[key],name=key===null?'—':kitName(key);
    const desc=escapeName((row?.label||tr('channel')+' '+channel)+' · '+name);
    return '<div class="pmVoice"><span class="pmCh" style="color:'+(direct?'var(--tone)':'')+'">'+(direct?'↯':'')+channel+'</span>'+
-    editButton('assign',escapeName(name),desc,'data-ch="'+channel+'"')+
+    clipSocket(m,channel-1,editButton('assign',escapeName(name),desc,'data-ch="'+channel+'"'))+
     editButton('voiceMix',key===null?'—':(voice?.volume??100)+'%',tr('volume')+' · '+tr('pan'),'data-ch="'+channel+'" '+(key===null?'disabled':''))+
     editButton('muteVoice','M',tr('mute')+' · '+name,'data-ch="'+channel+'" aria-pressed="'+!!voice?.mute+'" '+(key===null?'disabled':''))+'</div>';
   }).join('')+'</div>';

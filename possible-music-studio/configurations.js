@@ -12,7 +12,7 @@ function settingsKey(m){
  return m.items?JSON.stringify(shape(m)):shape(m);
 }
 function supportsSettings(m){
- return !['scope','spectrum'].includes(m.type)&&(m.type==='rack'||!!m.music||Object.keys(m.p).length>0);
+ return !['scope','spectrum','sampler'].includes(m.type)&&(m.type==='rack'||!!m.music||Object.keys(m.p).length>0);
 }
 function getSettings(m){
  const name=m.type==='rack'?m.configName:m.alias;
@@ -55,7 +55,11 @@ function installSettings(m,data,live){
  if(m.type==='mix'){m.strips=mixStrips(m,data.strips||{});if(live)sound.update(m.id,'strips')}
  const prev={...m.p};Object.assign(m.p,data.params);
  if(m.type==='miniKeys')releaseKeyboard(m);
- if(m.music)m.music=structuredClone(data.content);
+ if(m.type==='sampler')return; // A selection always describes its own take.
+ if(m.type==='tapeDeck'){
+  const c=mediaClocks.get(m);c?.finish();
+  m.music={...data.content,position:m.music.position};c?.restore();
+ }else if(m.music)m.music=structuredClone(data.content);
  if(!live)return;
  for(const k of Object.keys(m.p))if(m.p[k]!==prev[k])sound.update(m.id,k,m.p[k]);
  if(m.type==='soundModule')for(const k of ['bank','program'])sound.update(m.id,k,m.music[k]);
@@ -109,6 +113,8 @@ function factorySettings(m){
  return m.items?m.defaultConfig:getSettings(factory.purchase(m.id,m.type,m.n,portCount(m)));
 }
 function resetForStorage(m,settings=factorySettings(m)){
+ ejectMedia(m);
+ for(const child of definitions([m]))if(child.type==='sampler')child.music={start:0,end:0};
  removeLinks(m.id);m.active=false;
  installSettings(m,checkedSettings(m,settings),false);
  for(const child of definitions([m])){delete child.mode;delete child.paused}

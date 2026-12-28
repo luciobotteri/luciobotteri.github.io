@@ -189,6 +189,7 @@ const sessionStore=(()=>{
   row.patch=state;changed(row);
  }
  function activate(row,guest,start=true){
+  for(const m of definitions(state.items))mediaClocks.get(m)?.finish();
   endKeyboardAudio();computerKeys=null;
   if(sound.graph){sound.stop();audioLabel()}
   drag=null;pointers.clear();cancelCatalogDrag();
@@ -390,7 +391,12 @@ const sessionStore=(()=>{
   const input=$('#sessionName');input.value=((current()?.title||guestProjectName||tr('untitled')).slice(0,66)+' · '+tr('copyName')).slice(0,80);input.select();
   $('#sessionEdit').onsubmit=async e=>{
    e.preventDefault();const title=input.value.trim();if(!title)return;
-   if(book.user){modal.close();addRecord(title,structuredClone(state));sync()}
+   if(book.user){
+    modal.close();
+    // Activating the copy stops the old graph. Commit its last frames before cloning.
+    for(const m of definitions(state.items))mediaClocks.get(m)?.finish();
+    addRecord(title,structuredClone(state));sync();
+   }
    else if(await exportProject(title)){guestProjectName=title;paintHeader();modal.close()}
   };
  }

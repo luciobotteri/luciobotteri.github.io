@@ -72,6 +72,7 @@ async function listen(){
   if(version!==serial)return;
   if(state.items.some(m=>bankStatus.get(m)==='bankError'))throw Error('SoundFont');
   reportPlayback(true);
+  if(['tapeDeck','sampler'].includes(trial.main?.type))mediaClocks.get(trial.main)?.play();
   if(trial.main?.type==='miniKeys'){
    const base=12*(trial.main.music.octave+1);
    [0,4,7].forEach((n,i)=>setTimeout(()=>{

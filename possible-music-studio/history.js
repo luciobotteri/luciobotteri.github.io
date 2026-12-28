@@ -5,7 +5,7 @@
 const deskHistory=(()=>{
  const back=[],forward=[],limit=16*1024*1024;
  let base,reference,baselineItems,owner,pointer,pending=false,bytes=0;
- const model=()=>({items:state.items,links:state.links,cash:state.cash,next:state.next,bpm:state.bpm,automation:state.automation,repeats:state.repeats});
+ const model=()=>({items:state.items,fragments:state.fragments,links:state.links,cash:state.cash,next:state.next,bpm:state.bpm,automation:state.automation,repeats:state.repeats});
  function diff(a,b,path,out){
   if(Object.is(a,b))return;
   if(a&&b&&typeof a==='object'&&typeof b==='object'&&Array.isArray(a)===Array.isArray(b)){
@@ -67,12 +67,30 @@ const deskHistory=(()=>{
  function replay(redo=false){
   if(owner!==state)return reset();
   if(drag||pointer!=null)return;
+  for(const m of definitions(state.items)){
+   const c=mediaClocks.get(m);
+   if(c?.mode==='record'||c?.mode==='arming')return;
+  }
   const src=redo?forward:back,dest=redo?back:forward,entry=src.pop();
   if(!entry)return;
   dest.push(entry);
   if(modal.open)modal.close();
   choose(null);clearSelection();
   const live=new Map(definitions(state.items).map(m=>[m.id,m]));
+  const affected=new Set(),slots=new Set();
+  for(const {path,values} of entry.changes){
+   if(path[0]==='items'){
+    if(path.length===1||path.slice(2).includes('items')){
+     for(const m of live.values())affected.add(m.id);
+    }else if(path.length===2||['music','pcm','stored'].includes(path[2]))affected.add(state.items[path[1]]?.id);
+   }
+   if(path[0]==='fragments'){
+    if(path.length===1)for(const list of values)for(const f of list||[])slots.add(f.owner);
+    else if(path[2]==='owner')for(const id of values)slots.add(id);
+    else if(path[2]==='pcm')slots.add(state.fragments[path[1]]?.owner);
+   }
+  }
+  for(const id of affected)mediaClocks.get(live.get(id))?.finish();
   const restore=copy=>{
    const old=live.get(copy.id);
    if(copy.items)copy.items=copy.items.map(restore);
@@ -88,6 +106,10 @@ const deskHistory=(()=>{
    const target=path.slice(0,-1).reduce((o,k)=>o[k],state),k=path.at(-1);
    const v=structuredClone(values[Number(redo)]);
    if(v===undefined)delete target[k];else target[k]=k==='items'?v.map(restore):v;
+  }
+  for(const m of definitions(state.items)){
+   if(affected.has(m.id))mediaClocks.get(m)?.restore();
+   if(m.type==='samplePlayer'&&(slots.has(m.id)||affected.has(m.id)))sound.graph?.nodes.get(m.id)?.silence();
   }
   while(inside()&&!definitions(state.items).includes(inside()))editors.pop();
   const simple=entry.changes.every(({path})=>['x','y','alias','defaultConfig','configName'].includes(path.at(-1)));

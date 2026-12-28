@@ -13,6 +13,21 @@ function listeningPatch(type,count,voice){
   return wire(m,voice==='soundModule'?add(voice):synth(),'notes');
  }
  switch(type){
+  case 'tapeDeck':case 'sampler':case 'samplePlayer':{
+   const hit=Float32Array.from({length:12000},(_,i)=>.55*Math.sin(i*.0576)*Math.exp(-i/2650));
+   if(type==='samplePlayer'){
+    project.fragments=[{id:1,owner:main.id,slot:0,name:'Bell',pcm:pcmWrite(hit)}];
+    wire(line(),main,'notes');hint='Try Reverse, then Loop and change Root.';
+   }else{
+    const tape=type==='tapeDeck',data=new Float32Array(mediaRate*(tape?10:4));
+    for(let i=0;i<8;i++)data.set(hit,i*12000);
+    main.pcm=pcmWrite(data);
+    if(!tape)main.music.end=.5;
+    wire(wire(line(),synth(),'notes'),main);
+    hint=tape?'Try Bounce and change speed. Record replaces the tape at the head.':'Move the selection, audition it or record a fresh take.';
+   }
+   break;
+  }
   case 'generator':{
    const seq=wire(main,add('seq'),'phrases');
    bankLoop(seq).notes=main.music.output.map(n=>({...n,locked:false}));

@@ -222,7 +222,8 @@ function initQuickActions(){
    box.style.top=clamp(e.clientY,6,innerHeight-box.offsetHeight-6)+'px';
    box.querySelector('button:enabled')?.focus({preventScroll:true});
   }
-  show(jack?portActions(endpoint(jack)):wire?cableActions(state.links.find(l=>l.id===+wire.dataset.link)):
+  const tile=e.target.closest('[data-frag]');
+  show(tile?fragmentActions(+tile.dataset.frag):jack?portActions(endpoint(jack)):wire?cableActions(state.links.find(l=>l.id===+wire.dataset.link)):
    el?unitActions(byId(el.dataset.id)):deskActions(canvasPoint(e)));
  }
 }

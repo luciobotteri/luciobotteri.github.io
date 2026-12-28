@@ -1172,3 +1172,71 @@ header .deck label{margin-right:8px}
 }
 
 .ahControls.grainPanel{grid-template-columns:repeat(3,1fr);row-gap:16px}
+
+/* Tape artwork is printed ink. Controls use the active desk theme. */
+.housing{color-scheme:only light;forced-color-adjust:none}
+.housing svg{display:block;width:100%;font-family:Arial,sans-serif}
+.housing .mono{font-family:monospace}
+.housing .serif{font-family:Georgia,serif;font-style:italic}
+#shellPreview{text-align:center}
+#shellPreview .housing{width:min(270px,100%);margin:12px auto}
+.shellChoice{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:5px;margin:12px 0}
+.shellChoice button{display:grid;gap:6px;padding:4px;min-width:0;height:auto}
+.shellChoice [aria-pressed=true]{box-shadow:inset 0 0 0 2px var(--blue)}
+.recording{gap:7px;grid-template-columns:100%}
+.transportRow{display:flex;align-items:center;justify-content:space-between;font-size:14px;gap:6px;min-width:0}
+.transportRow input{flex:1;min-width:0;accent-color:var(--tone)}
+.transportRow button,.transportRow select{background:var(--well);border-radius:8px;height:36px;font-size:14px;padding:0 10px}
+.transportRow b,.timeCode{font:13px monospace}
+.transportRow [aria-pressed=true]{background:var(--tone);color:var(--paper)}
+.transportRow [data-media=rec]{color:#e75050}
+.transportRow [data-media=rec][aria-pressed=true]{background:#d83c40;color:white}
+.transportRow [data-media]{touch-action:none;user-select:none;-webkit-touch-callout:none}
+.tapeTrack,.sampleWave{position:relative;height:9px;background:#303846}
+.tapeTrack canvas,.sampleWave canvas,.trimPreview canvas{height:100%;width:100%;color:var(--tone)}
+.tapeTrack i{position:absolute;background:var(--orange);width:3px;top:-3px;bottom:-3px}
+.sampleWave{height:98px;background:var(--well);touch-action:none;overflow:hidden}
+.sampleWave i{position:absolute;inset-block:0;pointer-events:none;background:color-mix(in srgb,var(--tone) 16%,transparent);border-inline:3px solid var(--tone)}
+.trimPreview{display:flex;align-items:center;justify-content:space-between;width:100%;color:var(--dim)}
+.trimPreview canvas{width:53%;height:34px}
+.trimPreview b{font:13px monospace}
+.clipSocket{min-width:0}
+.recording .clipSocket{border:1px dashed var(--line);border-radius:8px;display:grid;place-items:center;min-height:67px;color:var(--dim)}
+.clipSocket.clipOver{outline:3px solid var(--tone);border-radius:7px}
+.clipSocket button{width:100%}
+.fragment,.pmVoice .fragment{background:var(--face);color:var(--ink);border:1px solid var(--clip);border-radius:9px;padding:6px;display:grid;grid-template-columns:1fr auto;align-items:center;gap:4px;cursor:grab;touch-action:none;-webkit-touch-callout:none;user-select:none;font-size:12px;min-width:0;height:65px}
+.fragment canvas{display:block;width:100%;height:30px;color:var(--clip);grid-column:1/-1;border-inline:2px solid currentColor}
+.fragment span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.fragment small{font-size:11px}
+.fragment.loose,.fragment.floating{position:absolute;width:105px;z-index:500;box-shadow:0 3px 6px #0002;transform:rotate(-1.6deg);pointer-events:auto}
+.fragment.floating{position:fixed;pointer-events:none;transform:translate(-50%,-50%) rotate(-7deg);z-index:9999}
+.pmVoice .fragment{height:30px;grid-template-columns:45% 1fr;padding:3px}
+.pmVoice .fragment canvas{grid-column:auto;height:20px}
+.pmVoice .fragment small{display:none}
+
+/* The desk scales as a unit. Transport buttons keep their hit areas in every state. */
+.recording [data-media] > span *{pointer-events:none}
+.recording [data-media] > span{pointer-events:none;display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+.recording .timeCode{white-space:nowrap;text-align:right;font-variant-numeric:tabular-nums}
+.recording .deckKeys{display:grid;grid-template-columns:repeat(4,54px) 76px}
+.recording .deckKeys button{padding:0}
+.recording .deckPorts{padding-inline:26px 34px}
+.deckPorts small{position:absolute;top:82.5%;transform:translateY(-50%);pointer-events:none;font:12px monospace}
+.deckPorts small:first-child{left:19px}
+.deckPorts small:last-child{right:19px}
+.recording .captureKeys{display:grid;grid-template-columns:84px 1fr 108px}
+.captureKeys .timeCode{text-align:center}
+.recording .trimRow{display:grid;grid-template-columns:28px 1fr 50px;gap:7px}
+.trimRow input{width:100%;margin:0}
+.trimRow b{text-align:right}
+.playerOptions{display:grid;grid-template-columns:94px 1fr;gap:12px}
+.playerOptions label{display:grid;gap:5px;min-width:0;color:var(--dim)}
+.playerFace .clipSocket{height:83px;padding:8px;grid-template-columns:minmax(0,1fr)}
+.recording button.fragment{height:65px;padding:7px 10px;grid-template-columns:minmax(0,1fr) auto;text-align:left}
+.recording button.fragment canvas{min-width:0}
+.recording .trimActions{display:grid;grid-template-columns:1fr 1fr 1.4fr;gap:10px}
+.trimActions [data-media=cut]:enabled{background:var(--tone);color:var(--paper)}
+.printTray{height:84px;display:flex;align-items:center;gap:18px;padding:8px 14px;overflow:hidden;border-radius:10px;background:var(--well);border:1px solid var(--line);box-shadow:inset 0 4px 0 #0002}
+.printTray .fragment{width:53%;flex:none;box-shadow:0 2px 3px #0002}
+.printTray:has(.fragment){touch-action:none;cursor:grab;user-select:none;-webkit-user-select:none}
+.printTray>span{display:flex;align-items:center;gap:5px;font-size:13px;font-weight:650;color:var(--dim)}

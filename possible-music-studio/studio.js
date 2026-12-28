@@ -131,6 +131,7 @@ function readPatch(raw){
  if(!Number.isSafeInteger(raw?.cash)||raw.cash<0||!Number.isSafeInteger(raw.next)||raw.next<=0)throw Error('state');
  raw=upgradeDrums(raw);
  const result={bpm:readInt(raw.bpm??120,1,300),cash:raw.cash,next:raw.next,...decode(raw,0)};
+ readMedia(raw,result);
  if(raw.automation!==undefined){
   const moments=readMoments(raw.automation,result.items);
   if(moments.length)result.automation=moments;
@@ -157,7 +158,7 @@ function save(){
 }
 const sound=new Sound(state,notice);
 initPlayableKeys();
-const size=m=>isEnv(m)&&attached(patch(),m)?mountedSize():dimensions(m);
+const size=m=>!m.type?[105,65]:isEnv(m)&&attached(patch(),m)?mountedSize():dimensions(m);
 const pos=m=>[m.x,m.y];
 function move(m,x,y){
  if(m.type==='rack'){
@@ -277,7 +278,7 @@ function animate(t){
  requestAnimationFrame(animate);
 }
 function paint(){
- sound.graph?.player?.reflect();clockDisplay();momentsPanel.tick();
+ paintMedia();sound.graph?.player?.reflect();clockDisplay();momentsPanel.tick();
  if($('#desk').hidden)return;
  const color=getComputedStyle(document.documentElement).getPropertyValue('--trace');
  for(const canvas of all('.screen canvas')){
@@ -328,6 +329,7 @@ function removeLinks(id){
  state.links=state.links.filter(l=>l.from!==id&&l.to!==id)}
 // Preview is purely visual. Resolve the ports again on release.
 function insertionPlan(m,link){
+ if(['sampler','tapeDeck'].includes(m.type))return; // Neither passes the input through.
  if(!link||inside()||link.dock||link.from===m.id||link.to===m.id)return;
  const from=byId(link.from),to=byId(link.to),source=link.source||'send';
  const ports=Object.keys(portMap(m));
@@ -543,7 +545,8 @@ function renderDesk(){
   const face=mount?dockedEnvelope(m,mount):'<div class="title"><span class="badge">'+icon(types[m.type].ic)+'</span><span class="caption" title="'+moduleName(m)+'">'+moduleName(m)+'</span>'+access+transportKeys(m)+quickMode(m)+'<button class="square" title="'+tr("manage")+" "+moduleName(m)+'" aria-label="'+tr("manage")+" "+moduleName(m)+'" data-menu>'+icon('Ellipsis')+'</button></div>'+contents(m);
   return '<article class="unit" data-mode="'+(m.mode||'')+'" id="m'+m.id+'" data-id="'+m.id+'" aria-label="'+moduleName(m)+'" style="--tone:'+variable(tone(m))+';left:'+x+'px;top:'+y+'px;width:'+w+'px;height:'+h+'px">' +face+ports(m)+'</article>';
  }).join('');
- momentsPanel.highlight();selectionUI();
+ if(!inside())rack.insertAdjacentHTML('beforeend',(state.fragments||[]).filter(f=>!f.owner).map(fragmentTile).join(''));
+ paintMedia();momentsPanel.highlight();selectionUI();
  focusTools();
  for(const m of visibleItems())if(m.type in filters)filterCurve(m);
  cables();paint();
@@ -640,7 +643,7 @@ function apply(){
  $('#zoom').textContent=Math.round(scene.z*100)+'%';
 }
 function fit(){
- const items=visibleItems();if(!items.length){scene={x:0,y:0,z:1};apply();return}
+ const items=visibleItems();if(!inside())items.push(...(state.fragments||[]).filter(f=>!f.owner));if(!items.length){scene={x:0,y:0,z:1};apply();return}
  const a=Math.min(...items.map(m=>pos(m)[0])),b=Math.min(...items.map(m=>pos(m)[1]));
  const w=Math.max(...items.map(m=>pos(m)[0]+size(m)[0]))-a,h=Math.max(...items.map(m=>pos(m)[1]+size(m)[1]))-b;
  const head=inside()?68:0;
@@ -788,7 +791,8 @@ function renameButton(m,compactButton=false){
  return '<button class="'+(compactButton?'square rename':'option')+'" data-rename="'+m.id+'" aria-label="'+label+'" title="'+label+'">'+icon('Pencil')+(compactButton?'':tr('rename'))+'</button>';
 }
 function menu(m){
- const switchOption=(selectorSignals.get(m.type)==='notes'?'<label class="checkRow"><input type="checkbox" id="transferHeld" '+(m.music.transferHeld?'checked':'')+'> '+tr('transferHeld')+'</label><p>'+tr('switchHint')+'</p>':'');
+ const erase=m.type==='tapeDeck'?'<button class="option danger" data-media="erase" data-recorder="'+m.id+'">'+tr('eraseTape')+'</button>':'';
+ const switchOption=erase+(selectorSignals.get(m.type)==='notes'?'<label class="checkRow"><input type="checkbox" id="transferHeld" '+(m.music.transferHeld?'checked':'')+'> '+tr('transferHeld')+'</label><p>'+tr('switchHint')+'</p>':'');
  function bindSettings(){
   configActions(m);
   const option=$('#transferHeld');
