@@ -278,7 +278,7 @@ function animate(t){
  requestAnimationFrame(animate);
 }
 function paint(){
- paintMedia();sound.graph?.player?.reflect();clockDisplay();momentsPanel.tick();
+ paintMedia();paintInputs();sound.graph?.player?.reflect();clockDisplay();momentsPanel.tick();
  if($('#desk').hidden)return;
  const color=getComputedStyle(document.documentElement).getPropertyValue('--trace');
  for(const canvas of all('.screen canvas')){

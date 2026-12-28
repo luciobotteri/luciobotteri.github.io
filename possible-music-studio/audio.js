@@ -199,6 +199,8 @@ class Sound {
   }
   async powerOff(){
     if(!this.powered)return;
+    for(const n of this.graph.nodes.values())n.capture?.closeAll();
+    paintInputs();
     await this.ctx.suspend();
     this.suspended=true;
     this.graph?.player?.reflect();

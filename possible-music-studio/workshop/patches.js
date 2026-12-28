@@ -13,6 +13,9 @@ function listeningPatch(type,count,voice){
   return wire(m,voice==='soundModule'?add(voice):synth(),'notes');
  }
  switch(type){
+  case 'audioInput':
+   hint='Use headphones. Press Listen, then enable Microphone, Computer or both. For Computer, share a different tab with audio.';
+   break;
   case 'tapeDeck':case 'sampler':case 'samplePlayer':{
    const hit=Float32Array.from({length:12000},(_,i)=>.55*Math.sin(i*.0576)*Math.exp(-i/2650));
    if(type==='samplePlayer'){

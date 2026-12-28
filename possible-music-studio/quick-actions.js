@@ -83,7 +83,7 @@ function shopShortcuts(point){
  return [
   category('quickRhythm','Drum',['seq','drumMachine','drums','drumKit','rhythmPulse','interplay']),
   category('noteSources','Music',['generator','generatorLive','miniKeys']),
-  category('soundEngines','AudioWaveform',['soundModule','osc','fm','unison','bass']),
+  category('soundEngines','AudioWaveform',['soundModule','osc','fm','unison','bass','audioInput']),
   category('sampling','Radio',['tapeDeck','sampler','samplePlayer']),
   category('quickEffects','Waves',['filter','echo','verb','chorus','tape','vinyl']),
   null,open

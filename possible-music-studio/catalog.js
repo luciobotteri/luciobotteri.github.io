@@ -1,7 +1,7 @@
 'use strict';
 let group='all',query='';
 // A shelf order for discovery. The registry still defines every product.
-const shopFirst=['drumMachine','seq','generator','generatorLive','soundModule','osc','mix','miniKeys',
+const shopFirst=['drumMachine','seq','generator','generatorLive','soundModule','osc','audioInput','mix','miniKeys',
  'drums','drumKit','rhythmPulse','interplay','tapeDeck','sampler','samplePlayer','filter','echo','verb','tape','vinyl'];
 const shopStars=new Set();
 try{

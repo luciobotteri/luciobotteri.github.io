@@ -1,5 +1,7 @@
 // Lucide · ISC, see lucide-license.txt
 const symbols={
+ "Microphone":'<rect x="9" y="2" width="6" height="13" rx="3"/><path d="M5 10v2a7 7 0 0 0 14 0v-2m-7 9v3"/>',
+ "ComputerAudio":'<rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8m-4-4v4M6 10h2l2-4 3 8 2-4h3"/>',
  "Gear":'<circle cx="12" cy="12" r="3.3"/><path d="M10 2h4l.6 2.7 2 .9 2.4-1.3 2.7 2.8-1.4 2.3.8 2 2 .6v2l-2.6.7-.9 2 1.2 2.3-2.7 2.6-2.4-1.3-1.7.7-.5 2h-3l-.6-2-2-.9-2.2 1.2-2.7-2.7 1.3-2.3-.9-2L1 14v-3l2.5-.7.9-2-1.3-2.2 2.7-2.6L8 4.7l1.5-.6Z" transform="translate(1 1) scale(.91)"/>',
  "Clipboard":'<rect x="5" y="5" width="14" height="16" rx="2"/><rect x="9" y="2" width="6" height="5" rx="1"/><path d="M9 12h6m-6 4h4"/>',
  "CopyOptions":'<rect x="8" y="8" width="13" height="13" rx="2"/><path d="M15 5V3H3v12h2m7-2h5m-5 4h3"/>',

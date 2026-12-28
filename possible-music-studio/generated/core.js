@@ -437,6 +437,7 @@ var PMCore = (function(exports) {
 	}
 	// core/pricing.ts
 	var list = freeze({
+		audioInput: 16,
 		tapeDeck: 40,
 		sampler: 28,
 		samplePlayer: 24,
