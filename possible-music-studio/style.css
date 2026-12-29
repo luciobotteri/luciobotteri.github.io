@@ -191,6 +191,9 @@ dialog .endpoints b{font:600 .94rem var(--mono)}
 .groups button{height:36px;border:1px solid var(--line);background:var(--face);color:var(--dim);border-radius:20px;padding:0 16px}
 .groups button:hover{border-color:var(--dim)}
 .groups button[aria-pressed=true]{color:var(--face);background:var(--ink);border-color:var(--ink)}
+.products.shop .globalMatches,.products.shop .categoryEmpty{grid-column:1/-1;margin:0}
+.products.shop .globalMatches{font-size:1rem;border-top:1px solid var(--line);margin-top:6px;padding-top:16px}
+.products.shop .categoryEmpty{color:var(--dim);padding:10px 0}
 .products.shop{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:15px}
 .product{background:var(--face);border-radius:16px;border:1px solid var(--line);box-shadow:var(--shadow);padding:19px;min-width:0;display:flex;flex-direction:column;align-items:stretch}
 .product:only-child{max-width:410px}

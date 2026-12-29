@@ -343,7 +343,9 @@ function mediaWave(c,data,start=0,end=data.length,track=false,force=false){
   g.fillRect(x,(h-height)/2,track?1:3,height);
  }
 }
+const trimmingWindow=new WeakMap();
 function sampleWindow(m){
+ if(trimmingWindow.has(m))return trimmingWindow.get(m);
  const {start,end}=m.music,len=mediaSamples(m).length/mediaRate;
  const width=mediaZoom.has(m)?Math.min(len,Math.max(.05,(end-start)*1.6)):len;
  return [clamp((start+end-width)/2,0,len-width),width||5];
@@ -435,11 +437,16 @@ document.addEventListener('click',e=>{
 function mediaEdge(e,el,m){
  const r=el.getBoundingClientRect(),[x,w]=sampleWindow(m),v=x+w*clamp((e.clientX-r.left)/r.width,0,1);
  const a=v-m.music.start,b=m.music.end-v;
- return {v,k:Math.min(a,b)>Math.min(w*9/r.width,(a+b)*.22)?'move':a<b?'start':'end'};
+ const radius=Math.min(w*9/r.width,(a+b)*.22);
+ if(Math.min(Math.abs(a),Math.abs(b))<=radius)return {v,k:a<b?'start':'end'};
+ return {v,k:a<0||b<0?'new':'move'};
 }
 document.addEventListener('pointermove',e=>{
  const el=e.target.closest('.sampleWave');
- if(el&&!el.hasPointerCapture(e.pointerId))el.style.cursor=mediaEdge(e,el,modOf(el)).k==='move'?'grab':'ew-resize';
+ if(el&&!el.hasPointerCapture(e.pointerId)){
+  const {k}=mediaEdge(e,el,modOf(el));
+  el.style.cursor=k==='move'?'grab':k==='new'?'crosshair':'ew-resize';
+ }
 });
 document.addEventListener('pointerdown',e=>{
  if(e.button)return;
@@ -451,19 +458,32 @@ document.addEventListener('pointerdown',e=>{
   release=c.wind(el.dataset.media==='back'?-1:1);
   el.setAttribute('aria-pressed','true');
  }else{
-  if(!m.pcm||c?.mode==='record')return;
-  const {start,end}=m.music,{k}=mediaEdge(e,el,m),x=e.clientX,w=sampleWindow(m)[1],len=mediaSamples(m).length/mediaRate;
-  el.style.cursor=k==='move'?'grabbing':'ew-resize';
+  if(!m.pcm||c?.mode==='record'||!e.isPrimary||trimmingWindow.has(m))return;
+  const {start,end}=m.music,{k,v}=mediaEdge(e,el,m),x=e.clientX,len=mediaSamples(m).length/mediaRate;
+  const view=sampleWindow(m),scale=view[1]/el.getBoundingClientRect().width;
+  trimmingWindow.set(m,view);
+  release=()=>trimmingWindow.delete(m);
+  el.style.cursor=k==='move'?'grabbing':k==='new'?'crosshair':'ew-resize';
   el.onpointermove=ev=>{
-   const dx=(ev.clientX-x)*w/el.getBoundingClientRect().width;
-   if(k==='move'){
+   if(ev.pointerId!==e.pointerId)return;
+   const dx=(ev.clientX-x)*scale;
+   if(k==='new'){
+    // Anchor either end. Allow crossing the anchor without restarting the gesture.
+    const min=Math.min(.01,len),tip=clamp(v+clamp(dx,-3,3),0,len);
+    const left=clamp(Math.min(v,tip),0,len-min);
+    m.music.start=left;m.music.end=Math.max(left+min,Math.max(v,tip));
+    paintMedia();
+   }else if(k==='move'){
     m.music.start=clamp(start+dx,0,len-(end-start));m.music.end=m.music.start+(end-start);paintMedia();
    }else trimMedia(m,k,(k==='start'?start:end)+dx);
   };
+  if(k==='new')el.onpointermove(e);
  }
  el.setPointerCapture(e.pointerId);
-  el.onlostpointercapture=()=>{
-  if(el.dataset.media){release?.();el.setAttribute('aria-pressed','false')}
+ el.onlostpointercapture=ev=>{
+  if(ev.pointerId!==e.pointerId)return;
+  release?.();el.onlostpointercapture=null;
+  if(el.dataset.media)el.setAttribute('aria-pressed','false');
   el.onpointermove=null;el.style.cursor='';save();paintMedia();
  };
 },true);

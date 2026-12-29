@@ -65,37 +65,49 @@ function catalog(){
  showProducts();
 }
 function showProducts(){
- const shop=tab==='store',items=shop?instrumentCatalog.getAll()
-  .filter(t=>group==='all'||group===t.group)
-  .filter(({id,name,description,category})=>normalize(name+' '+description+' '+category+' '+words[id][1]+(id==='soundModule'?' midi soundfont piano guitar strings sampler gm':id==='miniKeys'?' tastiera keyboard piano':'')).includes(normalize(query.trim())))
+ const shop=tab==='store',term=normalize(query.trim());
+ const split=shop&&group!=='all'&&!!term;
+ const matches=shop?instrumentCatalog.getAll()
+  .filter(({id,name,description,category})=>normalize(name+' '+description+' '+category+' '+words[id][1]+(id==='soundModule'?' midi soundfont piano guitar strings sampler gm':id==='miniKeys'?' tastiera keyboard piano':'')).includes(term))
   .sort((a,b)=>shopRank(a.id)-shopRank(b.id))
   .map(({id})=>({type:id,inputs:inputCount(id)})):state.items.slice().sort((a,b)=>a.active-b.active);
- $('.count').textContent=items.length;
- $('.products').innerHTML=items.map(m=>{
+ const items=shop&&group!=='all'?matches.filter(m=>types[m.type].group===group):matches;
+ $('.count').textContent=split?matches.length:items.length;
+ function cards(list,suffix=''){
+  return list.map(m=>{
   const t=types[m.type],id=m.id,cost=deskCost(price(m)),locked=lockedInstrument(m)&&!m.active;
   const badge='<span class="badge" style="--tone:'+variable(shop?t.tone:tone(m))+'">'+icon(t.ic)+'</span>';
   if(shop&&locked)return '<article class="product proLocked" data-product="'+m.type+'"><div class="productTitle">'+badge+'<h2>'+t.label+'</h2>'+proBadge()+'</div><p>'+(m.type==='verbPro'?t.desc:tr('proTapeDescription'))+'</p>'+proChoices('tapePro')+'</article>';
   const grip=locked?'<span class="grip"></span>':'<span class="grip" title="'+tr('dragHere')+'">'+icon('GripVertical')+'</span>';
   if(shop)return '<article class="product" data-product="'+m.type+'"><div class="productTitle">'+grip+badge+'<h2>'+t.label+'</h2>'+starButton(t,m.type)+'</div><p>'+t.desc+'</p>'+
-   '<div class="buyRow">'+(t.maxPorts?inputPicker(m.type+'Count',m.inputs,t.maxPorts,portSide(m)):'<span class="kind">'+(studioAccess.enabled()?studioAccess.isProItem(m)?proBadge():tr('proIncluded'):tr(t.group))+'</span>')+
+   '<div class="buyRow">'+(t.maxPorts?inputPicker(m.type+'Count'+suffix,m.inputs,t.maxPorts,portSide(m)):'<span class="kind">'+(studioAccess.enabled()?studioAccess.isProItem(m)?proBadge():tr('proIncluded'):tr(t.group))+'</span>')+
    '<button class="primary" data-buy="'+m.type+'" '+(cost>state.cash?'disabled':'')+'>'+addLabel(cost)+'</button></div></article>';
   const placeButton=locked?'<button class="secondary" data-view-pro="tapePro">'+tr('proView')+'</button>':
    '<button class="primary" data-place="'+id+'">'+icon(m.active?'Archive':'ArchiveRestore')+tr(m.active?'put':'unarchive')+'</button>';
   return '<div class="row'+(locked?' proLocked':'')+'" data-owned="'+m.id+'">'+grip+badge+'<div class="info"><h2>'+moduleName(m)+' '+renameButton(m,true)+'</h2><p>'+(m.alias?defaultName(m)+' · ':'')+tr(m.active?'on':'off')+costLabel(cost)+(locked?' · '+tr('proRequired'):'')+'</p></div><div class="actions">'+
    placeButton+'<button class="secondary" data-sell="'+id+'">'+sellLabel(m)+'</button></div></div>';
- }).join('')+(!items.length?'<p>'+tr(shop?'none':'nothing')+'</p>':'');
+  }).join('');
+ }
+ const empty='<p>'+tr(shop?'none':'nothing')+'</p>';
+ $('.products').innerHTML=split?
+  (cards(items)||'<p class="categoryEmpty">'+tr('noneInCategory',tr(group))+'</p>')+
+  '<h2 class="globalMatches">'+tr('allInstruments')+'</h2>'+(cards(matches,'Global')||empty)
+  :cards(items)||empty;
  // Apply new ranks on the next list render so the card stays under the pointer.
  if(shop)for(const star of all('[data-star]'))star.onclick=()=>{
   const id=star.dataset.star;
   if(!shopStars.delete(id))shopStars.add(id);
-  star.setAttribute('aria-pressed',String(shopStars.has(id)));
+  for(const copy of all('[data-star="'+id+'"]'))copy.setAttribute('aria-pressed',String(shopStars.has(id)));
   try{localStorage.setItem('pm.shop.stars',JSON.stringify([...shopStars]))}catch{}
  };
  if(shop)for(const pick of all('.products .inputPicker select'))pick.onchange=()=>{
   const b=pick.closest('article').querySelector('[data-buy]'),id=b.dataset.buy;
   shopInputs.set(id,+pick.value);
   const cost=price({type:id,inputs:+pick.value});
-  b.textContent=addLabel(cost);b.disabled=state.cash<deskCost(cost);
+  for(const copy of all('.products [data-buy="'+id+'"]')){
+   copy.closest('article').querySelector('select').value=pick.value;
+   copy.textContent=addLabel(cost);copy.disabled=state.cash<deskCost(cost);
+  }
  };
 }
 function buy(type,drop=null,wireId=null,count=inputCount(type),shell){
