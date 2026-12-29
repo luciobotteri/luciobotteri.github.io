@@ -92,7 +92,10 @@ module('mix','utility','SlidersVertical',{a:78,b:56},{maxPorts:12,bypass:true,w:
 module('osc','source','AudioWaveform',{freq:220,shape:'sine',level:70},{h:204});
 module('filter','filters','ListFilter',{cutoff:800,res:2},{bypass:true,h:210});
 module('scope','utility','Activity',{time:2,scale:1},{w:355,h:266,sockets:{in:{accepts:['audio','envelope']}},ports:{in:[0,52]}});
-module('out','utility','Volume2',{volume:32},{mute:true,w:355,h:150,ports:{in:[0,54],volume:[0,83]}});
+// Old output stages with musical gain, automation or modulation stay editable.
+module('outputTrim','utility','Volume2',{volume:32},{w:355,h:150,ports:{in:[0,54],volume:[0,83],send:[100,54]}});
+Object.defineProperty(types,'outputTrim',{enumerable:false});
+module('out','utility','Volume2',{},{mute:false,w:300,h:130,ports:{in:[0,65]}});
 module('lfo','source','Waves',{rate:.5,level:80,shape:'sine'},{group:'modulators',h:204});
 module('unison','source','AudioLines',{freq:165,spread:14});
 module('fm','source','Radio',{freq:220,index:3},{gestureControls:['freq','index']});

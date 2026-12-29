@@ -57,6 +57,34 @@ function initial(){
  }
  return project;
 }
+// Preserve old per-output mixes as inline stages. Their IDs and controls
+// stay put so cables, exposed parameters and recorded gestures still work.
+function singleOutput(raw){
+ if(!Array.isArray(raw.items)||!Array.isArray(raw.links))throw Error('patch');
+ const taps=[];
+ let output;
+ function visit(m,root,active,depth){
+  if(depth>60)throw Error('depth');
+  if(m.type==='rack')return {...m,items:m.items.map(child=>visit(child,root,active&&child.active,depth+1))};
+  if(m.type!=='out')return m;
+  if(!output&&root===m&&active&&!m.mode&&(m.p?.volume??32)===32&&
+    !raw.links.some(l=>l.to===m.id&&l.port==='volume')&&
+    !raw.automation?.some(t=>t.actions.some(a=>a.instrumentId===m.id))){
+   output=m;
+   return {...m,p:{}};
+  }
+  if(active)taps.push(root.id);
+  return {...m,type:'outputTrim',p:{volume:32,...m.p}};
+ }
+ const items=raw.items.map(m=>visit(m,m,m.active,0));
+ let next=raw.next;
+ if(!output){
+  const x=items.reduce((x,m)=>m.active?Math.max(x,m.x+Math.max(500,types[m.type]?.w||0)+60):x,0);
+  output=make(next++,'out',1,x,0,0,0);
+  items.push(output);
+ }
+ return {...raw,next:next+taps.length,items,links:[...raw.links,...taps.map(from=>({id:next++,from,to:output.id,port:'in'}))]};
+}
 function readPatch(raw){
  // Rebuild only supported fields. A synced patch is data, never UI markup.
  const ids=new Set();
@@ -129,7 +157,7 @@ function readPatch(raw){
   return scope;
  }
  if(!Number.isSafeInteger(raw?.cash)||raw.cash<0||!Number.isSafeInteger(raw.next)||raw.next<=0)throw Error('state');
- raw=upgradeDrums(raw);
+ raw=singleOutput(upgradeDrums(raw));
  const result={bpm:readInt(raw.bpm??120,1,300),cash:raw.cash,next:raw.next,...decode(raw,0)};
  readMedia(raw,result);
  if(raw.automation!==undefined){
@@ -182,7 +210,23 @@ function balance(){
  wallet.hidden=studioAccess.enabled();
  if(!wallet.hidden)wallet.innerHTML=icon('Wallet')+formatCredits(state.cash);
 }
-let startPowered=true;
+let startPowered=true,showPower=false;
+try{
+ showPower=localStorage.getItem('pm.power.visible')==='1';
+ const value=localStorage.getItem('pm.listen.volume');
+ if(value!==null&&Number.isInteger(+value)&&+value>=0&&+value<=100)sound.setVolume(+value);
+}catch{}
+function bindVolume(input){
+ input.value=sound.volume;
+ input.setAttribute('aria-label',tr('monitorLevel'));
+ input.title=tr('monitorLevel')+' · '+sound.volume+'%';
+ input.oninput=()=>{
+  sound.setVolume(+input.value);
+  bindVolume($('#monitorVolume'));
+  input.title=$('#monitorVolume').title;
+  if(!studioAccess.preview())try{localStorage.setItem('pm.listen.volume',input.value)}catch{}
+ };
+}
 try{startPowered=localStorage.getItem('pm.power.start')!=='0'}catch{}
 let automaticPower=startPowered&&!studioAccess.preview()&&!document.querySelector('meta[name=studio-demo]')&&new URLSearchParams(location.search).get('power')!=='off';
 let waitingForPower=false;
@@ -246,6 +290,8 @@ const screenAwake=(()=>{
 function audioLabel(){
  screenAwake.sync();
  const on=sound.powered, b=$('#audio');
+ b.hidden=on&&!showPower;
+ bindVolume($('#monitorVolume'));
  b.title=tr(on?'turnOffDesk':'turnOnDesk');
  const mute=$('#monitor');
  mute.title=tr(sound.muted?'unmuteDesk':'monitorMute');mute.setAttribute('aria-label',mute.title);
@@ -286,12 +332,17 @@ function paint(){
   if(m)(m.type==='spectrum'?drawSpectrum:drawScope)(canvas,sound.read(m.id),m.p,sound.graph?sound.ctx.sampleRate:48000,color);
  }
  for(const meter of all('.meter')){
-  const data=sound.graph&&sound.read(+meter.dataset.id);
-  let peak=0;
-  if(data)for(const v of data)peak=Math.max(peak,Math.abs(v));
-  if(peak>.0001&&!sound.muted)studioMetrics.output();
-  const value=peak?clamp(1+20*Math.log10(peak)/48,0,1):0;
-  meter.style.setProperty('--lev',Math.round(value*16)*6.25+'%');
+  const node=sound.graph?.nodes.get(+meter.dataset.id);
+  for(const [channel,bar] of [...meter.children].entries()){
+   let peak=0;
+   if(sound.powered&&node?.meters){
+    node.meters[channel].getFloatTimeDomainData(node.samples);
+    for(const v of node.samples)peak=Math.max(peak,Math.abs(v));
+   }
+   if(peak>.0001&&sound.volume&&!sound.muted&&!sound.previewing)studioMetrics.output();
+   const value=peak?clamp(1+20*Math.log10(peak)/48,0,1):0;
+   bar.style.setProperty('--lev',Math.round(value*16)*6.25+'%');
+  }
  }
 }
 sound.repaint=paint;
@@ -476,7 +527,8 @@ function contents(m){
   const source=sources.length===0?tr('free'):sources.length>1?tr('sum'):moduleName(sources[0]);
   return '<div class="screen"><canvas data-id="'+m.id+'" aria-label="'+tr(m.type==='spectrum'?'spectrum':'wave')+' · '+source+'"></canvas></div><div class="scales">'+(m.type==='spectrum'?'<span>20 Hz</span>'+pick(m,'scale',parameterOptions(m.type,'scale'))+'<span>20 kHz</span>':pick(m,'time',parameterOptions(m.type,'time'))+pick(m,'scale',parameterOptions(m.type,'scale'))+'<span class="source" title="'+source+'">'+source+'</span>')+'</div>';
  }
- case 'out':return '<div class="vol">'+knob(m,'volume')+'<div class="meter" data-id="'+m.id+'"><i></i><i></i></div></div>';
+ case 'outputTrim':return knob(m,'volume');
+ case 'out':return '<div class="vol"><div class="meter" data-id="'+m.id+'"><i></i><i></i></div></div>';
  default:{
    const seq=m.type in patterns?stepButtons(p):'';
    const knobs=Object.keys(p).filter(k=>spec[k]).map(k=>knob(m,k)).join('');
@@ -807,7 +859,7 @@ function menu(m){
  }
  const links=state.links.filter(l=>l.from===m.id||l.to===m.id);
  const options=mountWires(m,Object.keys(portMap(m))).map(k=>'<button class="secondary" data-terminal="'+m.id+'" data-k="'+k+'">'+portLabel(m,k)+(modKey(k)?' · '+tr('mod'):'')+'</button>').join('');
- dialog(moduleName(m),renameButton(m)+panelButton(m)+presetButtons(m)+rackDefaults(m)+upgradeButton(m)+switchOption+(types[m.type].maxPorts?'<button class="option secondary" data-resize="'+m.id+'">'+icon('SlidersHorizontal')+tr(portSide(m))+' · '+portCount(m)+'</button>':'')+'<p class="section">'+tr('ports')+'</p><div class="group">'+options+'</div>'+(links.length?'<hr><p class="section">'+tr('links')+'</p>'+links.map(l=>'<button class="option" data-link="'+l.id+'">'+icon('Cable')+linkText(l)+'</button>').join(''):'')+'<hr><button class="option" data-place="'+m.id+'">'+icon('Archive') +tr('put')+'</button><button class="option danger" data-sell="'+m.id+'">'+icon('ShoppingBag')+sellLabel(m)+'</button>');
+ dialog(moduleName(m),renameButton(m)+panelButton(m)+presetButtons(m)+rackDefaults(m)+upgradeButton(m)+switchOption+(types[m.type].maxPorts?'<button class="option secondary" data-resize="'+m.id+'">'+icon('SlidersHorizontal')+tr(portSide(m))+' · '+portCount(m)+'</button>':'')+'<p class="section">'+tr('ports')+'</p><div class="group">'+options+'</div>'+(links.length?'<hr><p class="section">'+tr('links')+'</p>'+links.map(l=>'<button class="option" data-link="'+l.id+'">'+icon('Cable')+linkText(l)+'</button>').join(''):'')+(m.type==='out'?'':'<hr><button class="option" data-place="'+m.id+'">'+icon('Archive') +tr('put')+'</button><button class="option danger" data-sell="'+m.id+'">'+icon('ShoppingBag')+sellLabel(m)+'</button>'));
  bindSettings();
  if($('#upgradeEnv'))$('#upgradeEnv').onclick=()=>upgradeEnvelope(m);
 }
@@ -845,7 +897,11 @@ $('#settings').onclick=()=>{
  const languagesMenu=Object.entries(languages).map(([k,label])=>'<option lang="'+k+'" value="'+k+'" '+(k===lang?'selected':'')+'>'+label+'</option>').join('');
  const themeMenu=['light','dark'].map(k=>'<option value="'+k+'" '+(document.documentElement.dataset.theme===k?'selected':'')+'>'+tr(k)+'</option>').join('');
  dialog(tr('settings'),'<div class="preferences"><label>'+icon('Globe')+tr('language')+'<select id="lang">'+languagesMenu+'</select></label>'+
- '<label>'+icon('Sun')+tr('appearance')+'<select id="theme">'+themeMenu+'</select></label></div><hr><label class="checkRow"><input id="startPowered" type="checkbox"> '+tr('startPowered')+'</label>'+
+ '<label>'+icon('Sun')+tr('appearance')+'<select id="theme">'+themeMenu+'</select></label></div><hr>'+
+ '<label class="checkRow">'+tr('monitorLevel')+' <input id="settingsVolume" type="range" min="0" max="100"></label>'+
+ '<label class="checkRow"><input id="showPower" type="checkbox"> '+tr('showPower')+'</label>'+
+ '<button class="secondary" id="settingsPower">'+tr(sound.powered?'turnOffDesk':'turnOnDesk')+'</button>'+
+ '<label class="checkRow"><input id="startPowered" type="checkbox"> '+tr('startPowered')+'</label>'+
  '<label class="checkRow"><input id="keepAwake" type="checkbox" aria-describedby="awakeStatus"> '+tr('keepAwake')+'</label><small id="awakeStatus" role="status"></small><label class="checkRow"><input id="pushLive" type="checkbox"> '+tr('pushLive')+'</label><p>'+tr('dragHelp')+'</p>'+
  '<label class="checkRow"><input id="warnCabinet" type="checkbox"> '+tr('showWarning')+'</label>'+studioMetrics.option()+installHelp()+'<div class="actions"><button class="primary" data-close>'+tr('close')+'</button></div>');
  studioMetrics.bind();
@@ -855,6 +911,13 @@ $('#settings').onclick=()=>{
  };
  $('#theme').onchange=e=>{setTheme(e.target.value);studioMetrics.preferences();sessionStore.savePreferences()};
  screenAwake.bind();
+ bindVolume($('#settingsVolume'));
+ $('#settingsPower').onclick=()=>{modal.close();toggleAudio()};
+ $('#showPower').checked=showPower;
+ $('#showPower').onchange=e=>{
+  showPower=e.target.checked;audioLabel();
+  if(!studioAccess.preview())try{localStorage.setItem('pm.power.visible',showPower?'1':'0')}catch{}
+ };
  $('#startPowered').checked=startPowered;
  $('#startPowered').onchange=e=>{
   startPowered=e.target.checked;

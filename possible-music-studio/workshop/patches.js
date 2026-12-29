@@ -74,7 +74,7 @@ function listeningPatch(type,count,voice){
    wire(add('osc',0,0,{shape:'sawtooth',freq:110,level:45}),main);
    hint='Drag between vowels. Change Depth to sharpen the resonances.';break;
   case 'audioInput':
-   hint='Use headphones. Press Listen, then enable Microphone, Computer or both. For Computer, share a different tab with audio.';
+   hint='Use headphones. Enable Microphone, Computer or both. For Computer, share a different tab with audio.';
    break;
   case 'tapeDeck':case 'sampler':case 'samplePlayer':{
    const hit=Float32Array.from({length:12000},(_,i)=>.55*Math.sin(i*.0576)*Math.exp(-i/2650));
@@ -109,7 +109,7 @@ function listeningPatch(type,count,voice){
    hint='Il secondo Sequencer traspone la melodia di 0, −3 e +3 semitoni per 8, 4 e 4 battute.';break;
   }
   case 'generatorLive':end=playNotes(main);hint='Disegna una salita su Contour. Aumenta Libertà e ascolta il giro successivo.';break;
-  case 'miniKeys':end=playNotes(main);hint='Suona direttamente i tasti. Ascolta esegue una breve prova di tre note.';break;
+  case 'miniKeys':end=playNotes(main);hint='Suona direttamente i tasti.';break;
   case 'soundModule':wire(line(),main,'notes');hint='Cambia timbro con le frecce. Al primo ascolto attendi il caricamento della banca.';break;
   case 'rhythmPulse':end=wire(main,add('drumKit'),'hit0');hint='Sposta i colpi toccando l’anello o varia il loro numero.';break;
   case 'interplay':{
@@ -204,11 +204,11 @@ function listeningPatch(type,count,voice){
      bankLoop(project.items.find(m=>m.type==='seq')).notes.forEach((n,i)=>n.velocity=i%2?34:120);
     }
     wire(src,main);
-    if(type==='allpass'){end=wire(main,add('out',0,0,{volume:16}));wire(src,end);end=null}
+    if(type==='allpass'){end=wire(main,add('out',0,0));wire(src,end);end=null}
     hint='Confronta Attivo e Bypass dal pulsante audio dello strumento.';
     if(type==='invert'){
      const dry=wire(src,add('gain',0,0,{boost:-6}));
-     end=wire(main,add('out',0,0,{volume:20}));wire(dry,end);end=null;
+     end=wire(main,add('out',0,0));wire(dry,end);end=null;
      hint='La copia diretta è attenuata di 6 dB. Porta il livello vicino al 50% per sentire la cancellazione.';
     }
    }else if(types[type].group==='beat')hint='Tocca i passi e varia il tempo del pattern.';

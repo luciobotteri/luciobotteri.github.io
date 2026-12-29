@@ -35,22 +35,33 @@ function instrumentRegistry(ctx,host,state){
         n.voices.push({type,amp});
         sources.push(oscillator);
       }
+    } else if(item.type==='outputTrim'){
+      n.ins.in=gain(p.volume/100);
+      n.params.volume=[n.ins.in.gain];
+      n.out=gain(1/.32);
+      n.ins.in.connect(n.out);
     } else if(item.type==='mix'){
       n.out=gain();
     } else if(!['scope','out','spectrum'].includes(item.type)){
       makeProcessor(ctx,item,n,gain,sources,ramp,state.bpm||120);
     } else {
-      n.ins.in=gain(item.type==='out'?p.volume/100:1);
+      n.ins.in=gain();
       n.an=ctx.createAnalyser();
       n.an.fftSize=item.type==='out'?1024:16384;
       n.samples=new Float32Array(n.an.fftSize);
       n.ins.in.connect(n.an);
       if(item.type==='out'){
-        n.params.volume=[n.ins.in.gain];
-        const gate=gain(item.mode==='mute'?0:1);
-        n.an.connect(gate);
-        n.sink=gate;
-        n.bindings.mode=[{param:gate.gain,convert:mode=>mode==='mute'?0:1}];
+        n.ins.in.channelCount=2;
+        n.ins.in.channelCountMode='explicit';
+        n.sink=n.an;
+        const split=ctx.createChannelSplitter(2);
+        n.ins.in.connect(split);
+        n.meters=[0,1].map(channel=>{
+          const tap=ctx.createAnalyser();
+          tap.fftSize=n.samples.length;
+          split.connect(tap,channel);
+          return tap;
+        });
       }else{
         n.an.connect(silent);
       }

@@ -129,6 +129,8 @@ const cabinetWarning={
  set hidden(v){try{if(v)localStorage.setItem(this.key(),'off');else localStorage.removeItem(this.key())}catch{}}
 };
 function storeInCabinet(items,everything=false){
+ items=items.filter(m=>m.type!=='out');
+ if(!items.length)return;
  const locked=items.some(lockedInstrument);
  const defaults=studioAccess.enabled()&&state.automation?items.map(factorySettings):null;
  const lost=defaults?actionLoss(items.flatMap((m,i)=>settingsTargets(m,defaults[i]))):0;

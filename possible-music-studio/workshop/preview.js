@@ -65,6 +65,12 @@ function silence(){
  clearTimeout(sound.timer);sound.generation++;sound.offset=0;
  resetPlayheads();reportPlayback(false);transportView();
 }
+let interactive=false;
+function startTrial(ctx,volume){
+ interactive=true;
+ sound.ctx=ctx;sound.setVolume(volume);
+ return listen();
+}
 async function listen(){
  if(playing)return silence();
  const version=++serial;
@@ -73,13 +79,14 @@ async function listen(){
   const ctx=sound.ctx ||= new (window.AudioContext||window.webkitAudioContext)();
   await ctx.resume();
   if(version!==serial)return;
-  const graph=sound.graph=circuit(ctx,state);
+  const graph=sound.graph=circuit(ctx,state,false,0,false,{volume:sound.volume,muted:sound.muted});
   sound.generation++;transportView();requestAnimationFrame(animate);
   await Promise.all([...graph.nodes.values()].map(n=>n.prepared));
   if(version!==serial)return;
   if(state.items.some(m=>bankStatus.get(m)==='bankError'))throw Error('SoundFont');
-  for(const item of state.items)if(item.type==='speech')graph.nodes.get(item.id)?.speak?.(item.music.text);
+  for(const item of state.items)if(item.type==='speech'&&(!interactive||item!==trial.main))graph.nodes.get(item.id)?.speak?.(item.music.text);
   reportPlayback(true);
+  if(interactive)return;
   const media=trial.autoplay?state.items.find(m=>m.type===trial.autoplay):trial.main;
   if(['tapeDeck','sampler'].includes(media?.type))mediaClocks.get(media)?.play();
   if(trial.main?.type==='miniKeys'){
@@ -147,11 +154,12 @@ function observePanels(){
 new MutationObserver(observePanels).observe(rack,{childList:true});
 window.addEventListener('resize',centerPanel);
 window.addEventListener('pagehide',silence);
-document.addEventListener('visibilitychange',()=>{if(document.hidden)silence()});
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&!interactive)silence()});
 document.addEventListener('keydown',e=>{
  if(modal.open||termDialog.open||e.target.closest('button,select,input,textarea'))return;
  if(e.code==='Escape'||e.code==='Space'){
   e.preventDefault();e.stopImmediatePropagation();
+  if(interactive){if(e.code==='Escape')window.parent.document.querySelector('dialog[open]')?.close();return}
   if(!e.repeat){if(e.code==='Space')listen();else silence()}
  }
 },true);
@@ -159,7 +167,7 @@ window.workshop=Object.freeze({
  actions:(type,count)=>registry.get(type).assembly?[]:actionCatalog(factory.configured(1,type,1,count)),
  categories:()=>groups.map(id=>[id,tr(id)]),
  studioCopy:name=>({format:'pm-studio',version:2,name,patch:encodeRecord({...state,cash:99999})}),
- listen,silence,focusPart,swapSource,swapVoice,examples:examples.map(({build,...entry})=>entry),
+ startTrial,monitor:value=>sound.monitor(value),listen,silence,focusPart,swapSource,swapVoice,examples:examples.map(({build,...entry})=>entry),
  starterMix:()=>Object.values(registry.get("mix").p).map(n=>n+"%").join(" / "),
  studioLocales,translations,checks,linksFor,portIndex,extras, list:instrumentCatalog.getAll, get:instrumentCatalog.get,inspect,icon,setTheme,
  mixers:channels.slice(1).map((_,i)=>i+2),languages,locale(code){setLocale(code)}

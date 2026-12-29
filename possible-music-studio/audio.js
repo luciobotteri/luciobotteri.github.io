@@ -3,16 +3,16 @@
 
 const modulation = {mouth:100,freq: 1000, level: 1, cutoff: 6000, volume: 1};
 // The output chain and the transport belong to the running session.
-function audioHost(ctx,state,offline,offset,muted=false){
+function audioHost(ctx,state,offline,offset,muted=false,volume=32){
   const clock=timeline(ctx,state,offline,offset);
   const gain=(v=1)=>{const g=ctx.createGain();g.gain.value=v;return g};
   const ramp=(param,v)=>offline?param.value=v:param.setTargetAtTime(v,ctx.currentTime,.009);
-  const bus=gain(),silent=gain(0),master=gain(0);
+  const bus=gain(),silent=gain(0),level=gain(volume/100),master=gain(0);
   if(!offline){
     const dc=ctx.createBiquadFilter();dc.type='highpass';dc.frequency.value=16;
     const limit=ctx.createWaveShaper();
     limit.curve=Float32Array.from({length:4097},(_,i)=>.68*Math.tanh((i/2048-1)*1.6));
-    bus.connect(dc).connect(gain(.65)).connect(limit).connect(master).connect(ctx.destination);
+    bus.connect(level).connect(dc).connect(gain(.65)).connect(limit).connect(master).connect(ctx.destination);
     silent.connect(ctx.destination);
     if(!muted)ramp(master.gain,1);
   }
@@ -20,7 +20,7 @@ function audioHost(ctx,state,offline,offset,muted=false){
     clock.stop();if(!crossfade)ramp(master.gain,0);
     setTimeout(()=>{master.disconnect();silent.disconnect()},100);
   }
-  return {clock,gain,ramp,bus,silent,master,stop};
+  return {clock,gain,ramp,bus,silent,master,level,stop};
 }
 function cablePath(link,nodes){
   if(PMCore.portSignal(link.port)!=='audio')return;
@@ -103,7 +103,7 @@ function audioCables(ctx,host){
   return {edges,depth,reconcile,clear,add,remove,retiring};
 }
 function circuit(ctx,state,offline=false,offset=0,manual=false,options={}){
-  const host=audioHost(ctx,state,offline,offset,options.muted||options.reset);
+  const host=audioHost(ctx,state,offline,offset,options.muted||options.reset,options.volume);
   const {clock,bus}=host;clock.resuming=offset>0;
   const registry=instrumentRegistry(ctx,host,state),{nodes}=registry;
   const cables=audioCables(ctx,host),scopes=[];
@@ -189,12 +189,22 @@ class Sound {
       if(rewind)this.score.beat=0;
     }
   }
+  volume=32;
+  setVolume(value){
+    this.volume=value;
+    const host=this.graph?.host;
+    if(host)host.ramp(host.level.gain,value/100);
+  }
+  exclusiveTrial(active){
+    this.previewing=active;
+    this.monitor(this.muted);
+  }
   monitor(muted){
     this.muted=muted;
     if(this.graph){
       const gain=this.graph.host.master.gain;
       gain.cancelScheduledValues(this.ctx.currentTime);
-      this.graph.host.ramp(gain,muted?0:1);
+      this.graph.host.ramp(gain,this.previewing||muted?0:1);
     }
   }
   async powerOff(){
@@ -218,9 +228,9 @@ class Sound {
     }
     // A single reset replaces all delay lines, voices and phase origins.
     // Keep the old signal until the new sources share a start frame.
-    const next=circuit(this.ctx,this.state,false,0,false,{reset:true,muted:this.muted,score:this.score});
+    const next=circuit(this.ctx,this.state,false,0,false,{reset:true,muted:this.muted||this.previewing,volume:this.volume,score:this.score});
     const edge=Math.max(this.ctx.currentTime,next.clock.timeAt(0));
-    for(const [graph,to] of [[old,0],[next,this.muted?0:1]]){
+    for(const [graph,to] of [[old,0],[next,this.previewing||this.muted?0:1]]){
       const p=graph.host.master.gain;
       p.cancelScheduledValues(edge);
       p.setValueAtTime(p.value,edge);
@@ -236,7 +246,7 @@ class Sound {
     if(this.graph){
       this.graph.clock.start();return
     }
-    this.graph=circuit(this.ctx,this.state,false,this.offset,false,{muted:this.muted,score:this.score});
+    this.graph=circuit(this.ctx,this.state,false,this.offset,false,{muted:this.muted||this.previewing,volume:this.volume,score:this.score});
     this.graph.clock.start();
     this.generation++;
   }

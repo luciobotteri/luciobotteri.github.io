@@ -25,6 +25,7 @@ function hasConnectedOutput(){
 function analysis(){
  const list=state.items.filter(m=>m.active&&selection.has(m.id));
  const invalid=reason=>({reason});
+ if(list.some(m=>m.type==='out'))return invalid('fixedOutput');
  if(list.length<2)return invalid('selectHint');
  const inner=[],incoming=[],outgoing=[];
  for(const link of state.links){

@@ -43,7 +43,8 @@ function workshopScene(id,name,genre,bpm,volume,icon,description,compose){
   const x=Math.max(...tracks.map(t=>t.end.x+size(t.end)[0]))+104,y=(tracks.length-1)*222;
   const mix=add('mix',x,y,{},tracks.length);
   tracks.forEach(({end,level},i)=>{mix.p[channels[i]]=level;wire(end,mix,channels[i])});
-  output(mix,x+size(mix)[0]+80,y).p.volume=volume;
+  for(const key of inputs(mix))mix.p[key]=Math.min(100,Math.round(mix.p[key]*volume/32));
+  output(mix,x+size(mix)[0]+80,y);
   return [...steps,[mix,'Solo each channel, then bring the other layers back one at a time.']];
  }});
 }

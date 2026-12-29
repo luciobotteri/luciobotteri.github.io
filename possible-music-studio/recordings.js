@@ -542,7 +542,7 @@ function fragmentActions(id){
 }
 let fragmentAudio;
 async function auditionFragment(f){
- if(sound.muted)return;
+ if(sound.muted||sound.previewing)return;
  const ctx=sound.ctx|| (fragmentAudio??=new AudioContext());
  if(ctx.state==='suspended'&&ctx===sound.ctx){
   fragmentAudio??=new AudioContext();
@@ -552,7 +552,12 @@ async function auditionFragment(f){
 }
 async function previewFragment(ctx,f){
  await ctx.resume();const src=ctx.createBufferSource(),g=ctx.createGain();
- g.gain.value=.45;src.buffer=clipBuffer(ctx,f);src.connect(g).connect(ctx.destination);src.start();
+ if(sound.previewing||sound.muted)return;
+ const host=sound.powered&&sound.ctx===ctx?sound.graph.host:null;
+ g.gain.value=.45*(host?1:sound.volume/32);
+ src.buffer=clipBuffer(ctx,f);
+ src.connect(g).connect(host?host.bus:ctx.destination);
+ src.start();
 }
 document.addEventListener('pointerdown',e=>{
  const target=e.target.closest('#rack [data-frag]')||e.target.closest('#rack .printTray')?.querySelector('[data-frag]');

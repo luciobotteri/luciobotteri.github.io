@@ -17,23 +17,23 @@
 <link rel="icon" type="image/svg+xml" sizes="any" href="studio-favicon.svg?v=identity1">
 <link rel="apple-touch-icon" sizes="180x180" href="studio-180.png?v=identity1">
 <meta property="og:image" content="https://luciobotteri.github.io/possible-music-studio/studio-512.png">
-<link rel="stylesheet" href="style.css?v=desk53">
+<link rel="stylesheet" href="style.css?v=desk54">
 <script>document.documentElement.dataset.theme=matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light'</script>
 <script defer src="analytics.js?v=desk43"></script>
-<script defer src="generated/core.js?v=desk53"></script>
-<script defer src="icons.js?v=desk51"></script>
-<script defer src="generated/locales.js?v=desk53"></script>
+<script defer src="generated/core.js?v=desk54"></script>
+<script defer src="icons.js?v=desk54"></script>
+<script defer src="generated/locales.js?v=desk54"></script>
 <script defer src="languages.js?v=desk43"></script>
 <script defer src="access.js?v=desk43"></script>
 <script defer src="term-help.js?v=desk43"></script>
 <script defer src="music.js?v=desk43"></script>
-<script defer src="modules.js?v=desk53"></script>
-<script defer src="panels.js?v=desk53"></script>
-<script defer src="groups.js?v=desk43"></script>
+<script defer src="modules.js?v=desk54"></script>
+<script defer src="panels.js?v=desk54"></script>
+<script defer src="groups.js?v=desk54"></script>
 <script defer src="processors.js?v=desk43"></script>
-<script defer src="instruments.js?v=desk53"></script>
-<script defer src="audio.js?v=desk53"></script>
-<script defer src="catalog.js?v=desk51"></script>
+<script defer src="instruments.js?v=desk54"></script>
+<script defer src="audio.js?v=desk54"></script>
+<script defer src="catalog.js?v=desk54"></script>
 
 <script defer src="phrase-controls.js?v=desk43"></script>
 <script defer src="sequencer.js?v=desk43"></script>
@@ -45,25 +45,25 @@
 <script defer src="drums.js?v=desk43"></script>
 <script defer src="envelope.js?v=desk43"></script>
 <script defer src="cassette.js?v=1"></script>
-<script defer src="recordings.js?v=desk48"></script>
+<script defer src="recordings.js?v=desk54"></script>
 <script defer src="audio-input.js?v=1"></script>
 <script defer src="voice.js?v=1"></script>
 <script defer src="drum-kit.js?v=desk43"></script>
 <script defer src="rhythm-format.js?v=desk43"></script>
 <script defer src="mounts.js?v=desk43"></script>
-<script defer src="library.js?v=desk51"></script>
+<script defer src="library.js?v=desk54"></script>
 <script defer src="sound-engine.js?v=desk43"></script>
 <script defer src="sound-module.js?v=desk43"></script>
-<script defer src="factory.js?v=desk43"></script>
+<script defer src="factory.js?v=desk54"></script>
 <script defer src="history.js?v=desk43"></script>
-<script defer src="configurations.js?v=desk43"></script>
+<script defer src="configurations.js?v=desk54"></script>
 <script defer src="layout.js?v=desk43"></script>
-<script defer src="quick-actions.js?v=desk47"></script>
-<script defer src="actions.js?v=desk53"></script>
+<script defer src="quick-actions.js?v=desk54"></script>
+<script defer src="actions.js?v=desk54"></script>
 <script defer src="moments.js?v=desk43"></script>
 <script defer src="automation-player.js?v=desk43"></script>
-<script defer src="automation.js?v=desk53"></script>
-<script defer src="studio.js?v=desk53"></script>
+<script defer src="automation.js?v=desk54"></script>
+<script defer src="studio.js?v=desk54"></script>
 <script defer src="pitch-wheel.js?v=desk43"></script>
 <script defer src="mode-wheel.js?v=desk43"></script>
 
@@ -86,10 +86,10 @@
  #rack.overview .title,#rack.overview .caption{cursor:zoom-in}
  main{background-color:var(--paper)}
  </style>
- <script defer src="workshop/patches.js?v=desk53"></script>
+ <script defer src="workshop/patches.js?v=desk54"></script>
  <script defer src="workshop/examples.js?v=power1"></script>
- <script defer src="workshop/scenes.js?v=desk51"></script>
- <script defer src="workshop/preview.js?v=desk53"></script></head>
+ <script defer src="workshop/scenes.js?v=desk54"></script>
+ <script defer src="workshop/preview.js?v=desk54"></script></head>
 <body>
 <div id="appTopEdge" aria-hidden="true"></div>
 <header>
@@ -98,6 +98,8 @@
  <div class="deck">
   <i id="pulseLamp" aria-hidden="true"></i><label><input id="bpm" min="1" max="300" step="1" type="number" inputmode="numeric" aria-label="BPM">BPM</label>
   <button id="rewind"><i data-i="SkipBack"></i><span>Sync</span></button>
+  <span class="listenDivider" aria-hidden="true"></span>
+  <input id="monitorVolume" type="range" min="0" max="100" value="32">
   <button id="monitor"></button>
   <button id="audio" aria-pressed="false"></button>
  </div>

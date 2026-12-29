@@ -175,7 +175,7 @@ function phraseLibrary(m){
 function demoPatch(){
  const items=[make(1,'generator',1,0,0,0,0),make(2,'seq',1,425,0,415,0),
   make(3,'osc',1,910,0,890,0,{freq:220,shape:'triangle',level:48}),
-  make(4,'drums',1,100,455,0,620),make(5,'out',1,1270,440,1160,530,{volume:52}),
+  make(4,'drums',1,100,455,0,620),make(5,'out',1,1270,440,1160,530),
   make(11,'drumKit',1,875,330,545,660)];
  const seq=bankLoop(items[1]);
  seq.notes=[48,55,60,63,58,55,53,51].map((v,i)=>noteAt(v,i===4));
@@ -252,7 +252,7 @@ function rehearsal(bpm=104){
   bankLoop(m).notes=values.map(n=>noteAt(Math.abs(n),n<0));
   return m;
  }
- function output(m,x=0,y=0){return wire(m,add('out',x,y,{volume:22}))}
+ function output(m,x=0,y=0){return wire(m,project.items.find(item=>item.type==='out')||add('out',x,y))}
  return {project,add,wire,melody,output};
 }
 

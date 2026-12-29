@@ -47,7 +47,7 @@ function catalog(){
  $('#catalog').innerHTML='<div class="list"><div class="intro"><div class="panelTitle">'+tabs+($('#cash').hidden?'':'<span class="compactBalance">'+$('#cash').innerHTML+'</span>')+actions+'</div><p>'+tr(prompt)+'</p>'+
  (shop?'<div class="shopFilters"><label class="search">'+icon('Search')+'<input type="search" autocomplete="off" placeholder="'+tr('search')+'" aria-label="'+tr('search')+'"></label>'+
  '<span class="categoryPicker"><select class="shopCategory" aria-label="'+tr('shopCategory')+'">'+categories.map(k=>'<option value="'+k+'">'+tr(k)+'</option>').join('')+'</select>'+icon('ChevronDown')+'</span></div>':'')+'</div>'+
- (shop?'':'<button class="secondary" id="storeAll" '+(state.items.some(m=>m.active)?'':'disabled')+'>'+icon('Archive')+tr('storeAll')+'</button>')+
+ (shop?'':'<button class="secondary" id="storeAll" '+(state.items.some(m=>m.active&&m.type!=='out')?'':'disabled')+'>'+icon('Archive')+tr('storeAll')+'</button>')+
  (shop?'<div class="groups">'+categories.map(g=>'<button data-group="'+g+'" aria-pressed="'+(g===group)+'">'+tr(g)+'</button>').join('')+'</div>':'')+
  '<div class="products'+(shop?' shop':'')+'"></div></div>';
  if(!shop)$('#storeAll').onclick=()=>storeInCabinet(state.items.filter(m=>m.active),true);
@@ -67,10 +67,10 @@ function catalog(){
 function showProducts(){
  const shop=tab==='store',term=normalize(query.trim());
  const split=shop&&group!=='all'&&!!term;
- const matches=shop?instrumentCatalog.getAll()
+ const matches=shop?instrumentCatalog.getAll().filter(t=>t.id!=='out')
   .filter(({id,name,description,category})=>normalize(name+' '+description+' '+category+' '+words[id][1]+(id==='soundModule'?' midi soundfont piano guitar strings sampler gm':id==='miniKeys'?' tastiera keyboard piano':'')).includes(term))
   .sort((a,b)=>shopRank(a.id)-shopRank(b.id))
-  .map(({id})=>({type:id,inputs:inputCount(id)})):state.items.slice().sort((a,b)=>a.active-b.active);
+  .map(({id})=>({type:id,inputs:inputCount(id)})):state.items.filter(m=>m.type!=='out').sort((a,b)=>a.active-b.active);
  const items=shop&&group!=='all'?matches.filter(m=>types[m.type].group===group):matches;
  $('.count').textContent=split?matches.length:items.length;
  function cards(list,suffix=''){
@@ -112,6 +112,7 @@ function showProducts(){
  };
 }
 function buy(type,drop=null,wireId=null,count=inputCount(type),shell){
+ if(type==='out')return;
  if(['tapeDeck','sampler'].includes(type)&&definitions(state.items).some(m=>m.type===type))return notice(tr('oneRecorder'));
  if(type==='tapeDeck'&&shell===undefined)return chooseTape(i=>buy(type,drop,wireId,count,i));
  if(lockedInstrument({type}))return studioAccess.offer('tapePro');
@@ -127,6 +128,7 @@ function buy(type,drop=null,wireId=null,count=inputCount(type),shell){
  dialog(moduleName(m),'<p>'+tr('bought',formatCredits(cost))+'</p><div class="actions"><button data-close class="secondary">'+tr('stay')+'</button><button class="primary" data-place="'+m.id+'">'+tr('add')+'</button></div>');
 }
 function sell(m){
+ if(m.type==='out')return;
  const refund=deskCost(pricing.resale(m)),access=studioAccess.enabled();
  const title=tr(access?'proRemoveNamed':'sale',moduleName(m));
  const wires=state.links.filter(l=>l.to===m.id||l.from===m.id).length;
@@ -281,17 +283,13 @@ function chooseTape(done){
 // The Workshop runs the circuit in its own document. Nothing enters the desk.
 async function tryProduct(type){
  if(modal.open)return;
- const power=$('#audio');
- automaticPower=waitingForPower=false;
- if(power.disabled)await new Promise(resolve=>{
-  const observer=new MutationObserver(()=>{if(!power.disabled){observer.disconnect();resolve()}});
-  observer.observe(power,{attributes:true,attributeFilter:['disabled']});
- });
- if(modal.open)return;
- endAudition();endKeyboardAudio();
- if(sound.powered)await toggleAudio();
- if(sound.powered||modal.open)return;
- audioLabel();
+ // Unlock an independent audio context during the original Shop gesture.
+ let ctx;
+ try{
+  ctx=new (window.AudioContext||window.webkitAudioContext)();
+  ctx.resume().catch(()=>{});
+ }catch{notice(tr('trialFailed'));return}
+ sound.exclusiveTrial(true);
  const title=tr('trialTitle',types[type].label);
  dialog(title,'<section id="shopTrial"><div class="trialControls"><button class="primary" data-listen disabled>'+tr('trialListen')+'</button>'+
   '<select hidden></select><button class="secondary" data-reset-trial disabled>'+tr('trialReset')+'</button></div>'+
@@ -299,7 +297,13 @@ async function tryProduct(type){
  const box=$('#shopTrial'),frame=document.createElement('iframe');
  const listen=box.querySelector('[data-listen]'),reset=box.querySelector('[data-reset-trial]');
  const select=box.querySelector('select'),help=box.querySelector('p');
- let api;
+ let api,muted=false;
+ frame.inert=true;
+ function syncMonitor(){
+  api.monitor(muted);
+  listen.textContent=tr(muted?'unmute':'mute');
+  listen.setAttribute('aria-pressed',String(muted));
+ }
  function failed(){help.textContent=tr('trialFailed');listen.disabled=true}
  function setup(){
   const info=api.inspect(type,inputCount(type));
@@ -312,7 +316,9 @@ async function tryProduct(type){
    select.setAttribute('aria-label',info.selectSource?tr('trialInput'):tr('trialVoice'));
    select.onchange=()=>info.selectSource?api.swapSource(select.value):api.swapVoice(select.value);
   }
-  listen.disabled=reset.disabled=false;
+  reset.disabled=false;
+  api.startTrial(ctx,sound.volume);
+  syncMonitor();
  }
  frame.title=title;
  if(type==='audioInput')frame.allow='microphone; display-capture';
@@ -322,14 +328,25 @@ async function tryProduct(type){
    api=frame.contentWindow.workshop;
    api.locale(lang);api.setTheme(document.documentElement.dataset.theme);
    frame.contentWindow.addEventListener('rehearsal',({detail})=>{
-    listen.disabled=detail==='loading';listen.textContent=tr(detail===true?'trialStop':'trialListen');
+    frame.inert=detail!==true;
+    listen.disabled=detail==='loading'&&ctx.state==='running';
+    if(detail===true)syncMonitor();
+    else listen.textContent=tr('trialListen');
    });
-   setup();listen.onclick=()=>api.listen();reset.onclick=setup;
+   setup();
+   listen.onclick=()=>{
+    if(ctx.state!=='running'){ctx.resume().catch(failed);return}
+    if(frame.inert){api.startTrial(ctx,sound.volume);return}
+    muted=!muted;syncMonitor();
+   };
+   reset.onclick=setup;
   }catch{failed()}
  };
  frame.onerror=failed;
- modal.addEventListener('close',()=>{try{api?.silence()}finally{frame.remove();box.remove()}},{once:true});
+ modal.addEventListener('close',()=>{try{api?.silence()}finally{
+  frame.remove();box.remove();ctx.close().catch(()=>{});sound.exclusiveTrial(false);
+ }},{once:true});
  if(window.studioTrialHtml)frame.srcdoc=window.studioTrialHtml;
- else frame.src='generated/preview.html?v=desk51';
+ else frame.src='generated/preview.html?v=desk54';
  box.insertBefore(frame,help);
 }

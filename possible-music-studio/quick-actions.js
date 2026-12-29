@@ -133,7 +133,7 @@ function unitActions(m){
  if(multi)actions.push({icon:'Boxes',label:tr('fold'),disabled:!!analysis().reason,run:fold});
  const cables=state.links.filter(l=>list.some(x=>x.id===l.from||x.id===l.to));
  actions.push({icon:'Unplug',label:tr('cutAll'),disabled:!cables.length,run:()=>disconnectCables(cables)});
- actions.push({icon:'Archive',label:tr('put'),run:()=>storeInCabinet(list)});
+ if(list.some(x=>x.type!=='out'))actions.push({icon:'Archive',label:tr('put'),run:()=>storeInCabinet(list)});
  return actions;
 }
 function initQuickActions(){

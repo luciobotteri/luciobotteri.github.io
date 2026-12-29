@@ -3,7 +3,7 @@
 function createInstrumentFactory(registry,behaviors){
  function create(id,type,n,x,y,cx,cy,params={},saved=null){
   const definition=registry.get(type);
-  const m={id,type,n,active:true,x,y,p:{...definition.p,...params}};
+  const m={id,type,n,active:true,x,y,p:type==='out'?{}:{...definition.p,...params}};
   const behavior=behaviors.get(type);
   if(behavior)m.music=saved?behavior.read(saved.music):behavior.create();
   return m;
