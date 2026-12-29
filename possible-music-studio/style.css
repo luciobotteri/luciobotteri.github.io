@@ -1119,14 +1119,20 @@ button.termHelp:is(:hover,:focus-visible){color:var(--blue);background:var(--wel
 
 /* Symmetric side tracks keep the transport independent of session and account text. */
 body>header{display:grid;grid-template-columns:minmax(0,1fr) max-content minmax(0,1fr);height:68px;padding-inline:clamp(8px,2vw,32px)}
-header .status{justify-self:end}
+header .status{justify-self:end;max-width:100%}
+header .status>*:not(#account){flex:none}
+header #account{min-width:0}
 header .brand,header .brand>div{min-width:0}
 header .brand #library{width:100%;max-width:min(100%,370px)}
 header .brand #library .ico{flex:none}
 header #transport{justify-self:center}
 header #pulseLamp{margin-left:0}
 header .deck label{margin-right:8px}
-#sidebar[aria-expanded=true]{color:var(--blue);background:var(--well)}
+#sidebar{gap:6px;color:var(--blue);font-weight:650;background:color-mix(in srgb,var(--blue) 10%,var(--face))}
+#sidebar:hover{background:color-mix(in srgb,var(--blue) 17%,var(--face))}
+#sidebar[aria-expanded=true]{box-shadow:inset 0 0 0 1px currentColor}
+#drawerTabs,#momentControls{display:contents}
+@media(width>800px){#drawerTabs [data-drawer]{display:none}}
 #rewind span{font-size:14px}
 #catalog nav{flex:1 1 auto;min-width:0;height:auto;order:0}
 #catalog nav button{flex:1;gap:5px;font-size:.86rem;padding-inline:6px;min-width:0}
@@ -1154,19 +1160,53 @@ header .deck label{margin-right:8px}
  #catalog nav button{font-size:.8rem}
 }
 .compactBalance{display:none}
+@media(min-width:1251px) and (max-width:1450px){
+ header .status{gap:5px}
+ header #cash{padding-right:8px}
+ header #account{padding-inline:7px;gap:5px}
+}
+@media(min-width:981px) and (max-width:1040px),(min-width:801px) and (max-width:860px){
+ header #cash .ico{display:none}
+ header #cash{font-size:.82rem}
+}
+@media(min-width:801px) and (max-width:1170px){
+ header .status #sidebar{width:auto;padding-inline:8px;font-size:.84rem}
+ header .status #cash{padding-right:7px;gap:4px}
+}
+@media(max-width:800px){
+ header #sidebar,#catalog nav{display:none}
+ #moments{display:flex;flex-direction:column}
+ #momentHead{display:contents}
+ #momentControls{display:flex;gap:5px;flex-wrap:wrap;align-items:center;padding:5px 9px}
+ #momentControls:has(#scoreDeck[hidden]){display:none}
+ #drawerTabs{order:1;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1px}
+ #momentBody:not([hidden]){border-bottom:1px solid var(--line)}
+ #drawerTabs button{position:relative;display:flex;gap:5px;height:46px;padding:0 2px;color:var(--dim);font-weight:650;border-radius:0}
+ #drawerTabs button+button:before{content:"";position:absolute;left:-1px;width:1px;height:22px;background:var(--line)}
+ #drawerTabs button[aria-expanded=true]{background:color-mix(in srgb,var(--blue) 9%,var(--face));color:var(--blue);box-shadow:inset 0 2px var(--blue)}
+ #drawerTabs button:focus-visible{outline-offset:-3px}
+ #catalog .panelTitle{justify-content:flex-end;gap:8px}
+ .docked #catalog .intro{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:0 6px;padding:4px 0;margin:0}
+ .docked #catalog .panelTitle{position:static;padding:0}
+ .docked #catalog .intro p{grid-area:1/1;margin:0}
+ .docked #catalog .shopFilters{grid-column:1/-1;margin:4px 0}
+}
+@media(max-width:480px){
+ #drawerTabs button{flex-direction:column;gap:3px;height:49px;font-size:.76rem}
+ #drawerTabs .proBadge{position:absolute;top:3px;left:calc(50% + 13px);padding:1px 3px;font-size:.57rem}
+}
 @media(max-width:640px){
  header .status #cash{display:none}
- #catalog .compactBalance{display:inline-flex;align-items:center;font-size:.78rem;gap:4px;padding-top:8px}
- #catalog nav .count{display:none}
+ #catalog .compactBalance{display:inline-flex;align-items:center;font-size:.78rem;gap:4px}
  body>header{gap:3px;padding-inline:5px}
  header #pulseLamp{display:none}
- header .deck :is(#audio,#monitor,#rewind),header #settings,header #account,header #sidebar{width:32px;padding:0}
+ header .deck :is(#audio,#monitor,#rewind),header #settings,header #account{width:32px;padding:0}
 }
 @media(max-width:370px){
  body>header{padding-inline:2px;gap:1px}
  header .status,header .deck{gap:0}
  header .deck input{width:44px}
- header .deck :is(#audio,#monitor,#rewind),header #settings,header #account,header #sidebar{width:29px}
+ header .deck :is(#audio,#monitor,#rewind),header #settings,header #account{width:29px}
 }
 .preferences{display:grid;gap:12px;margin:12px 0 18px}
 .preferences label{display:flex;align-items:center;gap:8px;flex-wrap:wrap}

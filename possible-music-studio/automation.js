@@ -157,7 +157,7 @@ const momentsPanel=(()=>{
  function render(){
   const panel=$('#moments');if(!panel)return;
   if(owner!==state){owner=state;beat=0;open=false;grid=1;armed=false}
-  panel.hidden=$('#desk').hidden;
+  panel.hidden=$('#desk').hidden&&!bottomDrawers.matches;
   const limited=studioAccess.limited();
   if(!open||panel.hidden||limited)armed=false;
   const add=$('#momentAdd');
@@ -235,6 +235,15 @@ const momentsPanel=(()=>{
   }
   commit(a,copy);
  }
+ // Only visibility changes. Keep the score cursor, grid and player running independently.
+ function setOpen(next){
+  if(open===next)return;
+  const oldHeight=$field.clientHeight;
+  open=next;render();
+  if(!$('#desk').hidden){
+   scene.y+=($field.clientHeight-oldHeight)/2;apply();
+  }
+ }
  function onClick(e){
   const b=e.target.closest('button');
   if(b?.hasAttribute('data-remove-score'))return removeScore();
@@ -245,12 +254,8 @@ const momentsPanel=(()=>{
    armed=!armed;render();return;
   }
   if(b?.id==='momentsToggle'){
-   const oldHeight=$field.clientHeight;
-   open=!open;render();
-   if(!$('#desk').hidden){
-    // Retain the musician's current focus and zoom as the drawer opens.
-    scene.y+=($field.clientHeight-oldHeight)/2;apply();
-   }
+   if(bottomDrawers.matches&&tab!=='desk')setTab('desk',false,{preserveView:true});
+   setOpen(!open);
    return;
   }
   if(b?.dataset.page)return select(origin()+visible()*Number(b.dataset.page));
@@ -281,8 +286,12 @@ const momentsPanel=(()=>{
    const to={ArrowLeft:beat-grid,ArrowRight:beat+grid,Home:0}[e.key];
    if(to!=null){e.preventDefault();select(to);$('#momentRuler').focus()}
   };
+  bottomDrawers.addEventListener('change',()=>{
+   if(bottomDrawers.matches&&tab!=='desk'&&open)setOpen(false);
+   else render();
+  });
   window.addEventListener('resize',()=>{if(open)render()});
   render();
  }
- return {init,render,tick,highlight,canTake,take,cancel,get armed(){return armed}};
+ return {init,render,tick,highlight,canTake,take,cancel,collapse:()=>setOpen(false),get armed(){return armed}};
 })();

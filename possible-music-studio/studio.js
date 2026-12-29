@@ -295,18 +295,21 @@ function paint(){
  }
 }
 sound.repaint=paint;
+const bottomDrawers=matchMedia('(max-width:800px)');
 let panelSlide;
 function setTab(next,full=false,{preserveView=false}={}){
  const panel=$('#catalog'),main=$('main'),show=next!=='desk';
  const opening=panel.hidden,closing=!show&&main.classList.contains('docked');
  if(!preserveView){editors.length=0;clearSelection()}
+ if(show&&bottomDrawers.matches)momentsPanel.collapse();
  tab=next;choose(null);notice('');
  $('#sidebar').setAttribute('aria-expanded',String(show));
+ for(const button of all('[data-drawer]'))button.setAttribute('aria-expanded',String(button.dataset.drawer===tab));
  $('#desk').hidden=show&&full;momentsPanel.render();
  const start=panelSlide?getComputedStyle(panel).transform:null;
  panelSlide?.cancel();panelSlide=null;
  const animate=!matchMedia('(prefers-reduced-motion: reduce)').matches&&panel.animate;
- const away=matchMedia('(max-width:800px)').matches?'translateY(100%)':'translateX(100%)';
+ const away=bottomDrawers.matches?'translateY(100%)':'translateX(100%)';
  function slide(from,to,done){
   const animation=panelSlide=panel.animate([{transform:from},{transform:to}],{duration:190,easing:'cubic-bezier(.2,.7,.25,1)'});
   animation.onfinish=()=>{if(panelSlide===animation){panelSlide=null;done?.()}};
@@ -876,6 +879,7 @@ document.addEventListener('click',e=>{
  if(d.viewPro)studioAccess.offer(d.viewPro,b);
  else if(d.backup!==undefined)exportProject();
  else if(b.id==='sidebar')setTab(tab!=='desk'?'desk':state.items.some(m=>!m.active)?'shelf':'store',false,{preserveView:true});
+ else if(d.drawer)setTab(d.drawer===tab?'desk':d.drawer,$('main').classList.contains('full'),{preserveView:true});
  else if(d.tab||d.go)setTab(d.tab||d.go,!!d.tab&&$('main').classList.contains('full'),{preserveView:true});
  else if('fold' in d)fold();
  else if('clear' in d)clearSelection();

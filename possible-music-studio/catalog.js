@@ -44,7 +44,7 @@ function catalog(){
  const actions='<div class="panelActions"><button class="square" data-expand aria-label="'+tr(full?'dock':'expand')+'" title="'+tr(full?'dock':'expand')+'">'+icon(full?'Boxes':'Maximize')+'</button></div>';
  const tabs='<nav aria-label="'+tr('app')+'">'+['shelf','store'].map(k=>'<button data-tab="'+k+'" aria-pressed="'+(k===tab)+'">'+icon(k==='shelf'?'Archive':'ShoppingBag')+tr(k)+(k===tab?' <span class="count"></span>':'')+'</button>').join('')+'</nav>';
  $('#catalog').setAttribute('aria-label',tr(tab));
- $('#catalog').innerHTML='<div class="list"><div class="intro"><div class="panelTitle">'+tabs+actions+'</div>'+($('#cash').hidden?'':'<span class="compactBalance">'+$('#cash').innerHTML+'</span>')+'<p>'+tr(prompt)+'</p>'+
+ $('#catalog').innerHTML='<div class="list"><div class="intro"><div class="panelTitle">'+tabs+($('#cash').hidden?'':'<span class="compactBalance">'+$('#cash').innerHTML+'</span>')+actions+'</div><p>'+tr(prompt)+'</p>'+
  (shop?'<div class="shopFilters"><label class="search">'+icon('Search')+'<input type="search" autocomplete="off" placeholder="'+tr('search')+'" aria-label="'+tr('search')+'"></label>'+
  '<span class="categoryPicker"><select class="shopCategory" aria-label="'+tr('shopCategory')+'">'+categories.map(k=>'<option value="'+k+'">'+tr(k)+'</option>').join('')+'</select>'+icon('ChevronDown')+'</span></div>':'')+'</div>'+
  (shop?'':'<button class="secondary" id="storeAll" '+(state.items.some(m=>m.active)?'':'disabled')+'>'+icon('Archive')+tr('storeAll')+'</button>')+
@@ -171,7 +171,10 @@ function setLocale(newLang){
  lang=Object.hasOwn(languages,newLang)?newLang:'en';relabel();momentsPanel.render();
  document.documentElement.lang=lang==='zh'?'zh-Hans':lang;
  document.title='Possible Music Studio · '+tr('app');$('meta[name=description]').content=tr('siteDescription');
- $('#sidebar').title=tr('shelf')+' / '+tr('store');$('#sidebar').setAttribute('aria-label',$('#sidebar').title);$('#desk').setAttribute('aria-label',tr('desk'));
+ $('#sidebar span').textContent=tr('instruments');
+ $('#sidebar').title=tr('shelf')+' / '+tr('store');
+ for(const button of all('#drawerTabs [data-drawer]'))button.querySelector('span').textContent=tr(button.dataset.drawer);
+ $('#desk').setAttribute('aria-label',tr('desk'));
  for(const k of ['less','more','fit','settings','help','cash']){
   const el=$('#'+k);el.title=tr(k);el.setAttribute('aria-label',el.title);
  }
