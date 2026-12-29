@@ -23,7 +23,8 @@
   wheel.setAttribute('aria-valuetext',pitchName(center));
   let rows='';
   for(let v=Math.max(0,center-3);v<=Math.min(127,center+3);v++){
-   const off=pos-v;
+   // Higher pitches enter from below as the strip travels up with the pointer.
+   const off=v-pos;
    rows+='<span data-value="'+v+'" class="'+(v===original?'origin ':'')+(v===center?'central':'')+'" style="top:'+(84+off*42)+'px;opacity:'+Math.max(.15,1-Math.abs(off)*.28)+'">'+pitchName(v)+'</span>';
   }
   wheel.innerHTML='<small>'+tr('phraseFrom')+' '+pitchName(original)+'</small><div>'+rows+'</div>';
