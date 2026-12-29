@@ -1,13 +1,15 @@
 'use strict';
 (()=>{
  const config=studioCloud;
+ const minPassword=15;
+ const passwordHint=()=>tr('strongPw',minPassword);
  const secure=location.protocol==='https:'||['localhost','127.0.0.1'].includes(location.hostname);
  const configured=secure&&/^https:\/\/[a-z0-9-]+\.supabase\.co$/.test(config.url)&&/^sb_publishable_[\w-]+$/.test(config.publishableKey);
  const home=new URL('./',location.href).href;
  let client,loading,resetting=false;
  const account=$('#account');
  function showMessage(label){
-  const area=$('#authStatus');if(area)area.textContent=tr(label);
+  const area=$('#authStatus');if(area)area.textContent=label==='strongPw'?passwordHint():tr(label);
  }
  function unavailable(){
   dialog(tr('myAccount'),'<div id="accountPanel"><p>'+tr('notConnected')+'</p></div>');
@@ -125,8 +127,8 @@
    (login||register?'<p class="guestTip">'+tr('guestFilesTip')+'</p>':'')+social+(social?'<hr>':'')+'<form id="credentials">'+
    (register?profileFields():'')+
    (!reset?'<label>'+tr('emailField')+'<input autocomplete="email" type="email" name="email" required maxlength="254"></label>':'')+
-   (!recover?'<label>'+tr('passwordField')+'<input type="password" name="password" autocomplete="'+(login?'current-password':'new-password')+'" required '+(login?'':'minlength="8"')+'></label>':'')+
-   (register||reset?'<small>'+tr('strongPw')+'</small>':'')+
+   (!recover?'<label>'+tr('passwordField')+'<input type="password" name="password" autocomplete="'+(login?'current-password':'new-password')+'" required '+(login?'':'minlength="'+minPassword+'"')+'></label>':'')+
+   (register||reset?'<small>'+passwordHint()+'</small>':'')+
    '<button class="primary wideAction" type="submit">'+tr(recover?'sendEmail':reset?'apply':mode)+'</button></form>'+
    '<p id="authStatus" role="status"></p><div class="authLinks">'+
    (login?'<button data-auth="recoverPw">'+tr('recoverPw')+'</button><button data-auth="signUp">'+tr('signUp')+'</button>':
@@ -136,6 +138,8 @@
    if(login||register)approvedPanel=$('#accountPanel');
    const values=new FormData(e.target);
    const email=values.get('email')?.trim(),password=values.get('password');
+   // HTML minlength counts UTF-16 code units. Count code points for non-BMP characters.
+   if((register||reset)&&Array.from(password).length<minPassword)return showMessage('strongPw');
    if(register)request(()=>claim(profileData(values),()=>client.auth.signUp({email,password,options:{emailRedirectTo:home,data:profileData(values)}})),data=>{
      studioMetrics.milestone('signup_requested');if(!data.session){e.target.reset();showMessage('verifyMail')}
    });
