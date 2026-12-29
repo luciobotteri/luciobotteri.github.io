@@ -1,7 +1,7 @@
 'use strict';
 // A single signal graph serves both the silent preview and the running studio.
 
-const modulation = {freq: 1000, level: 1, cutoff: 6000, volume: 1};
+const modulation = {mouth:100,freq: 1000, level: 1, cutoff: 6000, volume: 1};
 // The output chain and the transport belong to the running session.
 function audioHost(ctx,state,offline,offset,muted=false){
   const clock=timeline(ctx,state,offline,offset);

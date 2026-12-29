@@ -132,7 +132,7 @@ function relabel(){
   labels[k]=tr('in')+' '+k.toUpperCase();
   spec[k]=[tr('channel')+' '+k.toUpperCase(),0,100,'%'];
  }
- labels.send=tr('send');labels.in=tr('in');
+ labels.carrier=tr('carrier');labels.send=tr('send');labels.in=tr('in');
 
 }
 relabel();

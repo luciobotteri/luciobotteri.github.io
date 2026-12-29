@@ -91,7 +91,7 @@ function readPatch(raw){
    for(const k of Object.keys(item.p)){
     if(k==='shiftReference'&&!Object.hasOwn(m.p,k))continue;
     const v=m.p[k];
-    if(k==='shiftReference'&&!parameterOptions(item.type,k).includes(v))throw Error(k);
+    if(['shiftReference','timbre','repeatText'].includes(k)&&!parameterOptions(item.type,k).includes(v))throw Error(k);
     if(k==='shape'?!shapes.includes(v):!Number.isFinite(v))throw Error('value');
     if(isChoice(k)&&!selectorChoices(item).includes(v))throw Error(k);
     if(integerParam(k)&&!Number.isInteger(v))throw Error('integer');
@@ -278,7 +278,7 @@ function animate(t){
  requestAnimationFrame(animate);
 }
 function paint(){
- paintMedia();paintInputs();sound.graph?.player?.reflect();clockDisplay();momentsPanel.tick();
+ paintMedia();paintInputs();paintVocal();sound.graph?.player?.reflect();clockDisplay();momentsPanel.tick();
  if($('#desk').hidden)return;
  const color=getComputedStyle(document.documentElement).getPropertyValue('--trace');
  for(const canvas of all('.screen canvas')){
@@ -924,7 +924,7 @@ document.addEventListener('click',e=>{
 });
 rack.onchange=e=>{if(e.target.dataset.set){const m=modOf(e.target),k=e.target.dataset.set;setParam(m,k,+e.target.value);if(!momentsPanel.take(m,k))save()}};
 document.addEventListener('keydown',e=>{
- if(modal.open||termDialog.open)return;
+ if(modal.open||termDialog.open||e.target.closest('textarea'))return;
  const target=e.target.closest('#cables [data-link]');
  if(target&&['Enter',' ','Delete','Backspace'].includes(e.key)){
   e.preventDefault();
@@ -968,7 +968,7 @@ $field.addEventListener('pointerdown',e=>{
  if(e.button!==0)return;
  const t=e.target,j=t.closest('.jack'),m=modOf(t),slider=t.closest('[data-key]');
  if(j&&inside()||slider?.getAttribute('aria-disabled')==='true')return;
- if(!j&&t.closest('button,select,input,textarea,.hit'))return;
+ if(!j&&t.closest('button,select,input,textarea,[data-vowel],.hit'))return;
  pointers.set(e.pointerId,[e.clientX,e.clientY]);
  if(pointers.size===2){
    if(drag?.recording){setParam(drag.m,drag.k,drag.original);momentsPanel.cancel()}

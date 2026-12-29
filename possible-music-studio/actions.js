@@ -63,6 +63,8 @@ function paintAction(m,k){
  if(k==='mode'){
   el.dataset.mode=m.mode||'';
   const quick=el.querySelector('.quickMode');if(quick)quick.outerHTML=quickMode(m);
+ }else if(el.querySelector('[data-vocal="'+k+'"]')){
+  paintVocalControl(el,m,k);
  }else if(isChoice(k)&&el.querySelector('[data-route]')){
   for(const button of el.querySelectorAll('[data-route]'))button.setAttribute('aria-pressed',String(+button.dataset.route===m.p[k]));
  }else if(k==='pattern'){
@@ -105,6 +107,10 @@ function musicalGesture(m,key){
  const num=(min,max)=>({min,max,integer:true,discrete:true,unit:''});
  const bool={choices:[true,false]};
  const command=(caption,apply,choices=[true])=>({caption,apply,command:true,choices,read:()=>choices[0]});
+ if(m.type==='speech'&&['speak','stopSpeech'].includes(key))return command(tr(key),()=>{
+  const n=sound.graph?.nodes.get(m.id);
+  if(n?.speak)n.speak(key==='speak'?m.music.text:'');
+ });
  if(d.loops){
   if(key==='loop')return field(d,'selected',{choices:d.loops.map((_,i)=>i)},'Loop');
   if(key==='chain')return field(d,'chain',bool,'Chain');
@@ -187,6 +193,7 @@ function musicalControl(m,key,value){
 function performMusic(m,key,v,rule,robot){
  if(key==='generate'){rule.apply(robot);return true}
  rule.apply(v);
+ if(m.type==='speech')return true;
  if(m.type==='mix'){
   sound.update(m.id,'strips');
   $('#m'+m.id+' [data-strip="'+key+'"]')?.setAttribute('aria-pressed',String(v));
@@ -223,6 +230,7 @@ function performMusic(m,key,v,rule,robot){
 function actionCatalog(m){
  const keys=new Set([...Object.keys(m.p),'mode','running','reset',...Object.keys(m.music||{}),
   ...Object.keys(m.music?.locks||{}),'generate','shuffle','redraw','freedom','root','min','max','density']);
+ if(m.type==='speech')keys.add('speak').add('stopSpeech');
  if(m.type==='mix')for(const k of inputs(m))keys.add('mute.'+k).add('solo.'+k);
  if(m.music?.loops)keys.add('loop').add('division.0');
  if(m.type==='seq'){

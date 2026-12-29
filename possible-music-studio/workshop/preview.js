@@ -5,7 +5,7 @@ function saveView(){}
 window.removeEventListener('resize',resize);
 $field.onwheel=null;
 document.addEventListener('pointerdown',e=>{
- if(e.target.closest('#field')&&!e.target.closest('button,input,select,[data-key],[data-hit],[data-play]'))e.stopPropagation();
+ if(e.target.closest('#field')&&!e.target.closest('button,input,textarea,select,[data-vowel],[data-key],[data-hit],[data-play]'))e.stopPropagation();
 },true);
 let focusId=0,serial=0,playing=false,trial;
 function centerPanel(){
@@ -78,6 +78,7 @@ async function listen(){
   await Promise.all([...graph.nodes.values()].map(n=>n.prepared));
   if(version!==serial)return;
   if(state.items.some(m=>bankStatus.get(m)==='bankError'))throw Error('SoundFont');
+  for(const item of state.items)if(item.type==='speech')graph.nodes.get(item.id)?.speak?.(item.music.text);
   reportPlayback(true);
   const media=trial.autoplay?state.items.find(m=>m.type===trial.autoplay):trial.main;
   if(['tapeDeck','sampler'].includes(media?.type))mediaClocks.get(media)?.play();

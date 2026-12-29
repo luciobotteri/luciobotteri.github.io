@@ -27,6 +27,41 @@ var PMCore = (function(exports) {
 	}
 	// core/parameters.ts
 	var ranges = {
+		voicePitch: [
+			60,
+			360,
+			" Hz"
+		],
+		voiceRate: [
+			.4,
+			2,
+			"×"
+		],
+		riseMs: [
+			1,
+			220,
+			" ms"
+		],
+		fallMs: [
+			10,
+			800,
+			" ms"
+		],
+		sense: [
+			1,
+			20,
+			"×"
+		],
+		front: [
+			0,
+			100,
+			"%"
+		],
+		mouth: [
+			0,
+			100,
+			"%"
+		],
 		period: [
 			.1,
 			240,
@@ -348,6 +383,12 @@ var PMCore = (function(exports) {
 		"shiftFine"
 	].includes(key);
 	function options(type, key) {
+		if (key === "timbre") return [
+			0,
+			1,
+			2
+		];
+		if (key === "repeatText") return [0, 1];
 		if (key === "shiftReference") return Array.from({ length: 128 }, (_, i) => i);
 		if (key === "inputChoice" || key === "outputChoice") return [
 			1,
@@ -437,6 +478,10 @@ var PMCore = (function(exports) {
 	}
 	// core/pricing.ts
 	var list = freeze({
+		speech: 24,
+		vocoder: 36,
+		follower: 16,
+		vowel: 20,
 		audioInput: 16,
 		tapeDeck: 40,
 		sampler: 28,

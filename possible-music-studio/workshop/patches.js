@@ -61,6 +61,18 @@ function listeningPatch(type,count,voice){
   return wire(m,voice==='soundModule'?add(voice):synth(),'notes');
  }
  switch(type){
+  case 'speech':
+   hint='Change Pitch while speaking. Edit the Italian text, then press Play to restart.';break;
+  case 'vocoder':
+   wire(add('speech'),main);wire(add('osc',0,0,{shape:'sawtooth',freq:110,level:50}),main,'carrier');
+   hint='Listen to Speech through a sawtooth. Reduce Wet to hear the original.';break;
+  case 'follower':
+   wire(add('speech'),main);
+   end=wire(main,add('osc',0,0,{level:0,freq:165}),'level','send',70);
+   hint='Speech opens the level of a silent oscillator. Lengthen Release to join syllables.';break;
+  case 'vowel':
+   wire(add('osc',0,0,{shape:'sawtooth',freq:110,level:45}),main);
+   hint='Drag between vowels. Change Depth to sharpen the resonances.';break;
   case 'audioInput':
    hint='Use headphones. Press Listen, then enable Microphone, Computer or both. For Computer, share a different tab with audio.';
    break;
