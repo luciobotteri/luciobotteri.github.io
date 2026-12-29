@@ -144,3 +144,41 @@ workshopScene('shards','Glass Negative','Granular',82,92,'Grid2x2',
  [cloud,'Shrink the grains to 35 ms. Bring Scatter to zero to align the fragments.'],
  [pluck.seq,'Change the first note. Listen for it returning after a short delay.']];
 });
+
+// Original struck-glass test signal, printed into real, editable session media.
+function glassTake(seconds){
+ const data=new Float32Array(mediaRate*seconds);
+ for(let i=0;i<data.length;i++){
+  const t=i/mediaRate,step=Math.floor(t*2),phase=t-step/2;
+  const f=2*Math.PI*[294,440,587,392][step%4]*phase;
+  data[i]=.42*Math.min(1,phase*650)*Math.exp(-phase*7)*(Math.sin(f)+.38*Math.sin(2.71*f)*Math.exp(-phase*14));
+ }
+ return pcmWrite(data);
+}
+examples.push(
+ {id:'turnover',name:'Turn the Glass',genre:'Tape study',bpm:120,icon:'AudioWaveform',autoplay:'tapeDeck',
+  description:'A glass strike becomes a swell when the tape turns around. Bounce plays through both sides of the gesture.',
+  build({add,wire,output}){
+   const deck=add('tapeDeck');deck.pcm=glassTake(10);deck.music.loop=1;
+   const echo=wire(deck,add('echo',490,95,{delay:375,wet:28}));
+   output(echo,845,95);
+   return [[deck,'Press Reverse mid-strike. Hold fast forward briefly, then release.'],[deck,'Try 0.5×. The notes drop one octave while the echoes stay in time.'],[echo,'Bypass the echo to hear the bare tape.']];
+  }},
+ {id:'cutglass',name:'Cut Glass',genre:'Sampling',bpm:120,icon:'AudioWaveform',autoplay:'sampler',
+  description:'Slice a resonant hit out of a longer take. The FM voice is already wired for your next recording.',
+  build({add,wire,melody,output}){
+   const src=wire(melody(add('seq')),add('fm',510,74,{index:1.2}),'notes');
+   const sampler=wire(src,add('sampler',855));sampler.pcm=glassTake(4);sampler.music.end=1.5;
+   output(sampler,1320,100);
+   return [[sampler,'Drag the right edge to 0.5 s. Press Listen on the Sampler to audition the cut.'],[sampler,'Extract the strike. Open in Studio to drag it onto the desk.'],[src,'Change the FM index, then record a new take on the Sampler.']];
+  }},
+ {id:'twolives',name:'One Strike, Two Lives',genre:'Sample instruments',bpm:96,icon:'Music',
+  description:'Two independent cuts of the same sound. One follows notes, the other replaces a drum voice.',
+  build({project,add,wire,melody,output}){
+   const lead=wire(melody(add('seq')),add('samplePlayer',610),'notes');
+   const kit=wire(add('drums',0,420),add('drumKit',610,420),'kitIn');
+   project.fragments=[{id:1,name:'Glass',owner:lead.id,slot:0,pcm:glassTake(.5)},{id:2,name:'Tick',owner:kit.id,slot:1,pcm:glassTake(.12)}];
+   const mix=add('mix',1100,300);wire(lead,mix,inputs(mix)[0]);wire(kit,mix,inputs(mix)[1]);output(mix,1510,300);
+   return [[mix,'Solo each channel in turn to hear the two cuts.'],[lead,'Reverse the longer cut, then change Root to shift the whole line.'],[kit,'Mute row two. Listen for the missing glass tick.']];
+  }}
+);

@@ -887,8 +887,9 @@ document.addEventListener('click',e=>{
  else if(d.panel)editPanel(byId(d.panel));
  else if(d.enter)enterRack(byId(d.enter));
  else if(d.unfold)unfold(inside()||byId(d.unfold));
- else if('expand' in d)setTab(tab,!$('main').classList.contains('full'),{preserveView:true});
+
  else if(d.rename)rename(byId(d.rename));
+ else if(d.try)tryProduct(d.try);
  else if(d.buy)buy(d.buy);
  else if(d.place){modal.close();const m=byId(d.place);if(m.active)storeInCabinet([m]);else place(m)}
  else if(d.sell)sell(byId(d.sell));
@@ -1090,3 +1091,57 @@ $field.addEventListener('pointerup',finish);
 $field.addEventListener('pointercancel',finish);
 momentsPanel.init();deskHistory.init();initQuickActions();initPlayers();initSurfaces();initDeviceControls();initMusicTools();initClock();initCatalogDrag();initSelection();setLocale(lang);
 renderDesk();fit();deskHistory.reset();sound.preview();
+
+function setupPanelEdge(){
+ const edge=$('#catalogEdge'),panel=$('#catalog'),main=$('main');
+ const vertical=()=>!bottomDrawers.matches;
+ const extent=el=>vertical()?el.offsetWidth:el.offsetHeight;
+ const axis=e=>vertical()?e.clientX:e.clientY;
+ let drag=null;
+ function describe(){
+  edge.setAttribute('aria-orientation',vertical()?'vertical':'horizontal');
+  edge.setAttribute('aria-label',tr('resizeShelf'));
+  edge.setAttribute('aria-valuenow',Math.round(100*extent(panel)/Math.max(1,extent(main))));
+ }
+ function dock(full){
+  main.classList.toggle('docked',!full);
+  main.classList.toggle('full',full);
+  $('#desk').hidden=full;
+ }
+ function resizeTo(px,commit){
+  const max=extent(main);
+  if(commit&&px<Math.min(max*.33,vertical()?280:150)){
+   setTab('desk',false,{preserveView:true});return;
+  }
+  const full=commit&&px>=max*.9;
+  dock(full);
+  if(!full)main.style.setProperty('--custom-panel',clamp(px,0,max)/max*100+'%');
+  describe();
+ }
+ edge.onpointerdown=e=>{
+  if(e.button||drag)return;
+  e.preventDefault();edge.setPointerCapture(e.pointerId);
+  drag={id:e.pointerId,at:axis(e),px:extent(panel),start:main.style.getPropertyValue('--custom-panel'),full:main.classList.contains('full')};
+ };
+ function finish(cancel){
+  if(!drag)return;
+  const {start,full,now}=drag;drag=null;
+  main.style.setProperty('--custom-panel',start);
+  if(tab==='desk')return;
+  if(cancel||now==null)dock(full);else resizeTo(now,true);
+ }
+ edge.onpointermove=e=>{
+  if(e.pointerId!==drag?.id)return;
+  drag.now=drag.px+drag.at-axis(e);resizeTo(drag.now,false);
+ };
+ edge.onpointerup=e=>{if(e.pointerId===drag?.id)finish(false)};
+ edge.onlostpointercapture=edge.onpointercancel=e=>{if(e.pointerId===drag?.id)finish(true)};
+ edge.onkeydown=e=>{
+  const delta={Home:-Infinity,End:Infinity,ArrowLeft:32,ArrowUp:32,ArrowDown:-32,ArrowRight:-32}[e.key];
+  if(delta==null)return;
+  e.preventDefault();resizeTo(extent(panel)+delta,true);
+ };
+ bottomDrawers.addEventListener('change',()=>{finish(true);main.style.removeProperty('--custom-panel');describe()});
+ new ResizeObserver(describe).observe(panel);
+}
+setupPanelEdge();

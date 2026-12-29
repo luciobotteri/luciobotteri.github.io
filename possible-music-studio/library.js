@@ -11,7 +11,8 @@ function downloadPM(title,documentData){
  a.download=title.replace(/[^\p{L}\p{N} _.-]/gu,'_').slice(0,80)+'.json';
  document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);
 }
-const maxProjectBytes=16*1024*1024;
+// Allow local rescue of a project beyond the 20 MB cloud quota, including Base64 expansion.
+const maxProjectBytes=32*1024*1024;
 let guestProjectName='';
 async function exportProject(name=sessionStore.current()?.title||guestProjectName||'Session'){
  try{

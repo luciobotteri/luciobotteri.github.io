@@ -17,12 +17,12 @@
 <link rel="icon" type="image/svg+xml" sizes="any" href="studio-favicon.svg?v=identity1">
 <link rel="apple-touch-icon" sizes="180x180" href="studio-180.png?v=identity1">
 <meta property="og:image" content="https://luciobotteri.github.io/possible-music-studio/studio-512.png">
-<link rel="stylesheet" href="style.css?v=desk49">
+<link rel="stylesheet" href="style.css?v=desk51">
 <script>document.documentElement.dataset.theme=matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light'</script>
 <script defer src="analytics.js?v=desk43"></script>
 <script defer src="generated/core.js?v=desk47"></script>
-<script defer src="icons.js?v=desk47"></script>
-<script defer src="generated/locales.js?v=desk49"></script>
+<script defer src="icons.js?v=desk51"></script>
+<script defer src="generated/locales.js?v=desk51"></script>
 <script defer src="languages.js?v=desk43"></script>
 <script defer src="access.js?v=desk43"></script>
 <script defer src="term-help.js?v=desk43"></script>
@@ -33,7 +33,7 @@
 <script defer src="processors.js?v=desk43"></script>
 <script defer src="instruments.js?v=desk43"></script>
 <script defer src="audio.js?v=desk47"></script>
-<script defer src="catalog.js?v=desk49"></script>
+<script defer src="catalog.js?v=desk51"></script>
 <script defer src="cloud-config.js"></script>
 <script defer src="phrase-controls.js?v=desk43"></script>
 <script defer src="sequencer.js?v=desk43"></script>
@@ -50,7 +50,7 @@
 <script defer src="drum-kit.js?v=desk43"></script>
 <script defer src="rhythm-format.js?v=desk43"></script>
 <script defer src="mounts.js?v=desk43"></script>
-<script defer src="library.js?v=desk43"></script>
+<script defer src="library.js?v=desk51"></script>
 <script defer src="sound-engine.js?v=desk43"></script>
 <script defer src="sound-module.js?v=desk43"></script>
 <script defer src="factory.js?v=desk43"></script>
@@ -61,11 +61,12 @@
 <script defer src="actions.js?v=desk43"></script>
 <script defer src="moments.js?v=desk43"></script>
 <script defer src="automation-player.js?v=desk43"></script>
-<script defer src="automation.js?v=desk49"></script>
-<script defer src="studio.js?v=desk49"></script>
+<script defer src="automation.js?v=desk51"></script>
+<script defer src="studio.js?v=desk51"></script>
 <script defer src="pitch-wheel.js?v=desk43"></script>
 <script defer src="mode-wheel.js?v=desk43"></script>
-<script defer src="sessions.js?v=desk43"></script>
+<script defer src="cloud-media.js?v=1"></script>
+<script defer src="sessions.js?v=desk50"></script>
 <script defer src="account.js?v=desk43"></script>
 </head>
 <body>
@@ -75,7 +76,7 @@
  <div id="transport">
  <div class="deck">
   <i id="pulseLamp" aria-hidden="true"></i><label><input id="bpm" min="1" max="300" step="1" type="number" inputmode="numeric" aria-label="BPM">BPM</label>
-  <button id="rewind"><svg class="ico" viewBox="0 0 24 24"><path d="M5 5v14M19 5 8 12l11 7z"/></svg><span>Sync</span></button>
+  <button id="rewind"><i data-i="SkipBack"></i><span>Sync</span></button>
   <button id="monitor"></button>
   <button id="audio" aria-pressed="false"></button>
  </div>
@@ -95,7 +96,7 @@
   <div id="field"><div id="world"><svg id="cables" xmlns="http://www.w3.org/2000/svg"></svg><div id="rack"></div><div id="marquee" hidden></div></div></div>
   <div id="selectionBar" hidden></div>
   <div id="tools">
-   <button id="undoDesk" aria-label="Undo">↶</button><button id="redoDesk" aria-label="Redo">↷</button>
+   <button id="undoDesk" aria-label="Undo"><i data-i="Undo2"></i></button><button id="redoDesk" aria-label="Redo"><i data-i="Redo2"></i></button>
   <button id="selectMode"><i data-i="MousePointer2"></i></button>
    <button id="less" aria-label="Riduci" title="Riduci"><i data-i="Minus"></i></button>
    <button id="zoom" title="Scala al 100%"></button>
@@ -105,14 +106,14 @@
    <button id="help" class="square" title="Come si usa" aria-label="Come si usa"><i data-i="CircleHelp"></i></button>
   <div id="empty" hidden><h1>Il banco è libero</h1><p>Scegli uno strumento dall’archivio o dallo shop.</p><button class="primary" data-go="shelf">Apri archivio</button></div>
  </section>
- <aside id="catalog" hidden></aside><div id="dropGhost" hidden></div>
+ <aside id="catalog" hidden></aside><div id="catalogEdge" role="separator" aria-controls="catalog" tabindex="0"></div><div id="dropGhost" hidden></div>
 </main>
 <section id="moments" aria-labelledby="momentsToggle">
  <div id="momentHead">
   <div id="drawerTabs">
    <button id="momentsToggle" aria-expanded="false" aria-controls="momentBody"></button>
    <button data-drawer="shelf" aria-expanded="false" aria-controls="catalog"><i data-i="Archive"></i><span></span></button>
-   <button data-drawer="store" aria-expanded="false" aria-controls="catalog"><i data-i="ShoppingBag"></i><span></span></button>
+   <button data-drawer="store" aria-expanded="false" aria-controls="catalog"><i data-i="Store"></i><span></span></button>
   </div>
   <div id="momentControls">
   <div class="deck" id="scoreDeck" hidden>  <button id="scoreRewind"><svg class="ico" viewBox="0 0 24 24"><path d="M5 5v14M19 5 8 12l11 7z"/></svg></button>

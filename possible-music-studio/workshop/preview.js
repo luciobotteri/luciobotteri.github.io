@@ -13,7 +13,13 @@ function centerPanel(){
  // Only the overview uses the desk's global translation and scale.
  if(focusId){
   const m=byId(focusId);if(!m)return;
-  const [w,h]=size(m);
+  let [w,h]=size(m);
+  if(trial.scope){
+   const [sw,sh]=size(trial.scope);
+   const stacked=innerWidth<700;
+   rack.style.flexDirection=stacked?'column':'row';
+   [w,h]=stacked?[Math.max(w,sw),h+sh+28]:[w+sw+28,Math.max(h,sh)];
+  }else rack.style.removeProperty('flex-direction');
   const z=Math.min(1,(innerWidth-32)/w,(innerHeight-30)/h);
   scene={z,x:(innerWidth-w*z)/2,y:(innerHeight-h*z)/2};
   world.style.removeProperty('transform');
@@ -33,12 +39,13 @@ rack.addEventListener('click',e=>{
 },true);
 rack.addEventListener('dblclick',e=>e.stopPropagation(),true);
 function displayPanels(){
+ world.classList.toggle('paired',!!trial?.scope);
  world.classList.toggle('singlePanel',!!focusId);
  rack.classList.toggle('overview',!!trial?.steps&&!focusId);
  world.classList.toggle('assemblyView',!!trial?.hidden);
  for(const panel of rack.children){
   const id=Number(panel.dataset.id);
-  panel.hidden=focusId?id!==focusId:id===trial?.hidden?.id;
+  panel.hidden=focusId?id!==focusId&&id!==trial?.scope?.id:id===trial?.hidden?.id;
  }
  for(const jack of all('.jack'))jack.disabled=true;
  centerPanel();
@@ -72,7 +79,8 @@ async function listen(){
   if(version!==serial)return;
   if(state.items.some(m=>bankStatus.get(m)==='bankError'))throw Error('SoundFont');
   reportPlayback(true);
-  if(['tapeDeck','sampler'].includes(trial.main?.type))mediaClocks.get(trial.main)?.play();
+  const media=trial.autoplay?state.items.find(m=>m.type===trial.autoplay):trial.main;
+  if(['tapeDeck','sampler'].includes(media?.type))mediaClocks.get(media)?.play();
   if(trial.main?.type==='miniKeys'){
    const base=12*(trial.main.music.octave+1);
    [0,4,7].forEach((n,i)=>setTimeout(()=>{
@@ -91,7 +99,7 @@ function inspect(type,count=2,voice='osc'){
  const lesson=examples.find(x=>x.id===type);
  if(lesson){
   const desk=rehearsal(lesson.bpm);
-  trial={project:desk.project,steps:lesson.build(desk).map(([m,text])=>({id:m.id,text}))};
+  trial={autoplay:lesson.autoplay,project:desk.project,steps:lesson.build(desk).map(([m,text])=>({id:m.id,text}))};
  }else trial=listeningPatch(type,count,voice);
  if(type==='drumMachine')trial.hidden=trial.project.items.find(m=>m.type==='out');
  state=sound.state=trial.project;
@@ -105,7 +113,14 @@ function describeTrial(){
   const a=byId(l.from),b=byId(l.to);
   return displayName(a)+(l.source&&l.source!=='send'?' '+(+l.source.slice(4)+1):'')+' → '+displayName(b)+' · '+portLabel(b,l.port);
  });
- return {parts,paths,steps:trial.steps,hint:trial.hint,selectVoice:trial.selectVoice};
+ return {parts,paths,steps:trial.steps,hint:trial.hint,selectVoice:trial.selectVoice,selectSource:!!trial.sourceLink};
+}
+function swapSource(mode){
+ const link=trial.sourceLink;
+ if(!link)return;
+ state.links=state.links.filter(l=>l!==link);
+ if(mode==='notes')state.links.push(link);
+ sound.sync();renderDesk();focusPart(focusId);
 }
 function swapVoice(type){
  const receiver=state.items.find(m=>m!==trial.main&&(m.type==='osc'||m.type==='soundModule'));
@@ -143,7 +158,7 @@ window.workshop=Object.freeze({
  actions:(type,count)=>registry.get(type).assembly?[]:actionCatalog(factory.configured(1,type,1,count)),
  categories:()=>groups.map(id=>[id,tr(id)]),
  studioCopy:name=>({format:'pm-studio',version:2,name,patch:encodeRecord({...state,cash:99999})}),
- listen,silence,focusPart,swapVoice,examples:examples.map(({build,...entry})=>entry),
+ listen,silence,focusPart,swapSource,swapVoice,examples:examples.map(({build,...entry})=>entry),
  starterMix:()=>Object.values(registry.get("mix").p).map(n=>n+"%").join(" / "),
  studioLocales,translations,checks,linksFor,portIndex,extras, list:instrumentCatalog.getAll, get:instrumentCatalog.get,inspect,icon,setTheme,
  mixers:channels.slice(1).map((_,i)=>i+2),languages,locale(code){setLocale(code)}

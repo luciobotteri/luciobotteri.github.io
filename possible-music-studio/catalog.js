@@ -41,8 +41,8 @@ function catalog(){
  const shop=tab==='store',full=$('main').classList.contains('full');
  const categories=['all',...groups];
  const prompt=studioAccess.enabled()?(shop?'proShopIntro':'proCabinetIntro'):full?(shop?'purchases':'half'):(shop?'dragBuy':'dragPlace');
- const actions='<div class="panelActions"><button class="square" data-expand aria-label="'+tr(full?'dock':'expand')+'" title="'+tr(full?'dock':'expand')+'">'+icon(full?'Boxes':'Maximize')+'</button></div>';
- const tabs='<nav aria-label="'+tr('app')+'">'+['shelf','store'].map(k=>'<button data-tab="'+k+'" aria-pressed="'+(k===tab)+'">'+icon(k==='shelf'?'Archive':'ShoppingBag')+tr(k)+(k===tab?' <span class="count"></span>':'')+'</button>').join('')+'</nav>';
+ const actions='<div class="panelActions"><button class="square" data-go="desk" aria-label="'+tr('close')+'" title="'+tr('close')+'">'+icon('X')+'</button></div>';
+ const tabs='<nav aria-label="'+tr('app')+'">'+['shelf','store'].map(k=>'<button data-tab="'+k+'" aria-pressed="'+(k===tab)+'">'+icon(k==='shelf'?'Archive':'Store')+tr(k)+(k===tab?' <span class="count"></span>':'')+'</button>').join('')+'</nav>';
  $('#catalog').setAttribute('aria-label',tr(tab));
  $('#catalog').innerHTML='<div class="list"><div class="intro"><div class="panelTitle">'+tabs+($('#cash').hidden?'':'<span class="compactBalance">'+$('#cash').innerHTML+'</span>')+actions+'</div><p>'+tr(prompt)+'</p>'+
  (shop?'<div class="shopFilters"><label class="search">'+icon('Search')+'<input type="search" autocomplete="off" placeholder="'+tr('search')+'" aria-label="'+tr('search')+'"></label>'+
@@ -77,11 +77,12 @@ function showProducts(){
   return list.map(m=>{
   const t=types[m.type],id=m.id,cost=deskCost(price(m)),locked=lockedInstrument(m)&&!m.active;
   const badge='<span class="badge" style="--tone:'+variable(shop?t.tone:tone(m))+'">'+icon(t.ic)+'</span>';
-  if(shop&&locked)return '<article class="product proLocked" data-product="'+m.type+'"><div class="productTitle">'+badge+'<h2>'+t.label+'</h2>'+proBadge()+'</div><p>'+(m.type==='verbPro'?t.desc:tr('proTapeDescription'))+'</p>'+proChoices('tapePro')+'</article>';
+  const trial=shop?'<button class="secondary tryProduct" data-try="'+m.type+'">'+icon('Volume2')+tr('tryInstrument')+'</button>':'';
+  if(shop&&locked)return '<article class="product proLocked" data-product="'+m.type+'"><div class="productTitle">'+badge+'<h2>'+t.label+'</h2>'+proBadge()+'</div><p>'+(m.type==='verbPro'?t.desc:tr('proTapeDescription'))+'</p>'+'<div class="buyRow">'+trial+'<button data-view-pro="tapePro">'+tr('proView')+'</button></div></article>';
   const grip=locked?'<span class="grip"></span>':'<span class="grip" title="'+tr('dragHere')+'">'+icon('GripVertical')+'</span>';
   if(shop)return '<article class="product" data-product="'+m.type+'"><div class="productTitle">'+grip+badge+'<h2>'+t.label+'</h2>'+starButton(t,m.type)+'</div><p>'+t.desc+'</p>'+
    '<div class="buyRow">'+(t.maxPorts?inputPicker(m.type+'Count'+suffix,m.inputs,t.maxPorts,portSide(m)):'<span class="kind">'+(studioAccess.enabled()?studioAccess.isProItem(m)?proBadge():tr('proIncluded'):tr(t.group))+'</span>')+
-   '<button class="primary" data-buy="'+m.type+'" '+(cost>state.cash?'disabled':'')+'>'+addLabel(cost)+'</button></div></article>';
+   trial+'<button class="primary" data-buy="'+m.type+'" '+(cost>state.cash?'disabled':'')+'>'+addLabel(cost)+'</button></div></article>';
   const placeButton=locked?'<button class="secondary" data-view-pro="tapePro">'+tr('proView')+'</button>':
    '<button class="primary" data-place="'+id+'">'+icon(m.active?'Archive':'ArchiveRestore')+tr(m.active?'put':'unarchive')+'</button>';
   return '<div class="row'+(locked?' proLocked':'')+'" data-owned="'+m.id+'">'+grip+badge+'<div class="info"><h2>'+moduleName(m)+' '+renameButton(m,true)+'</h2><p>'+(m.alias?defaultName(m)+' · ':'')+tr(m.active?'on':'off')+costLabel(cost)+(locked?' · '+tr('proRequired'):'')+'</p></div><div class="actions">'+
@@ -275,4 +276,60 @@ function chooseTape(done){
   ok.onclick=()=>{modal.close();done(i)};
  }
  all('[data-shell]').forEach(b=>b.onclick=()=>select(+b.dataset.shell));select(0);
+}
+
+// The Workshop runs the circuit in its own document. Nothing enters the desk.
+async function tryProduct(type){
+ if(modal.open)return;
+ const power=$('#audio');
+ automaticPower=waitingForPower=false;
+ if(power.disabled)await new Promise(resolve=>{
+  const observer=new MutationObserver(()=>{if(!power.disabled){observer.disconnect();resolve()}});
+  observer.observe(power,{attributes:true,attributeFilter:['disabled']});
+ });
+ if(modal.open)return;
+ endAudition();endKeyboardAudio();
+ if(sound.powered)await toggleAudio();
+ if(sound.powered||modal.open)return;
+ audioLabel();
+ const title=tr('trialTitle',types[type].label);
+ dialog(title,'<section id="shopTrial"><div class="trialControls"><button class="primary" data-listen disabled>'+tr('trialListen')+'</button>'+
+  '<select hidden></select><button class="secondary" data-reset-trial disabled>'+tr('trialReset')+'</button></div>'+
+  '<p role="status"></p></section>');
+ const box=$('#shopTrial'),frame=document.createElement('iframe');
+ const listen=box.querySelector('[data-listen]'),reset=box.querySelector('[data-reset-trial]');
+ const select=box.querySelector('select'),help=box.querySelector('p');
+ let api;
+ function failed(){help.textContent=tr('trialFailed');listen.disabled=true}
+ function setup(){
+  const info=api.inspect(type,inputCount(type));
+  help.textContent=info.hint;
+  select.hidden=!info.selectSource&&!info.selectVoice;
+  if(!select.hidden){
+   const choices=info.selectSource?[['notes',tr('trialNotes')],['fixed',tr('trialFixed')]]:
+    [['osc',types.osc.label],['soundModule',types.soundModule.label]];
+   select.replaceChildren(...choices.map(([id,text])=>new Option(text,id)));
+   select.setAttribute('aria-label',info.selectSource?tr('trialInput'):tr('trialVoice'));
+   select.onchange=()=>info.selectSource?api.swapSource(select.value):api.swapVoice(select.value);
+  }
+  listen.disabled=reset.disabled=false;
+ }
+ frame.title=title;
+ if(type==='audioInput')frame.allow='microphone; display-capture';
+ frame.onload=()=>{
+  if(!box.isConnected||!modal.open)return;
+  try{
+   api=frame.contentWindow.workshop;
+   api.locale(lang);api.setTheme(document.documentElement.dataset.theme);
+   frame.contentWindow.addEventListener('rehearsal',({detail})=>{
+    listen.disabled=detail==='loading';listen.textContent=tr(detail===true?'trialStop':'trialListen');
+   });
+   setup();listen.onclick=()=>api.listen();reset.onclick=setup;
+  }catch{failed()}
+ };
+ frame.onerror=failed;
+ modal.addEventListener('close',()=>{try{api?.silence()}finally{frame.remove();box.remove()}},{once:true});
+ if(window.studioTrialHtml)frame.srcdoc=window.studioTrialHtml;
+ else frame.src='generated/preview.html?v=desk51';
+ box.insertBefore(frame,help);
 }

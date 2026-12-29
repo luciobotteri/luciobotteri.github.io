@@ -310,7 +310,10 @@ dialog .actions button,.option{white-space:normal;height:auto;min-height:40px;pa
 .unit[data-mode=mute] .badge{color:var(--dim);background:var(--well)}
 
 
-#tools #selectMode{margin-right:4px}
+#tools #selectMode{position:relative;margin-inline:6px}
+#selectMode::before,#selectMode::after{content:"";position:absolute;inset-block:19%;width:1px;background:var(--line);left:-5px}
+#selectMode::after{left:auto;right:-5px}
+#tools .ico,#rewind .ico{stroke-width:1.75}
 #tools #selectMode[aria-pressed=true]{color:var(--blue);background:var(--well)}
 #selectionBar{position:absolute;top:14px;left:50%;transform:translateX(-50%);background:var(--face);border:1px solid var(--line);border-radius:14px;display:flex;align-items:center;gap:8px;box-shadow:var(--shadow);width:max-content;max-width:96%;padding:5px 7px;z-index:4;font-size:.88rem}
 #selectionBar button{height:36px}
@@ -345,7 +348,7 @@ main{overflow:clip}
 #desk{isolation:isolate}
 .docked #catalog{z-index:3;box-shadow:0 6px 26px #0002}
 #catalog[inert]{pointer-events:none}
-.docked #catalog{left:auto;width:var(--panel);background:var(--paper);border-left:1px solid var(--line);padding:0 14px 36px;scrollbar-gutter:stable;overscroll-behavior:contain}
+.docked #catalog{left:auto;width:var(--custom-panel,var(--panel));background:var(--paper);border-left:1px solid var(--line);padding:0 14px 36px;scrollbar-gutter:stable;overscroll-behavior:contain}
 .panelTitle,.panelActions,.grip{display:flex;align-items:center}
 .panelTitle{justify-content:space-between;gap:12px}
 .panelActions button{width:34px;height:34px}
@@ -385,7 +388,7 @@ main{overflow:clip}
 @media(max-width:800px){
  main{--panel:44%}
 
- .docked #catalog{width:100%;top:auto;height:var(--panel);padding:0 12px 36px;border-top:1px solid var(--line);border-left:0}
+ .docked #catalog{width:100%;top:auto;height:var(--custom-panel,var(--panel));padding:0 12px 36px;border-top:1px solid var(--line);border-left:0}
  .docked .intro{padding-top:7px;margin-bottom:5px}
  .docked .intro p{font-size:.8rem;margin-top:1px}
  .docked .search{margin-top:7px}
@@ -423,6 +426,10 @@ main{overflow:clip}
 #library:is([data-phase=nostore],[data-phase=offlinePending],[data-phase=pending],[data-phase=reloadCloud]):before{background:var(--orange)}
 #account{padding:0 10px;color:var(--ink);border:1px solid var(--line);font-size:.875rem}
 #modal:has(#sessionPanel){width:min(95vw,560px)}
+.cloudSpace{display:grid;gap:6px;padding:12px;background:var(--well);border-radius:11px;font-size:.86rem}
+.cloudSpace progress{width:100%;height:9px;accent-color:var(--blue)}
+.cloudSpace #syncState,.openSession small[data-cloud-size]{white-space:normal;overflow-wrap:anywhere}
+.openSession small.overLimit,#library:is([data-phase=quotaFull],[data-phase=quotaRisk]) small{color:var(--danger)}
 #modal:has(#accountPanel){width:min(95vw,398px)}
 .sessionTop,.sessionLine,.sessionFooter,.authLinks{display:flex;align-items:center;gap:6px;justify-content:space-between}
 .sessionTop{margin-bottom:14px}
@@ -1309,3 +1316,31 @@ header .deck label{margin-right:8px}
 .inputMeter{grid-column:1/-1;background:var(--line);border-radius:4px;overflow:hidden}
 .inputMeter b{display:block;height:5px;background:var(--tone);transform:scaleX(0);transform-origin:left}
 .liveInput small{width:53%;line-height:1.28;color:var(--dim);font-size:12px}
+
+#catalogEdge{display:none;position:absolute;z-index:5;align-items:center;justify-content:center;touch-action:none;user-select:none;cursor:ew-resize;inset:0 calc(var(--custom-panel,var(--panel)) - 9px) 0 auto;width:18px}
+main:is(.docked,.full) #catalog:not([inert])+#catalogEdge{display:flex}
+main.full #catalogEdge{right:auto;left:0}
+#catalogEdge::before{content:"";width:4px;height:46px;background:var(--muted,var(--ink));border-radius:4px;box-shadow:0 0 0 3px var(--paper)}
+#catalogEdge:is(:hover,:active,:focus-visible)::before{background:var(--blue)}
+@media(max-width:800px){
+ #catalogEdge,main.full #catalogEdge{width:auto;height:18px;inset:auto 0 calc(var(--custom-panel,var(--panel)) - 9px);cursor:ns-resize}
+ main.full #catalogEdge{top:0;bottom:auto}
+ #catalogEdge::before{width:46px;height:4px}
+}
+
+#modal:has(#shopTrial){width:min(840px,96vw);padding:clamp(12px,2vw,20px)}
+#shopTrial iframe{width:100%;height:clamp(245px,55dvh,480px);display:block;border:1px solid var(--line);border-radius:12px}
+#shopTrial p{line-height:1.45;margin:10px 0 0;font-size:.92rem}
+.trialControls{display:flex;align-items:center;gap:8px;margin-bottom:12px;flex-wrap:wrap}
+.trialControls select{width:auto;min-width:0;max-width:100%;height:40px;padding:0 30px 0 11px;background-color:var(--well);border-radius:8px;
+ background-image:linear-gradient(45deg,transparent 50%,currentColor 50%),linear-gradient(135deg,currentColor 50%,transparent 50%);
+ background-size:5px 5px;background-position:right 15px center,right 10px center;background-repeat:no-repeat}
+.trialControls button:last-child{margin-left:auto}
+.tryProduct{margin-left:auto;display:inline-flex;align-items:center;gap:5px}
+.docked .buyRow .tryProduct{margin-right:4px}
+.docked .buyRow:has(.inputPicker) .inputPicker{flex-basis:100%}
+@media(max-width:500px){
+ .trialControls{gap:5px}
+ .trialControls button,.trialControls select{font-size:.84rem;padding-inline:8px}
+ .trialControls select{padding-right:26px}
+}

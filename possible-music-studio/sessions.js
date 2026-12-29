@@ -92,6 +92,7 @@ const sessionStore=(()=>{
    // Stable ID even if two windows recover the same pair while offline.
    const copy=draft.deleted?previous:draft;
    if(draft.deleted)rows[index]=draft;
+   delete copy.mediaKeys;delete copy.byte_size;delete copy.quota;
    copy.id=copy.change;copy.revision=0;copy.title=copy.title.slice(0,60)+' · '+tr('copyName');
    rows.push(copy);
   }
@@ -109,6 +110,7 @@ const sessionStore=(()=>{
  }
  function statusKey(){
   if(!book.user)return 'visitorOnly';
+  if(book.rows.some(r=>r.dirty&&r.quota))return book.persisted?'quotaFull':'quotaRisk';
   if(book.rows.some(r=>r.dirty))return !book.persisted?'memoryOnly':book.phase==='saving'?'saving':'localPending';
   if(pendingRemote())return 'cloudChange';
   if(book.phase==='reloadCloud')return 'cloudRetry';
@@ -135,6 +137,18 @@ const sessionStore=(()=>{
   account.innerHTML=icon('CircleUserRound')+'<span>'+escapeName(label)+'</span>';
   const badge=$('#syncState');
   if(badge)badge.textContent=tr(phase);
+  if($('#cloudTotal')){
+   const used=book.used;
+   $('#cloudTotal').textContent=used==null?tr('cloudUnknown'):tr('cloudUsage',cloudMedia.format(used),cloudMedia.format(cloudMedia.limit-used));
+   const bar=$('#cloudUsage');bar.hidden=used==null;if(!bar.hidden)bar.value=used;
+   for(const el of all('[data-cloud-size]')){
+    const r=book.rows.find(r=>r.id===el.dataset.cloudSize);if(!r)continue;
+    const pending=r.dirty||!r.revision;
+    el.textContent=(r.byte_size!=null?cloudMedia.format(r.byte_size):'')+
+     (pending?(r.byte_size!=null?' · ':'')+tr('draftSize',cloudMedia.format(cloudMedia.estimate(r))):'');
+    el.classList.toggle('overLimit',!!r.quota);
+   }
+  }
   for(const control of all('#cloudReview button'))control.disabled=!!book.running||book.phase==='saving';
  }
  function savePreferences(){
@@ -168,7 +182,9 @@ const sessionStore=(()=>{
   }
   // Without a durable replacement keep even the old cache (legacy edits).
   if(protectedEdits)try{
-   localStorage.setItem(storage,JSON.stringify({current,rows:rows.filter(r=>!r.dirty).map(encode)}));
+   // Keep the active desk and small records offline. Other audio is cached separately.
+   const clean=rows.filter(r=>!r.dirty&&(r.id===current||!r.mediaKeys?.length));
+   localStorage.setItem(storage,JSON.stringify({current,rows:clean.map(encode)}));
   }catch{if(book.persisted)notice(tr('nostore'))}
   if(!protectedEdits&&book.persisted)notice(tr('memoryOnly'));
   book.persisted=protectedEdits;
@@ -181,7 +197,7 @@ const sessionStore=(()=>{
   timer=setTimeout(sync,Math.max(0,Math.min(1800,deadline-Date.now())));
  }
  function changed(row){
-  row.stamp=Date.now();row.change=uid();row.dirty=true;schedule();persist();
+  delete row.quota;row.stamp=Date.now();row.change=uid();row.dirty=true;schedule();persist();
  }
  function saveCurrent(){
   if(!book.user)return;
@@ -252,9 +268,9 @@ const sessionStore=(()=>{
  function library(){
   if(!book.user)return dialog(tr('sessions'),'<p class="guestTip">'+tr('guestCopyTip')+'</p>'+sessionActions()+'<button class="option" data-files="import">'+tr('openLocal')+'</button><button class="option" data-files="session">'+tr('saveLocal')+'</button><hr><button class="option" data-files="login">'+tr('signIn')+'</button>');
   const rows=available().sort((a,b)=>b.stamp-a.stamp);
-  dialog(tr('sessions'),'<section id="sessionPanel"><span id="syncState"></span>'+reviewRemote()+sessionActions()+'<div class="sessionList">'+
+  dialog(tr('sessions'),'<section id="sessionPanel"><div class="cloudSpace"><strong id="cloudTotal"></strong><progress hidden id="cloudUsage" aria-labelledby="cloudTotal" max="'+cloudMedia.limit+'"></progress><span id="syncState" role="status"></span></div>'+reviewRemote()+sessionActions()+'<div class="sessionList">'+
    rows.map(r=>'<div class="sessionLine" data-active="'+(r.id===book.current)+'">'+
-    '<button class="openSession" data-session="open" data-row="'+r.id+'"><strong>'+escapeName(r.title)+'</strong><small>'+stamp(r.stamp)+'</small></button>'+
+    '<button class="openSession" data-session="open" data-row="'+r.id+'"><strong>'+escapeName(r.title)+'</strong><small>'+stamp(r.stamp)+'</small><small data-cloud-size="'+r.id+'"></small></button>'+
     action(r.id,'rename','Pencil','rename')+action(r.id,'copy','Copy','duplicate')+
     action(r.id,'delete','Trash2','removeSession')+'</div>').join('')+'</div>'+
     '<div class="sessionFooter"><button data-files="import">'+tr('importStudioFile')+'</button><button data-files="session">'+tr('saveLocal')+'</button><button data-session="sync">'+icon('RefreshCw')+tr('syncNow')+'</button></div></section>');
@@ -380,7 +396,7 @@ const sessionStore=(()=>{
    if(!await exportProject())return;
   }else{
    const row=current();saveCurrent();await sync();
-   if(row.dirty&&b===book&&before===state)await sync();
+   if(row.dirty&&!row.quota&&b===book&&before===state)await sync();
    if(row.dirty&&b===book&&source===modal.firstElementChild&&modal.open){dialog(tr('saveDesk'),'<p>'+tr(statusKey())+'</p><button class="option" data-files="session">'+tr('saveLocal')+'</button>');return}
   }
   if(b!==book||state!==before||!modal.open||source!==modal.firstElementChild)return;
@@ -420,6 +436,7 @@ const sessionStore=(()=>{
  // device won the race, keep our edited copy under a fresh id.
  function fork(row){
   const old=row.id;
+  delete row.mediaKeys;delete row.byte_size;delete row.quota;
   row.id=uid();row.revision=0;row.dirty=true;
   row.title=row.title.slice(0,60)+' · '+tr('copyName');
   if(book.current===old)book.current=row.id;
@@ -429,69 +446,91 @@ const sessionStore=(()=>{
   if(!row.revision&&row.deleted){
    retireDraft(row);b.rows=b.rows.filter(r=>r!==row);return;
   }
-  const owner=b.user.id,change=row.change,deleted=row.deleted;
-  const table=client.from('music_sessions');
-  const payload={title:row.title,patch:structuredClone(encodeRecord(row.patch))};
-  const request=row.revision?
-   (deleted?table.delete():table.update(payload)).eq('owner_id',owner).eq('id',row.id).eq('revision',row.revision):
-   table.insert({owner_id:owner,id:row.id,...payload});
-  const {data,error}=await request.select('revision,updated_at').maybeSingle();
+  const owner=b.user.id,change=row.change,deleted=row.deleted,db=client;
+  const table=db.from('music_sessions');
+  const payload=deleted?null:{title:row.title,patch:structuredClone(encodeRecord(row.patch))};
+  const media=deleted?null:await cloudMedia.pack(b.storage,row,payload.patch);
+  if(book!==b||row.change!==change)return;
+  const request=media?.keys.length?
+   db.rpc('studio_save_media',{sid:row.id,base_revision:row.revision,song_title:payload.title,document:payload.patch,uploads:media.uploads}):
+   (row.revision?(deleted?table.delete():table.update(payload)).eq('owner_id',owner).eq('id',row.id).eq('revision',row.revision):
+    table.insert({owner_id:owner,id:row.id,...payload})).select('revision,updated_at,byte_size');
+  const {data,error}=await request.maybeSingle();
   if(book!==b)return;
+  if(error?.code==='P0020'){
+   if(row.change===change){row.quota=true;notice(tr('quotaFull'),6000)}
+   return;
+  }
   if(error&&error.code!=='23505')throw error;
-  if(deleted){retireDraft(row);b.rows=b.rows.filter(r=>r!==row);if(!data)notice(tr('staleDelete'));return}
+  if(deleted){retireDraft(row);cloudMedia.forget(b.storage,row.mediaKeys);b.rows=b.rows.filter(r=>r!==row);if(!data)notice(tr('staleDelete'));return}
   if(!data){
    // A second tab may have sent the same recovered snapshot already.
-   const latest=await client.from('music_sessions').select('title,patch,revision,updated_at')
+   const latest=await db.from('music_sessions').select('id,title,patch,revision,updated_at,byte_size')
     .eq('owner_id',owner).eq('id',row.id).maybeSingle();
    if(book!==b)return;
    if(latest.error)throw latest.error;
    const remote=latest.data;
-   if(remote&&row.change===change&&remote.title===payload.title&&
-    JSON.stringify(encodeRecord(decodeRow(remote.patch)))===JSON.stringify(payload.patch)){
-    row.revision=remote.revision;row.dirty=false;row.stamp=Date.parse(remote.updated_at);return;
+   if(remote&&row.change===change&&remote.title===payload.title){
+    const patch=await cloudMedia.hydrate(b.storage,db,remote);
+    if(b!==book)return;
+    if(row.change===change&&JSON.stringify(encodeRecord(decodeRow(patch)))===JSON.stringify(encodeRecord(row.patch))){
+     row.mediaKeys=cloudMedia.keys(remote.patch);row.byte_size=remote.byte_size;delete row.quota;
+     row.revision=remote.revision;row.dirty=false;row.stamp=Date.parse(remote.updated_at);return;
+    }
    }
    fork(row);return;
   }
+  cloudMedia.forget(b.storage,row.mediaKeys?.filter(k=>!media.keys.includes(k)));
+  row.mediaKeys=media.keys;row.byte_size=data.byte_size;delete row.quota;
   row.revision=data.revision;studioMetrics.milestone('cloud_write');
   if(row.change===change){row.dirty=false;row.stamp=Date.parse(data.updated_at)}
  }
  async function synchronize(b){
   b.phase='saving';paintHeader();
-  for(const row of b.rows.slice()){
+  // Free space before retrying pending drafts.
+  for(const row of b.rows.slice().sort((x,y)=>Number(!!y.deleted)-Number(!!x.deleted))){
    if(b!==book)return;
    if(row.dirty){await push(b,row);if(b!==book)return;persist()}
   }
   // Fetch only changed snapshots, and paginate metadata independently.
   const remote=[];
   for(let offset=0;;offset+=200){
-   const {data,error}=await client.from('music_sessions').select('id,revision')
+   const {data,error}=await client.from('music_sessions').select('id,revision,byte_size')
      .eq('owner_id',b.user.id).order('id').range(offset,offset+199);
    if(b!==book)return;if(error)throw error;
    remote.push(...data);if(data.length<200)break;
   }
+  b.used=remote.reduce((sum,r)=>sum+Number(r.byte_size||0),0);
   const ids=new Set(remote.map(r=>r.id));
   const before=current();
   let refreshed=false,invalid=false;
   for(const meta of remote){
    const local=b.rows.find(r=>r.id===meta.id);
+   if(local)local.byte_size=meta.byte_size;
    if(local?.dirty||local?.revision===meta.revision)continue;
-   const {data,error}=await client.from('music_sessions').select('id,title,patch,revision,updated_at')
+   const {data,error}=await client.from('music_sessions').select('id,title,patch,revision,updated_at,byte_size')
      .eq('owner_id',b.user.id).eq('id',meta.id).maybeSingle();
    if(b!==book)return;if(error)throw error;
    if(!data||local?.dirty)continue;
+   const hydrated=await cloudMedia.hydrate(b.storage,client,data);
+   if(b!==book)return;if(local?.dirty)continue;
    try{
-    const patch=decodeRow(data.patch);
-    const incoming={id:data.id,title:data.title,revision:data.revision,patch,dirty:false,stamp:Date.parse(data.updated_at)};
+    const patch=decodeRow(hydrated);
+    const incoming={id:data.id,title:data.title,revision:data.revision,byte_size:data.byte_size,mediaKeys:cloudMedia.keys(data.patch),patch,dirty:false,stamp:Date.parse(data.updated_at)};
     if(local&&local===current()&&(drag||sound.graph||inside()||modal.open&&!$('#sessionPanel')||pendingRemote())){
      b.remote={row:local,change:local.change,incoming};refreshed=true;continue;
     }
-    if(local)b.rows[b.rows.indexOf(local)]=incoming;else b.rows.push(incoming);
+    if(local){
+     cloudMedia.forget(b.storage,local.mediaKeys?.filter(k=>!incoming.mediaKeys.includes(k)));
+     b.rows[b.rows.indexOf(local)]=incoming;
+    }else b.rows.push(incoming);
     refreshed=true;
    }catch{invalid=true;notice(tr('badSave'))}
   }
   if(b!==book)return;
   b.rows=b.rows.filter(r=>{
     if(r.dirty||!r.revision||ids.has(r.id))return true;
+    cloudMedia.forget(b.storage,r.mediaKeys);
     if(r===current()&&(drag||sound.graph||inside()||modal.open&&!$('#sessionPanel')||pendingRemote())){
      b.remote={row:r,change:r.change,incoming:null};refreshed=true;return true;
     }
@@ -502,7 +541,7 @@ const sessionStore=(()=>{
   if(!current())b.current=available().sort((x,y)=>y.stamp-x.stamp)[0].id;
   if(current()!==before)activate(current());
   if(!pendingRemote())b.remote=null;
-  b.phase=invalid||b.remote?'reloadCloud':b.rows.some(r=>r.dirty)?'pending':'synced';
+  b.phase=invalid||b.remote?'reloadCloud':b.rows.some(r=>r.dirty&&!r.quota)?'pending':b.rows.some(r=>r.dirty)?'quotaFull':'synced';
   persist();
   if($('#sessionPanel')&&modal.open&&(refreshed||before!==current()||all('.sessionLine').length!==available().length))library();
   if(b.phase==='pending')schedule();

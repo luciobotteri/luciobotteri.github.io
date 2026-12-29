@@ -1,5 +1,8 @@
 // Lucide · ISC, see lucide-license.txt
 const symbols={
+ "Store":'<path d="M3 11v9q0 2 2 2h14q2 0 2-2v-9M9 22v-6a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v6M2 8l3-5q.5-1 2-1h10q1.5 0 2 1l3 5q0 5-5 2-2.5 3-5 0-2.5 3-5 0-5 3-5-2Z"/>',
+ "SkipBack":'<path d="M4 4v16M20 5.2q0-2.1-1.9-1L7.9 10.9q-1.7 1.1 0 2.2l10.2 6.7q1.9 1.1 1.9-1Z"/>',
+ "Redo2":'<path d="m15 14 5-5-5-5M20 9H9.5a5.5 5.5 0 0 0 0 11H13"/>',
  "Microphone":'<rect x="9" y="2" width="6" height="13" rx="3"/><path d="M5 10v2a7 7 0 0 0 14 0v-2m-7 9v3"/>',
  "ComputerAudio":'<rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8m-4-4v4M6 10h2l2-4 3 8 2-4h3"/>',
  "Gear":'<circle cx="12" cy="12" r="3.3"/><path d="M10 2h4l.6 2.7 2 .9 2.4-1.3 2.7 2.8-1.4 2.3.8 2 2 .6v2l-2.6.7-.9 2 1.2 2.3-2.7 2.6-2.4-1.3-1.7.7-.5 2h-3l-.6-2-2-.9-2.2 1.2-2.7-2.7 1.3-2.3-.9-2L1 14v-3l2.5-.7.9-2-1.3-2.2 2.7-2.6L8 4.7l1.5-.6Z" transform="translate(1 1) scale(.91)"/>',

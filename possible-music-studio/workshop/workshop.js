@@ -98,7 +98,9 @@ function renderTrial(info){
  trialInfo=info;
  const path='<details><summary>Collegamenti · '+info.paths.length+'</summary>'+info.paths.map(t=>'<p>'+html(t)+'</p>').join('')+'</details>';
  const picker=info.selectVoice?'<label>Suona con <select id="voice"><option value="osc">Oscillatore</option><option value="soundModule">Pianoforte · Sound Module</option></select></label>':'';
- $('#audition').innerHTML=lesson?'':picker+'<p>'+html(info.hint)+'</p>'+path;
+ const source=info.selectSource?'<label>Ingresso <select id="trialSource"><option value="notes">Sequenza</option><option value="fixed">Nota fissa</option></select></label>':'';
+ $('#audition').innerHTML=lesson?'':source+picker+'<p>'+html(info.hint)+'</p>'+path;
+ if(source)$('#trialSource').onchange=e=>api.swapSource(e.target.value);
  if(picker){
   $('#voice').value=voice;
   $('#voice').onchange=e=>{voice=e.target.value;renderTrial(api.swapVoice(voice));$('#voice').focus()};

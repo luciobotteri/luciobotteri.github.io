@@ -7,7 +7,55 @@ function listeningPatch(type,count,voice){
  const synth=()=>add('osc',0,0,{shape:'triangle',level:50});
  const drums=()=>add('drums');
  let hint='Muovi i controlli durante l’ascolto.',selectVoice=false;
- let end=main;
+ let end=main,scope,sourceLink;
+ const tips={
+  out:'Watch the output meter as you change Volume. Mute to silence both channels.',
+  kick:'Turn on every other step, then add a second kick just before the loop repeats.',
+  snare:'Move a backbeat one step earlier and listen for the change in emphasis.',
+  hat:'Fill the row, then remove every other hit to halve the pulse.',
+  clap:'Place two adjacent hits and increase Tempo until they nearly merge.',
+  tom:'Try three hits in a row followed by a long gap.',
+  bell:'Space the hits further apart to hear the full ring.',
+  osc:'Switch from a steady tone to a sequence. Compare the four wave shapes on the scope.',
+  unison:'Start with a fixed tone. Increase Spread until the beating becomes a wide chord.',
+  fm:'Raise Index slowly and watch new ripples appear in the waveform.',
+  bass:'Switch to a steady note to hear the low harmonics, then try the sequence.',
+  pad:'Compare the slow attack on a fixed tone with short repeated notes.',
+  organ:'Listen for the sustained harmonics. Switch to a sequence for short attacks.',
+  white:'Listen for the bright, even hiss. Compare the distribution on the spectrum.',
+  pink:'Watch how the high end rolls off compared with white noise.',
+  brown:'Listen for low rumble and watch the energy gather at the low end.',
+  filter:'Lower Cutoff to remove the high harmonics. Add resonance to emphasize the edge.',
+  high:'Raise Cutoff until only the bright edge of the saw remains.',
+  band:'Sweep Cutoff to isolate one narrow band, then increase resonance.',
+  notch:'Increase resonance and sweep the gap through the saw harmonics.',
+  allpass:'The dry signal plays in parallel. Sweep Cutoff to hear phase cancellation.',
+  peak:'Boost a band, then sweep its center frequency.',
+  loweq:'Raise the boost to bring out the body of the low notes.',
+  higheq:'Cut the high shelf to soften the bright saw.',
+  tape:'Turn Wear up slowly. Compare the drift and softened highs with Bypass.',
+  tapePro:'Raise Wow alone, then add Flutter. Listen for slow drift and fast pitch wobble.',
+  vinyl:'Bring up Dust and Scratch separately to compare random clicks and a repeating mark.',
+  verbPro:'Lengthen the tail, then damp the highs. Listen in the gaps.',
+  granular:'Set Wet to 100%, then shrink the grains and spread them in stereo.',
+  echo:'Change the delay until the repeats fill the gaps.',
+  slap:'Increase the mix to hear a close double of each note.',
+  verb:'Increase the room size. Listen to the tail in the rests.',
+  chorus:'Raise Depth to thicken a sustained note.',
+  flanger:'Keep the speed low and raise Depth to hear the sweep.',
+  phaser:'Change Rate to move the notches through the saw harmonics.',
+  tremolo:'Raise Depth to hear the volume pulse, then change Rate.',
+  vibrato:'Increase Depth slightly to hear the pitch move.',
+  autopan:'Listen in headphones. Raise Depth to hear the full left-to-right travel.',
+  ring:'Move the oscillator frequency slowly to hear the metallic sidebands.',
+  saturate:'Raise Drive. Compare the rounded peaks with the original signal.',
+  fuzz:'Bring up Drive to flatten the peaks, then blend back the dry tone.',
+  crush:'Reduce Bits to hear steps appear on the quiet notes.',
+  compress:'Lower Threshold, then increase Ratio to pull the accents closer to the quiet hits.',
+  limit:'Lower Threshold to catch the loudest hits, then adjust Release.',
+  gain:'Raise the gain and watch the waveform grow.',
+  stereo:'Listen on headphones and move the signal between the two ears.'
+ };
  function playNotes(m){
   selectVoice=true;
   return wire(m,voice==='soundModule'?add(voice):synth(),'notes');
@@ -131,10 +179,20 @@ function listeningPatch(type,count,voice){
    break;
   }
   default:
-   if(portMap(main).notes)wire(line(),main,'notes');
+   if(portMap(main).notes){
+    wire(line(),main,'notes');sourceLink=project.links.at(-1);
+   }
    else if(portMap(main).in){
-    const src=wire(line(),add('osc',0,0,{shape:'sawtooth',level:48}),'notes');
+    const gaps=['verb','verbPro','echo','slap','granular'].includes(type);
+    const sustained=['flanger','chorus','phaser','vibrato','tremolo','autopan'].includes(type);
+    const src=add('osc',0,0,{shape:'sawtooth',level:48});
+    if(!sustained)wire(gaps?melody(add('seq'),[60,-60,-60,67,-67,-67,-67,-67]):line(),src,'notes');
+    if(['compress','limit','crush'].includes(type)){
+     src.p.level=90;
+     bankLoop(project.items.find(m=>m.type==='seq')).notes.forEach((n,i)=>n.velocity=i%2?34:120);
+    }
     wire(src,main);
+    if(type==='allpass'){end=wire(main,add('out',0,0,{volume:16}));wire(src,end);end=null}
     hint='Confronta Attivo e Bypass dal pulsante audio dello strumento.';
     if(type==='invert'){
      const dry=wire(src,add('gain',0,0,{boost:-6}));
@@ -144,5 +202,7 @@ function listeningPatch(type,count,voice){
    }else if(types[type].group==='beat')hint='Tocca i passi e varia il tempo del pattern.';
  }
  if(end)output(end);
- return {project,main,hint,selectVoice};
+ if(end&&(sourceLink||['white','pink','brown','gain','fuzz','crush','saturate','compress','limit','tremolo'].includes(type)))
+  scope=wire(end,add(['white','pink','brown'].includes(type)?'spectrum':'scope'));
+ return {project,main,hint:tips[type]||hint,selectVoice,scope,sourceLink};
 }
