@@ -1402,27 +1402,37 @@ header .deck #monitorVolume{width:clamp(72px,7vw,116px);padding:0;cursor:pointer
 .kitJoint:hover{background:var(--ink)}
 
 /* A display, never a gesture surface. */
-.seqRoll{pointer-events:none;position:relative;background:var(--well);border-radius:9px;height:118px;padding:13px 10px 13px 38px;color:var(--tone)}
-.seqRoll small{position:absolute;left:5px;top:7px;color:var(--dim);font:10px var(--mono)}
-.seqRoll small+small{top:auto;bottom:7px}
-.seqRoll>div{height:100%;position:relative;background:repeating-linear-gradient(90deg,var(--line) 0 1px,transparent 1px var(--grid))}
-.seqRoll span{position:absolute;height:12px;transform:translateY(50%);display:flex;padding-right:1px}
-.seqRoll i,.seqRoll .silent{border:1px solid currentColor;border-radius:3px;flex:1;min-width:0;overflow:hidden}
-.seqRoll .silent{border-style:dashed;opacity:.65}
+.seqRoll{pointer-events:none;position:relative;background:light-dark(#eef1f6,#161922);border-radius:9px;height:120px;padding:20px 10px 20px 36px;color:var(--tone);--ruler:light-dark(#cdd4df,#3c4553)}
+.seqRoll>div{height:100%;position:relative}
+.seqRoll>div:before{content:'';position:absolute;inset:-10px 0;background:repeating-linear-gradient(90deg,var(--ruler) 0 1px,transparent 1px var(--grid))}
+.rollGuide{position:absolute;width:100%;height:1px;background:var(--ruler)}
+.rollGuide small{position:absolute;left:-32px;transform:translateY(-50%);color:var(--dim);font:10px var(--mono)}
+.seqRoll span{position:absolute;height:12px;transform:translateY(50%);display:flex;padding-right:2px}
+.seqRoll i,.seqRoll .silent{border:1px solid currentColor;border-radius:3px;flex:1;min-width:0;overflow:hidden;background:var(--face)}
+.seqRoll .silent{border-style:dashed;color:var(--dim);opacity:.7}
 .seqRoll b{display:block;height:100%;background:currentColor}
-.seqRoll em{position:absolute;inset:-5px auto -5px 0;width:2px;background:var(--mint,#39c5ac)}
+.seqRoll em{position:absolute;inset:-10px auto -10px -1px;width:2px;background:var(--green);box-shadow:0 0 5px var(--green);transform:translateX(-1px)}
+.seqRoll em:before{content:'';position:absolute;top:-3px;left:-2.5px;width:7px;height:7px;border-radius:50%;background:inherit}
 .pmFace.melody{gap:9px;align-content:start}
 .melody .noteSlot{grid-template-rows:28px 36px 22px 23px;padding:3px;align-items:center}
 .melody .noteSlot button{font-size:12px;height:24px}
-.melody .noteSlot .pitchButton{height:34px;font-size:15px}
-.melody .noteSlot [data-music=soundStep]{height:17px;border:1px solid var(--line);border-radius:4px}
+
 .melody .noteSlot [data-music=soundStep][aria-pressed=true]{background:var(--tone)}
-.melody .noteSlot .phraseLock[aria-pressed=true]{color:light-dark(#906406,#e7c56e);background:transparent}
-.melody .noteSlot.pmPlaying{outline:none;box-shadow:inset 0 3px #39c5ac}
+.pmFace.melody .noteSlot .phraseLock{background:transparent;color:color-mix(in srgb,var(--dim) 70%,var(--well))}
+.pmFace.melody .phraseLock .ico{width:14px;height:14px}
+.pmFace.melody .noteSlot .phraseLock[aria-pressed=true]{color:light-dark(#875600,#ffca55);background:transparent}
+.pmFace.melody .noteSlot .phraseLock:hover{background:var(--face)}
+.melody .noteSlot [data-music=target]:disabled{color:var(--dim);opacity:.7}
+.melody .noteSlot .pitchButton{height:34px;font:700 15px var(--mono)}
+.melody .noteSlot [data-music=soundStep]{margin:0 3px;height:14px;border-radius:4px;background:var(--line);border:0;box-shadow:inset 0 -2px #0002}
+.melody .noteSlot.pmPlaying{outline:none;box-shadow:none}
+.melody .noteSlot.pmPlaying:before{content:'';position:absolute;top:-6px;left:26%;width:48%;height:3px;background:var(--green);border-radius:4px}
 .seqFields,.seqBars{display:grid;grid-template-columns:repeat(4,1fr);gap:4px}
 .seqBars{grid-template-columns:repeat(8,minmax(0,1fr));height:78px}
 .seqFields{background:var(--well);border-radius:8px;padding:3px}
-.seqFields button{font-size:12px;height:26px;padding:0}
+.pmFace.melody .seqFields button{min-width:0;font:650 12px/1.05 Figtree,sans-serif;height:27px;padding:0 3px;background:transparent;color:var(--dim);border-radius:6px;white-space:normal}
+.pmFace.melody .seqFields button:hover{color:var(--ink)}
+.pmFace.melody .seqFields button[aria-pressed=true]{background:var(--face);color:var(--tone)}
 .seqBars .laneBar{position:relative;width:100%;height:78px;background:var(--well);touch-action:none;overflow:hidden;padding:0;cursor:ns-resize}
 .seqBars .laneBar:before{content:'';position:absolute;inset:auto 0 0;height:var(--level);background:var(--tone);opacity:.68}
 .seqBars.ratchet .laneBar:after{content:'';position:absolute;inset:0;background:repeating-linear-gradient(to top,transparent 0 calc(12.5% - 1px),var(--face) calc(12.5% - 1px) 12.5%)}
@@ -1436,7 +1446,10 @@ header .deck #monitorVolume{width:clamp(72px,7vw,116px);padding:0;cursor:pointer
 .seqTabs button.running:after{content:'';position:absolute;bottom:3px;left:5px;right:5px;height:3px;background:linear-gradient(to right,#39c5ac var(--played),var(--line) var(--played));border-radius:3px}
 .seqTabs small{font:11px var(--mono);color:var(--dim)}
 .seqControls button{white-space:nowrap;padding:0 6px}
-.seqControls .pmFooter{margin-left:auto}
+.seqControls{justify-content:flex-start}
+.seqControls .pmFooter:empty{display:none}
+.seqControls [data-music=addLoop]{margin-left:auto}
+#storeAll{margin-block:8px 18px}
 .melody{grid-template-columns:minmax(0,1fr)}
 .seqFoot{display:flex;align-items:center;gap:4px;padding-top:7px;border-top:1px solid var(--line);white-space:nowrap}
 .seqFoot span,.seqSummary{margin-left:auto;color:var(--dim);font-size:12px}
@@ -1461,3 +1474,11 @@ header .deck #monitorVolume{width:clamp(72px,7vw,116px);padding:0;cursor:pointer
 .orderPreview{display:flex;align-items:end;gap:1px;height:20px;margin-top:3px;overflow:hidden}
 .orderPreview i{position:relative;height:4px;background:var(--violet);border-radius:1px}
 .loopPosition [data-delete-loop]:enabled:hover{color:var(--red)}
+
+/* Each readout shares its centre line with the corresponding Note socket. */
+.allocationPanel{position:absolute;inset:0;pointer-events:none}
+.allocationPanel>div{position:absolute;transform:translateY(-50%);left:30px;right:24px;display:flex;align-items:center;gap:14px;color:var(--dim);font:13px var(--mono)}
+.allocationPanel output{flex:1;background:var(--well);border-radius:8px;line-height:34px;text-align:center;font-size:17px}
+.allocationPanel i{width:9px;height:9px;border-radius:50%;background:var(--line)}
+.allocationPanel .lit output{color:var(--tone)}
+.allocationPanel .lit i{background:var(--green);box-shadow:0 0 8px var(--green)}

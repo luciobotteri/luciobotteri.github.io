@@ -86,6 +86,14 @@ async function listen(){
   if(state.items.some(m=>bankStatus.get(m)==='bankError'))throw Error('SoundFont');
   for(const item of state.items)if(item.type==='speech'&&(!interactive||item!==trial.main))graph.nodes.get(item.id)?.speak?.(item.music.text);
   reportPlayback(true);
+  if(trial.main?.type==='voiceAllocator'){
+   const keys=state.items.find(m=>m.type==='miniKeys');
+   [48,55,60,64,67].forEach((note,i)=>setTimeout(()=>{
+    if(serial!==version)return;
+    const release=graph.keyDown(keys,note);
+    setTimeout(()=>{if(serial===version)release()},2200);
+   },i*380));
+  }
   if(interactive)return;
   const media=trial.autoplay?state.items.find(m=>m.type===trial.autoplay):trial.main;
   if(['tapeDeck','sampler'].includes(media?.type))mediaClocks.get(media)?.play();
@@ -119,7 +127,7 @@ function describeTrial(){
  const parts=state.items.map(m=>({id:m.id,label:displayName(m),type:m.type}));
  const paths=state.links.map(l=>{
   const a=byId(l.from),b=byId(l.to);
-  return displayName(a)+(l.source&&l.source!=='send'?' '+(+l.source.slice(4)+1):'')+' → '+displayName(b)+' · '+portLabel(b,l.port);
+  return displayName(a)+(l.source&&l.source!=='send'?' '+(+l.source.slice(4)+(l.source.startsWith('trig')?1:0)):'')+' → '+displayName(b)+' · '+portLabel(b,l.port);
  });
  return {parts,paths,steps:trial.steps,hint:trial.hint,selectVoice:trial.selectVoice,selectSource:!!trial.sourceLink};
 }

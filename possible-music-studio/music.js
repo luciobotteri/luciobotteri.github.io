@@ -148,7 +148,20 @@ function transportView(){
  (active?'<path d="M7 5v14M17 5v14" stroke-width="4"/>':'<path d="M6 4v16l13-8z" fill="currentColor"/>')+'</svg>';
  $('#bpm').value=state.bpm;clockDisplay();
 }
+function paintAllocations(graph){
+ for(const panel of document.querySelectorAll('[data-allocator]')){
+  const rows=graph?.nodes.get(+panel.dataset.allocator)?.noteOutputs;
+  for(const [i,row] of Array.from(panel.children).entries()){
+   const held=rows?.get(allocationPorts[i])?.find(e=>e.time<=sound.ctx.currentTime&&e.end>sound.ctx.currentTime);
+   const text=held?pitchName(Math.round(held.note)):'—';
+   if(row.children[1].textContent===text)continue;
+   row.children[1].textContent=text;
+   row.classList.toggle('lit',!!held);
+  }
+ }
+}
 function clockDisplay(){
+ paintAllocations(sound.graph||keyboardGraph);
  const beat=Math.floor(sound.scorePosition()),out=$('#position');
  const label=String(Math.floor(beat/4)+1).padStart(3,'0')+'.'+(beat%4+1);
  if(out.textContent!==label)out.textContent=label;

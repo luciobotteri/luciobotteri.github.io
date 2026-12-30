@@ -23,7 +23,7 @@ function musicRouter(ctx,nodes,clock){
    queues.delete(key);
    for(const n of nodes.values()){
     if(n.route?.key===key){
-     if(n.playNote)n.silence();
+     if(n.noteOutputs)clearOutputs(n);else if(n.playNote)n.silence();
      else if(n.gate)setVoice(n,n.route,false);
     }
     if(n.driver===key)n.cancelPulses?.();
@@ -40,7 +40,7 @@ function musicRouter(ctx,nodes,clock){
   else {param.cancelScheduledValues(time);param.setValueAtTime(value,time)}
  }
  function setVoice(n,route,initial){
-  n.keys=[];n.route=route;
+  n.keys=[];n.scheduled=[];n.route=route;
   const time=ctx.currentTime,env=n.gate.gain;
   hold(env);
   if(initial)env.setValueAtTime(route?0:1,time);
@@ -71,7 +71,7 @@ function musicRouter(ctx,nodes,clock){
   return result;
  }
  function retune(n){
-  const now=ctx.currentTime,events=queues.get(n.route.key)||[];
+  const now=ctx.currentTime,events=pendingAt(n.route.key).filter(e=>!e.releases);
   for(const param of n.params.freq){
    hold(param);
    if(n.keys?.length){
@@ -88,13 +88,69 @@ function musicRouter(ctx,nodes,clock){
   }
   n.after.freq?.(n.item.p.freq);
  }
+ // Both clocked and held notes carry an attack identity through every branch.
+ // A held attack owns its releases. A clocked attack has an absolute end.
+ function release(event){
+  if(!event.releases||!event.releases.size)return;
+  for(const off of event.releases.values())off?.();
+  event.releases.clear();
+ }
+ function deliver(event){
+  for(const {m} of routes.notes.get(event.key)||[]){
+   const n=nodes.get(m.id),route=n?.route;
+   if(route?.key!==event.key||route.muted)continue;
+   if(event.releases?event.serial<=route.afterKey:event.time<route.since)continue;
+   dispatch(n,event);
+  }
+ }
+ function assign(n,event){
+  const {port,row,old}=n.allocate(event);
+  if(old){old.end=event.time;release(old)}
+  const out={...event,item:n.item,key:n.item.id+':'+port,transposed:undefined,
+   releases:event.releases?new Map():undefined};
+  row.push(out);
+  deliver(out);
+  return ()=>{out.end=Math.min(out.end,ctx.currentTime);release(out)};
+ }
+ function clearAllocation(n){
+  for(const row of n.noteOutputs.values()){
+   for(const event of row)release(event);
+   row.length=0;
+  }
+ }
+ function pendingAt(key){
+  const [id,port]=key.split(':');
+  return nodes.get(+id)?.noteOutputs?.get(port)??queues.get(key)??[];
+ }
  function dispatch(n,source){
   const event=shifted(n,source);
-  if(!event)return;
+  if(!event||event.end<=ctx.currentTime)return;
+  let off;
+  if(n.noteOutputs)off=assign(n,event);
+  else if(n.playNote)off=n.playNote(event);
+  else if(event.releases)off=holdVoice(n,event);
+  else scheduleMono(n,event);
+  if(off&&source.releases)source.releases.set(n,off);
+ }
+ // Clocked note sources deliver attacks in time order. Rebuild only the
+ // tail hidden by a shorter, higher-priority press. Retriggers retire the old key.
+ function scheduleMono(n,event){
+  const time=Math.max(ctx.currentTime,event.time);
+  n.scheduled=n.scheduled.filter(e=>e.end>time&&e.note!==event.note);
+  if(n.scheduled.length)for(const param of n.params.freq)param.cancelScheduledValues(time);
+  scheduleVoice(n,event);
+  let edge=event.end;
+  for(let i=n.scheduled.length-1;i>=0;i--){
+   const previous=n.scheduled[i];
+   if(previous.end<=edge)continue;
+   scheduleVoice(n,{...previous,time:edge});
+   edge=previous.end;
+  }
+  n.scheduled.push(event);
+ }
+ function scheduleVoice(n,event){
   const {end,note,velocity}=event;
   const time=Math.max(ctx.currentTime,event.time),duration=end-time;
-  if(duration<=0)return;
-  if(n.playNote)return n.playNote(event);
   for(const param of n.params.freq){
    if(n.autoPitch)n.autoPitch(param,note,time,end);else param.setValueAtTime(pitch(n,note),time);
   }
@@ -135,7 +191,7 @@ function musicRouter(ctx,nodes,clock){
  function trigger(item,port,note,time,duration,velocity,drum){
   if(routes.muted(item))return;
   const key=item.id+':'+port,end=time+duration;
-  const event={item,key,note,time,end,velocity,drum,voices:note==null?new Map():null,beat:clock.beatAt(time),until:clock.beatAt(end)};
+  const event={serial:++keySerial,item,key,note,time,end,velocity,drum,voices:note==null?new Map():null,beat:clock.beatAt(time),until:clock.beatAt(end)};
   if(!clock.offline){
    if(!queues.has(key))queues.set(key,[]);
    const queue=queues.get(key);prune(queue);queue.push(event);
@@ -154,7 +210,7 @@ function musicRouter(ctx,nodes,clock){
     attack({item:route.env,time,seconds,trigger,beat,memory:memories.get(route.env)});
    }else nodes.get(id).fire(event);
   }
-  for(const {m} of routes.notes.get(key)||[])dispatch(nodes.get(m.id),event);
+  deliver(event);
  }
  // On resume there is no previous queue. Recover the note covering the
  // playhead, preserving its original release beat and skipping rests.
@@ -171,7 +227,7 @@ function musicRouter(ctx,nodes,clock){
    elapsed%=span;
    if(note.isPause||elapsed<1e-6||elapsed>=gate)return;
    const start=beat-elapsed,until=start+gate,key=item.id+':send';
-   queues.set(key,[{key,item,note:note.value,velocity:note.velocity,beat:start,until,
+   queues.set(key,[{serial:++keySerial,key,item,note:note.value,velocity:note.velocity,beat:start,until,
     time:clock.timeAt(start),end:clock.timeAt(until)}]);
    return;
   }
@@ -257,6 +313,15 @@ function musicRouter(ctx,nodes,clock){
     trigger,ctx,n:nodes.get(item.id),clock,muted:routes.muted(item)});
   });
  }
+ function clearOutputs(n){
+  clearAllocation(n);
+  for(const port of n.noteOutputs.keys())for(const {m} of routes.notes.get(n.item.id+':'+port)||[]){
+   const dest=nodes.get(m.id);
+   if(dest.noteOutputs)clearOutputs(dest);
+   else if(dest.playNote)dest.silence();
+   else if(dest.gate)setVoice(dest,dest.route,false);
+  }
+ }
  function reconcile(items,links,initial,reset,tempo){
   routes=musicRoutes(items,links);
   const next=new Map(leaves(items).filter(m=>musicTypes.get(m.type)?.play||musicTypes.get(m.type)?.pulse||(!clock.offline&&m.type==="generator")).map(m=>[m.id,m]));
@@ -290,6 +355,7 @@ function musicRouter(ctx,nodes,clock){
    const source=nodes.get(Number(key.split(':')[0]))?.item;
    for(const t of targets)drivers.set(t.m.id,{key,base:t.base,shifts:t.shifts,switches:t.switches,muted:routes.muted(source)});
   }
+  const changedNodes=new Set();
   for(const [id,n] of nodes){
    if(n.fire){
     const route=routes.pulses.get(id);
@@ -300,7 +366,7 @@ function musicRouter(ctx,nodes,clock){
     }
     n.driver=key;
    }
-   if(!n.gate&&!n.playNote)continue;
+   if(!n.gate&&!n.playNote&&!n.noteOutputs)continue;
    const route=drivers.get(id),old=n.route;
    if(!route&&!old)continue;
    // A change of socket can keep the same source. Only an explicit switch
@@ -314,15 +380,36 @@ function musicRouter(ctx,nodes,clock){
    if(!reset&&(!tempo||n.item.type==='noteShift')&&!changed.length&&route?.key===old?.key&&route?.muted===old?.muted){
     n.route=route;continue;
    }
+   changedNodes.add(n);
+   n.route=route;
+  }
+  // Invalidate derived notes before replay, irrespective of module creation order.
+  function includeOutputs(n){
+   for(const port of n.noteOutputs.keys())for(const {m} of routes.notes.get(n.item.id+':'+port)||[])
+    changedNodes.add(nodes.get(m.id));
+  }
+  for(const n of changedNodes)if(n.noteOutputs)includeOutputs(n);
+  for(const n of changedNodes){
    for(const press of heldKeys){
     press.releases.get(n)?.();press.releases.delete(n);
    }
-   if(n.playNote){n.silence();n.route=route}
-   else setVoice(n,route,initial);
-   if(route&&!route.muted)for(const ev of queues.get(route.key)||[]){
-    if(ev.end>ctx.currentTime&&ev.time>=route.since){ev.transposed?.delete(n);dispatch(n,ev)}
+   if(n.noteOutputs)clearAllocation(n);
+   else if(n.playNote)n.silence();
+   else setVoice(n,n.route,initial);
+  }
+  for(const n of changedNodes){
+   const route=n.route;if(!route||route.muted)continue;
+   // A rebuilding allocator will deliver once from its own upstream replay.
+   const upstream=nodes.get(Number(route.key.split(':')[0]));
+   if(upstream?.noteOutputs&&changedNodes.has(upstream))continue;
+   for(const ev of pendingAt(route.key)){
+    if(ev.end<=ctx.currentTime||(ev.releases?ev.serial<=route.afterKey:ev.time<route.since))continue;
+    ev.releases?.get(n)?.();ev.releases?.delete(n);
+    ev.transposed?.delete(n);dispatch(n,ev);
    }
-   if(route&&!route.muted)for(const press of heldKeys)if(press.key===route.key&&press.serial>route.afterKey)playHeld(n,press);
+   for(const press of heldKeys)if(press.key===route.key&&press.serial>route.afterKey){
+    press.transposed?.delete(n);dispatch(n,press);
+   }
   }
  }
  function stop(){
@@ -330,44 +417,35 @@ function musicRouter(ctx,nodes,clock){
   for(const queue of queues.values())for(const ev of queue)if(ev.time>ctx.currentTime)cancel(ev);
   queues.clear();players.clear();
  }
- function keyDown(item,note){
+ function keyDown(item,note,velocity=100){
   if(routes.muted(item))return ()=>{};
-  const press={serial:++keySerial,key:item.id+':send',note,releases:new Map()};
-  heldKeys.add(press);
-  for(const {m} of routes.notes.get(press.key)||[])playHeld(nodes.get(m.id),press);
-  return ()=>{
-   heldKeys.delete(press);
-   for(const release of press.releases.values())release?.();
-   press.releases.clear();
-  };
+  const key=item.id+':send';
+  let previous;
+  for(const old of heldKeys)if(old.key===key&&old.note===note){
+   previous=old.serial;heldKeys.delete(old);release(old);
+  }
+  const press={serial:++keySerial,previous,key,item,note,time:ctx.currentTime,end:Infinity,velocity,releases:new Map()};
+  heldKeys.add(press);deliver(press);
+  return ()=>{if(heldKeys.delete(press))release(press)};
  }
- function playHeld(n,{note,releases}){
-   const time=ctx.currentTime;
-   const played=shifted(n,{note,time,end:Infinity,velocity:100});
-   if(!played)return;
-   if(n.playNote){
-    releases.set(n,n.playNote(played));
-    return;
-   }
-   if(!n.gate||!n.route)return;
+ function holdVoice(n,played){
    // Oscillator destinations are monophonic, with last-key priority.
    const keys=n.keys??=[];
-   const key={note:played.note};keys.push(key);
-   const soundKey=v=>{
+   const key={note:played.note,velocity:played.velocity};keys.push(key);
+   const soundKey=({note:v,velocity})=>{
     for(const param of n.params.freq){
      if(n.autoPitch)n.autoPitch(param,v,ctx.currentTime);else param.setTargetAtTime(pitch(n,v),ctx.currentTime,.001);
     }
-    n.gate.gain.setTargetAtTime(.78,ctx.currentTime,.003);
+    n.gate.gain.setTargetAtTime(velocity/127,ctx.currentTime,.003);
    };
-   soundKey(key.note);
-   releases.set(n,()=>{
+   soundKey(key);
+   return ()=>{
     const i=keys.indexOf(key);if(i<0||n.keys!==keys)return;
     keys.splice(i,1);
     if(i!==keys.length)return;
-    if(keys.length)soundKey(keys.at(-1).note);
+    if(keys.length)soundKey(keys.at(-1));
     else n.gate.gain.setTargetAtTime(0,ctx.currentTime,.008);
-   });
-
+   };
  }
  function remapLoops(item,reindex){
   const head=heads.get(item),view=clock.views.get(item.id);

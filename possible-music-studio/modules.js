@@ -39,6 +39,34 @@ musicTypes.set('noteShift',{signal:'notes',create:()=>({}),read:()=>({}),
 function referenceSelect(m){
  return '<select data-set="shiftReference" aria-label="'+tr('shiftReference')+'">'+pitchList().map(([i,label])=>'<option value="'+i+'" '+(i===m.p.shiftReference?'selected':'')+'>'+label+'</option>').join('')+'</select>';
 }
+// Four independent Note jacks. Wiring a jack never changes the allocation.
+const allocationPorts=['send1','send2','send3','send4'];
+module('voiceAllocator','noteTools','ListMusic',{},{
+ tone:'violet',mute:true,sockets:{notes:{accepts:['notes']}},
+ ports:{notes:[0,58],send1:[100,32],send2:[100,50],send3:[100,68],send4:[100,86]}
+});
+musicTypes.set('voiceAllocator',{
+ signal:'notes',create:()=>({}),read:()=>({}),size:()=>[276,250],
+ face:m=>'<div class="allocationPanel" data-allocator="'+m.id+'">'+allocationPorts.map((port,i)=>
+  '<div style="top:'+types.voiceAllocator.ports[port][1]+'%"><span>0'+(i+1)+'</span><output>—</output><i></i></div>'
+ ).join('')+'</div>',
+ build({n,ctx,clock}){
+  const rows=allocationPorts.map(()=>[]);
+  n.noteOutputs=new Map(allocationPorts.map((port,i)=>[port,rows[i]]));
+  n.allocate=event=>{
+   const retrigger=event.previous&&rows.findIndex(row=>row.at(-1)?.serial===event.previous);
+   // Keep the sounding note visible while Web Audio prepares the next one.
+   const before=clock.offline?event.time:Math.min(ctx.currentTime,event.time);
+   for(const row of rows)while(row.length&&row[0].end<=before)row.shift();
+   const active=rows.map(row=>row.at(-1)).map(e=>e&&e.end>event.time?e:null);
+   let i=active.findIndex(e=>e?.note===event.note);
+   if(i<0&&retrigger>=0&&!active[retrigger])i=retrigger;
+   if(i<0)i=active.indexOf(null);
+   if(i<0)i=active.reduce((old,e,j)=>e.serial<active[old].serial?j:old,0);
+   return {port:allocationPorts[i],row:rows[i],old:active[i]};
+  };
+ }
+});
 module('miniKeys','noteTools','KeyboardMusic',{},{tone:'violet',ports:{send:[100,56]}});
 const selectorSignals=new Map([['phraseSelector','phrases'],['noteSelector','notes'],['audioSelector','audio'],
  ['phraseOutput','phrases'],['noteOutput','notes'],['audioOutput','audio']]);

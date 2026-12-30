@@ -110,6 +110,11 @@ function listeningPatch(type,count,voice){
    }));
    end=playNotes(main);hint='Listen to step 4. Change Ratchet to split the note, then shorten Gate to hear space between attacks.';break;
   }
+  case 'voiceAllocator':{
+   wire(add('miniKeys'),main,'notes');
+   allocationPorts.forEach(port=>output(wire(main,add('osc',0,0,{shape:'triangle',level:22}),'notes',port)));
+   end=null;hint='Watch four notes fill the outputs. The fifth replaces the oldest. Connect each output to a different voice.';break;
+  }
   case 'noteArp':{
    const src=melody(add('seq'),[60,65,57,55]);bankLoop(src).division=2;
    wire(src,main,'notes');end=playNotes(main);hint='Long notes set the root. Try changing the scale and direction.';break;

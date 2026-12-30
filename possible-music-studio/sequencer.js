@@ -296,6 +296,55 @@ function locateLoop(bank,tick){
  const size=phraseDuration(order[i]);
  return {index:bank.chain?i:bank.selected,pos:pos%size,pass:1+Math.floor(pos/size)};
 }
+// Score time is musical. 8 subdivisions × lcm(1..8) × 100 Gate values.
+// Integer bounds keep consecutive attacks adjacent even after many repeats.
+const scoreQuarter=8*840*100;
+function scoreFromSequence(bank){
+ let length=0;
+ const notes=[];
+ bank.loops.forEach((clip,i)=>{
+  const plays=bank.slots?.[i]?.plays??1;
+  for(let pass=0;pass<plays;pass++)for(const step of clip.notes){
+   const duration=step.length*4*scoreQuarter/clip.division;
+   if(!step.isPause){
+    const hits=step.ratchet??1,span=duration/hits;
+    for(let j=0;j<hits;j++)notes.push({
+     note:step.value,start:length+j*span,duration:span*(step.gate??97)/100,velocity:step.velocity
+    });
+   }
+   length+=duration;
+  }
+ });
+ return {length,notes};
+}
+// Ordered, non-overlapping intervals per pitch. New material only replaces
+// its sounding intervals. Preserve both sides of any old note it cuts.
+function overlayScore(score,fragment,cursor){
+ const lanes=new Map(),notes=[];
+ for(const n of fragment.notes){
+  if(!lanes.has(n.note))lanes.set(n.note,{incoming:[],index:0});
+  const copy={...n,start:n.start+cursor};
+  lanes.get(n.note).incoming.push(copy);notes.push(copy);
+ }
+ for(const n of score.notes){
+  const lane=lanes.get(n.note);
+  if(!lane){notes.push({...n});continue}
+  let start=n.start;
+  const end=start+n.duration;
+  while(lane.index<lane.incoming.length){
+   const next=lane.incoming[lane.index];
+   if(next.start>=end)break;
+   if(next.start>start)notes.push({...n,start,duration:next.start-start});
+   start=Math.max(start,next.start+next.duration);
+   if(start>=end)break;
+   lane.index++;
+  }
+  if(start<end)notes.push({...n,start,duration:end-start});
+ }
+ notes.sort((a,b)=>a.start-b.start||a.note-b.note);
+ const position=cursor+fragment.length;
+ return {score:{length:Math.max(score.length,position),notes},cursor:position};
+}
 // Schedule only attacks in the current clock slice. A long step never
 // commits future repeats beyond the transport's lookahead.
 function playMelody({item,n,time,seconds,offset,length,trigger}){
@@ -418,15 +467,17 @@ function transposeLoop(m,delta){
 }
 function pianoDisplay(m){
  const c=bankLoop(m),notes=c.notes,total=notes.reduce((s,n)=>s+n.length,0);
- const low=Math.min(...notes.map(n=>n.value)),range=Math.max(12,Math.max(...notes.map(n=>n.value))-low);
+ const low=Math.min(115,...notes.map(n=>n.value)),range=Math.max(12,Math.max(...notes.map(n=>n.value))-low);
  let x=0;
  const bars=notes.map(n=>{
   const left=x*100/total;x+=n.length;
   const hit='<i><b style="width:'+(n.gate??97)+'%;opacity:'+(.08+.92*n.velocity/127)+'"></b></i>';
   return '<span class="'+(n.isPause?'silent':'')+'" style="left:'+left+'%;width:'+n.length*100/total+'%;bottom:'+((n.value-low)*100/range)+'%">'+(n.isPause?'':hit.repeat(n.ratchet??1))+'</span>';
  }).join('');
- const top=Math.min(127,low+range);
- return '<div class="seqRoll"><small>'+pitchName(top)+'</small><small>'+pitchName(low)+'</small><div style="--grid:'+(100*Math.ceil(total/48)/total)+'%">'+bars+'<em></em></div></div>';
+ const stride=Math.ceil(total/48);
+ const guides=[low,low+Math.floor(range/2),range>12&&range<=16?low+12:low+range].map(p=>
+  '<div class="rollGuide" style="bottom:'+((p-low)*100/range)+'%"><small>'+pitchName(p)+'</small></div>').join('');
+ return '<div class="seqRoll"><div style="--grid:'+(100*stride/total)+'%">'+guides+bars+'<em></em></div></div>';
 }
 function paintSequence(m,view){
  const face=$('#m'+m.id+' .melody');if(!face)return;
@@ -486,10 +537,10 @@ function seqBank(m){
  }).join('');
  const chain=bank.chain?'A → '+slotLetter(bank.loops.length-1):letter+' ↻';
  return '<div class="seqTabs">'+tabs+'</div><div class="pmLine seqControls">'+
-  editButton('addLoop','+ '+tr('seqLoop'),tr('addLoop'),bank.loops.length>=16?'disabled':'')+
   editButton('chain',chain,tr('chain'),'aria-pressed="'+bank.chain+'" '+(bank.loops.length===1?'disabled':''))+
   editButton('plays',letter+' · '+tr(plays===1?'seqOnce':'seqTimes',plays)+' ⌄',tr('seqPlayCount'))+
-  btn('orderLoops','ListMusic','orderLoops')+loopFooter(m)+'</div>';
+  btn('orderLoops','ListMusic','orderLoops')+loopFooter(m)+
+  editButton('addLoop','+ '+tr('seqLoop'),tr('addLoop'),bank.loops.length>=16?'disabled':'')+'</div>';
 }
 function loopClipboardActions(m,i){
  const bank=m.music,target=bank.loops[i],clip=clipClipboard?.kind==='seq'?clipClipboard:null;

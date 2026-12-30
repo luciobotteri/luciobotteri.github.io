@@ -90,6 +90,9 @@ function socketDetails(p){
  [...rows.values()].map(group=>'<div class="peer"><b>'+html(group[0].name)+'</b><div>'+group.map(t=>'<a href="'+productLink(t)+'">'+html(t.label)+' <code>'+t.key+'</code></a>').join('')+'</div></div>').join('')+'</div>';
 }
 function socketRole(p){
+ if(p.type==='voiceAllocator')return p.output?
+  'Voice '+p.key.slice(4)+'. Connect an oscillator or another Note input. The LED follows the key, including when this socket is empty.':
+  'Each incoming pitch takes one of four outputs. The oldest voice gives way when all four are busy.';
  if(p.key==='transposeIn')return 'The last incoming note sets a shift relative to the reference for future attacks.';
  if(p.key==='nextIn')return 'Advance one socket per trigger, wrapping after the last socket.';
  if(p.key==='fire')return 'Ogni impulso riavvia la curva dal livello raggiunto.';
