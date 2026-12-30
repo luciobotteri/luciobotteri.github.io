@@ -119,16 +119,9 @@ function musicRouter(ctx,nodes,clock){
    event.voices.set(id,{key,stop:nodes.get(kit.id).strike(hit,key)});
   }
   if(!routes.muted(event.item)){
-   if(event.drum)for(const {kit,original} of routes.kits.get(event.item.id)||[]){
-    const {channel,key,silentKit}=event.drum;
-    if(original&&silentKit||routes.overrides.get(kit.id)?.has(channel))continue;
-    strike(kit,channel,key,event);
-   }
-   for(const {kit,channel} of routes.direct.get(event.key)||[]){
-    const bank=routes.kitSources.get(kit.id)?.music;
-    const phrase=bank?.loops[locateLoop(bank,Math.round(event.beat*8)).index];
-    const row=phrase?.rows.find(r=>r.channel===channel);
-    strike(kit,channel,row?.key??directKeys[channel-1],{...event,drum:{channel,pan:0}});
+   for(const {kit,channel,original} of routes.direct.get(event.key)||[]){
+    if(original&&event.drum?.silentKit)continue;
+    strike(kit,channel,directKeys[channel-1],{...event,drum:{channel,pan:original?event.drum?.pan||0:0}});
    }
   }
   for(const [id,voice] of event.voices)if(!wanted.has(id)){

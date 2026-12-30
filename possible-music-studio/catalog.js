@@ -16,7 +16,7 @@ function starButton(t,id){
  const title=tr('shopStar',t.label);
  return '<button class="shopStar" data-star="'+id+'" title="'+title+'" aria-label="'+title+'" aria-pressed="'+shopStars.has(id)+'"><svg viewBox="0 0 24 24" class="ico" aria-hidden="true"><path d="m12 2 3 6.4 7 1-5 5 1.2 7-6.2-3.3-6.2 3.3 1.2-7-5-5 7-1Z"/></svg></button>';
 }
-const shopInputs=new Map(),inputCount=id=>shopInputs.get(id)||2;
+const shopInputs=new Map(),inputCount=id=>shopInputs.get(id)||(['drums','drumKit'].includes(id)?4:2);
 // Subscription mode leaves the simulated wallet untouched, including for
 // projects opened with an existing balance. Catalogue prices remain inspectable.
 const deskCost=amount=>studioAccess.enabled()?0:amount;
@@ -31,9 +31,9 @@ function proChoices(feature){
 }
 function backupButton(){return '<button class="secondary" data-backup>'+tr('proBackup')+'</button>'}
 function normalize(s){return s.toLocaleLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'')}
-function inputPicker(id,n,max=12,side="inputs"){
+function inputPicker(id,n,max=12,side="inputs",min=2){
  return '<label class="inputPicker">'+tr(side)+'<span class="pick"><select id="'+id+'" aria-label="'+tr(side)+'">'+
- Array.from({length:max-1},(_,i)=>'<option '+(i+2===n?'selected':'')+' value="'+(i+2)+'">'+(i+2)+'</option>').join('')+
+ Array.from({length:max-min+1},(_,i)=>'<option '+(i+min===n?'selected':'')+' value="'+(i+min)+'">'+(i+min)+'</option>').join('')+
  '</select>'+icon('ChevronDown')+'</span></label>';
 }
 function catalog(){
@@ -81,7 +81,7 @@ function showProducts(){
   if(shop&&locked)return '<article class="product proLocked" data-product="'+m.type+'"><div class="productTitle">'+badge+'<h2>'+t.label+'</h2>'+proBadge()+'</div><p>'+(m.type==='tapePro'?tr('proTapeDescription'):t.desc)+'</p>'+'<div class="buyRow">'+trial+'<button data-view-pro="tapePro">'+tr('proView')+'</button></div></article>';
   const grip=locked?'<span class="grip"></span>':'<span class="grip" title="'+tr('dragHere')+'">'+icon('GripVertical')+'</span>';
   if(shop)return '<article class="product" data-product="'+m.type+'"><div class="productTitle">'+grip+badge+'<h2>'+t.label+'</h2>'+starButton(t,m.type)+'</div><p>'+t.desc+'</p>'+
-   '<div class="buyRow">'+(t.maxPorts?inputPicker(m.type+'Count'+suffix,m.inputs,t.maxPorts,portSide(m)):'<span class="kind">'+(studioAccess.enabled()?studioAccess.isProItem(m)?proBadge():tr('proIncluded'):tr(t.group))+'</span>')+
+   '<div class="buyRow">'+(isPercussion(m)?inputPicker(m.type+'Count'+suffix,m.inputs,8,'channel',1):t.maxPorts?inputPicker(m.type+'Count'+suffix,m.inputs,t.maxPorts,portSide(m)):'<span class="kind">'+(studioAccess.enabled()?studioAccess.isProItem(m)?proBadge():tr('proIncluded'):tr(t.group))+'</span>')+
    trial+'<button class="primary" data-buy="'+m.type+'" '+(cost>state.cash?'disabled':'')+'>'+addLabel(cost)+'</button></div></article>';
   const placeButton=locked?'<button class="secondary" data-view-pro="tapePro">'+tr('proView')+'</button>':
    '<button class="primary" data-place="'+id+'">'+icon(m.active?'Archive':'ArchiveRestore')+tr(m.active?'put':'unarchive')+'</button>';
@@ -120,6 +120,7 @@ function buy(type,drop=null,wireId=null,count=inputCount(type),shell){
  if(type==='drumMachine')return buyMachine(drop);
  const n=1+Math.max(0,...definitions(state.items).filter(i=>i.type===type).map(i=>i.n));
  const m=factory.purchase(state.next++,type,n,count);
+ if(isPercussion(m))setLanes(m,count);
  if(type==='tapeDeck')m.shell=shell;
  m.active=false;state.items.push(m);state.cash-=cost;studioMetrics.instrument('purchase',type);
  if(studioAccess.enabled())return place(m,drop,wireId);
@@ -236,6 +237,7 @@ function initCatalogDrag(){
    if(d.existing)d.preview=d.existing;
    else if(!types[d.type].assembly){
     d.preview=factory.configured(state.next,d.type,1,inputCount(d.type));
+    if(isPercussion(d.preview))setLanes(d.preview,inputCount(d.type));
     d.preview.active=false;
    }
   }

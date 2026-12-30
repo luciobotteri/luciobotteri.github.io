@@ -1,5 +1,5 @@
 'use strict';
-module('drums','phrases','ListMusic',{}, {group:'beat',tone:'green'});
+module('drums','phrases','ListMusic',{}, {mute:true,group:'beat',tone:'green'});
 // GM key numbers identify the percussion voices. Waveforms are synthesized here.
 const kitNames=['High Q','Slap','Scratch ↑','Scratch ↓','Sticks','Click','Metro','Bell','Kick','Kick 2','Rim','Snare','Clap','E. Snare','Floor Tom','Closed HH','Low Tom','Pedal HH','Mid Tom','Open HH','Tom','High Tom','Crash','High Tom 2','Ride','China','Ride Bell','Tamb.','Splash','Cowbell','Crash 2','Vibra','Ride 2','Hi Bongo','Lo Bongo','Mute Conga','Hi Conga','Lo Conga','Hi Timbale','Lo Timbale','Hi Agogo','Lo Agogo','Cabasa','Maracas','Whistle','Long Whistle','Guiro','Long Guiro','Claves','Hi Block','Lo Block','Mute Cuica','Cuica','Triangle','Triangle 2','Shaker','Jingle','Bell Tree','Castanet','Mute Surdo','Surdo'];
 const kitName=code=>kitNames[code-27]||'GM '+code;
@@ -96,17 +96,31 @@ function playKit({item,clip,index,pos,time,step,trigger,clock,muted}){
   // envelope or drum receiver supplies its own articulation.
   const gate=old?Math.min(.22,step*2*.42):.105;
   trigger(item,'trig'+(row.channel-1),null,time,gate,velocity,{
-   key:row.key,channel:row.channel,pan:old?.pan??0,silentKit:!!old?.silentKit
+   channel:row.channel,pan:old?.pan??0,silentKit:!!old?.silentKit
   });
  }
  return {index,i:pos};
 }
-function drumPorts(){
- const ports={send:[100,16]};
- for(let i=0;i<8;i++)ports['trig'+i]=[(i+1)*100/9,100];
+function isPercussion(m){return m.type==='drums'||m.type==='drumKit'}
+function patternCapacity(m){return Math.max(...m.music.loops.flatMap(c=>c.rows.map(r=>r.channel)))}
+function fitRows(clip,n){
+ const byChannel=new Map(clip.rows.map(r=>[r.channel,r])),length=countClip(clip);
+ clip.rows=Array.from({length:n},(_,i)=>byChannel.get(i+1)||drumRow(directKeys[i],length,i+1));
+ return clip;
+}
+function setLanes(m,n){
+ m.lanes=n;
+ if(m.type==='drums')for(const c of m.music.loops)fitRows(c,n);
+}
+const drumHeight=m=>214+44*m.lanes;
+function drumPorts(m){
+ const ports=m.type==='drumKit'?{send:[100,100*74/drumHeight(m)]}:{};
+ for(let i=0;i<m.lanes;i++){
+  const y=100*(122+44*i)/drumHeight(m);
+  if(m.type==='drums')ports['trig'+i]=[100,y];else ports['hit'+i]=[0,y];
+ }
  return ports;
 }
-
 const channelName=row=>row.label||tr('channel')+' '+row.channel;
 const availableChannels=(clip,current)=>Array.from({length:8},(_,i)=>i+1)
  .filter(channel=>!clip.rows.some(row=>row!==current&&row.channel===channel));
@@ -115,31 +129,65 @@ function hitButton(r,j,i){
  return editButton('hit',(h.on?h.chance<100?'<span class="hitOdds" style="--chance:'+h.chance+'%">'+h.chance+'%</span>':'●':'·')+(h.locked?'<span style="color:#473408;background:#ffda64;border-radius:4px">'+lockGlyph(true)+'</span>':''),channelName(r)+' · '+(i+1)+' · '+tr(h.on?'hitOn':'hit0')+' · '+tr('chanceStep')+' '+h.chance+'%',
   'data-hit="'+Number(h.on)+'" aria-pressed="'+h.on+'" data-rowkey="'+j+'" data-pos="'+(i)+'"');
 }
+function refreshDrumNames(kit){
+ const joint=kitJoint(kit);
+ if(joint)redrawMusic(byId(joint.from));
+}
 function drumFace(m){
+ const joint=kitJoint(m),kit=joint&&byId(joint.to);
+ const name=r=>r.label||(kit?(mediaSlot(kit,r.channel-1)?.name||kitName(kitKey(kit,r.channel,directKeys[r.channel-1]))):'');
+
  const clip=bankLoop(m),span=pageSteps(clip),start=getPage(clip)*span;
  return `<div class="pmFace pmDrums">
- <div class="pmDrumHeading">${loopHeader(m)}<span class="pmBusLabel">KIT OUT</span></div>
+ <div class="pmDrumHeading">${loopHeader(m)}<span class="pmBusLabel">${kit?'':'TRIG OUT'}</span></div>
  <div class="pmDrumGrid">${clip.rows.map((r,j)=>`<div class="pmDrumRow" style="--cols:${span}">
- ${editButton('row',r.channel+(r.label?' '+escapeName(r.label):'  ·  '+kitName(r.key)),channelName(r)+' · '+tr('edit'),'data-rowkey="'+j+'"')}
+ ${editButton('row',r.channel+(name(r)?' · '+escapeName(name(r)):''),channelName(r)+' · '+tr('edit'),'data-rowkey="'+j+'"')}
  ${editButton('muteRow',r.mute?'▶':r.solo?'S':'Ⅱ',tr(r.mute?'runClock':'pauseClock'),'data-rowkey="'+j+'" aria-pressed="'+r.mute+'"')}
  ${r.hits.slice(start,start+span).map((h,i)=>hitButton(r,j,start+i)).join('')}</div>`).join('')}</div>
  <div class="pmLine">${loopBar(m)}${loopFooter(m)}</div>
  <div class="pmLine">${editButton('kit',tr('kit'),tr('kit'))}${clip.rows.length<8?btn('addRow','Plus','addRow'):''}${editButton('editHit',icon('Pencil')+' '+tr('detail'),tr('detail'),'aria-pressed="'+hitEditing.has(m)+'"')}</div>
- <div class="pmOutputs">${Array.from({length:8},(_,i)=>'<small>'+(i+1)+'</small>').join('')}</div>
+ 
  </div>`;
 }
 const hitEditing=new WeakSet();
 function kitChange(m){changeMusic(m)}
-// Long press opens the same editor as a shift-click.
+// Edit the original step even if the playhead moves during a drag.
+function quickHit(el,point){
+ const box=$('#quickActions'),m=modOf(el),j=+el.dataset.rowkey,i=+el.dataset.pos;
+ const loop=m.music.selected,row=bankLoop(m).rows[j],hit=row.hits[i];
+ const key='chance.'+loop+'.'+row.channel+'.'+i;
+ choose(null);
+ box.innerHTML='<div class="hitQuick"><label>'+tr('chanceStep')+' <output></output>'+
+  '<input type="range" min="0" max="100" step="1" name="chance"></label>'+
+  '<div>'+[25,50,75].map(v=>'<button data-odds="'+v+'">'+v+'%</button>').join('')+'</div></div>'+
+  '<hr><button data-hit-details>'+icon('Pencil')+tr('detail')+'</button>';
+ const slider=box.querySelector('input');
+ function update(value){
+  if(byId(m.id)!==m||m.music.selected!==loop||bankLoop(m).rows[j]!==row){box.hidePopover();return}
+  if(value!==hit.chance)musicalControl(m,key,value);
+  slider.value=hit.chance;
+  box.querySelector('output').textContent=hit.chance+'%';
+  for(const b of box.querySelectorAll('[data-odds]'))b.setAttribute('aria-pressed',String(+b.dataset.odds===hit.chance));
+ }
+ slider.oninput=()=>update(+slider.value);
+ for(const b of box.querySelectorAll('[data-odds]'))b.onclick=()=>update(+b.dataset.odds);
+ box.querySelector('[data-hit-details]').onclick=()=>{box.hidePopover();editHit(m,j,i)};
+ update(hit.chance);
+ showQuickBox(box,point);
+}
 function initDrumGestures(){
- let stroke,timer;
+ let stroke,timer,held;
+ rack.addEventListener('click',e=>{
+  if(held&&e.target.closest('[data-hit]')===held){e.stopImmediatePropagation();e.preventDefault();held=null}
+ },true);
  const clear=()=>{clearTimeout(timer);stroke=null};
  rack.addEventListener('contextmenu',e=>{
   const hit=e.target.closest('[data-hit]');if(!hit)return;
   e.preventDefault();clear();
-  if(!modal.open)editHit(modOf(hit),+hit.dataset.rowkey,+hit.dataset.pos);
+  if(!modal.open&&held!==hit)quickHit(hit,e);
  });
  rack.addEventListener('pointerdown',e=>{
+  held=null;
   if(!e.isPrimary){clear();return}
   clear();
   const el=e.target.closest('[data-hit]');if(!el||e.button!==0||e.shiftKey)return;
@@ -149,7 +197,7 @@ function initDrumGestures(){
   const cells=Array.from(el.parentElement.querySelectorAll('[data-hit]'),b=>({i:+b.dataset.pos,box:b.getBoundingClientRect()}));
   stroke={pointer:e.pointerId,m,row,j,i,cells,x:e.clientX,y:e.clientY,on:!row.hits[i].on};
   timer=setTimeout(()=>{
-   if(el.isConnected&&!modal.open)editHit(m,j,i);
+   if(el.isConnected&&!modal.open){held=el;quickHit(el,e)}
    clear();
   },440);
  });
@@ -170,39 +218,17 @@ function initDrumGestures(){
  for(const type of ['pointerup','pointercancel'])document.addEventListener(type,e=>{
   if(e.pointerId===stroke?.pointer)clear();
  },true);
- rack.addEventListener('contextmenu',e=>{if(e.target.closest('[data-hit]'))e.preventDefault()});
+
 }
 function editDrumRow(m,j){
- const c=bankLoop(m),r=c.rows[j],opts=kitNames.map((name,i)=>[i+27,(i+27)+' · '+name]);
- if(!kitNames[r.key-27])opts.unshift([r.key,kitName(r.key)]);
+ const c=bankLoop(m),r=c.rows[j];
  const label='<label>'+tr('rename')+'<input name="label" maxlength="40" value="'+escapeName(r.label)+'" placeholder="'+tr('channel')+' '+r.channel+'"></label>';
- const moves=editButton('up','↑',tr('moveUp'),j===0?'disabled':'')+editButton('down','↓',tr('moveDown'),j===c.rows.length-1?'disabled':'');
- function channelLoss(){
-  const loops=m.music.loops.map(loop=>loop===c?{...c,rows:c.rows.filter(row=>row!==r)}:loop);
-  return actionLoss([{...m,music:{...m.music,loops}}]);
- }
  const form=liveForm(tr('channel')+' '+r.channel,label+
-  selectField('channel','channel',r.channel,availableChannels(c,r).map(v=>[v,String(v)]))+
-  selectField('key','midiHint',r.key,opts,5)+
-  (r.compat?'<strong class="pmWide">'+tr('oldMix')+'</strong>'+numberField('vol','volume',r.compat.volume,0,100)+numberField('pan','pan',r.compat.pan,-100,100)+checkField('silentKit','silentKit',r.compat.silentKit):'')+checkField('mute','pauseClock',r.mute)+checkField('solo','soloRow',r.solo),f=>{
-   if(+f.get('channel')!==r.channel&&!confirmActionLoss(channelLoss())){
-    form.elements.channel.value=r.channel;return;
-   }
-   Object.assign(r,{channel:+f.get('channel'),label:f.get('label').trim(),key:+f.get('key'),mute:f.has('mute'),solo:f.has('solo')});
-   if(r.compat)r.compat={volume:+f.get('vol'),pan:+f.get('pan'),silentKit:f.has('silentKit')};
+  checkField('mute','pauseClock',r.mute)+checkField('solo','soloRow',r.solo),f=>{
+   Object.assign(r,{label:f.get('label').trim(),mute:f.has('mute'),solo:f.has('solo')});
    changeMusic(m);
-  },c.rows.length>1?moves+btn('deleteRow','Trash2','removeRow'):'');
- for(const b of form.querySelectorAll('[data-music=up],[data-music=down]'))b.onclick=()=>{
-  if(!form.reportValidity())return;
-  modal.close();
-  c.rows.splice(j,1);c.rows.splice(j+(b.dataset.music==='up'?-1:1),0,r);kitChange(m);
- };
- const del=form.querySelector('[data-music=deleteRow]');
- if(del)del.onclick=()=>{
-  const lost=channelLoss();
-  if(!confirm(tr('removeRow')+'?'+(lost?'\n'+tr('proActionLoss',lost):'')))return;
-  c.rows.splice(j,1);modal.close();kitChange(m);
- };
+  },editButton('saveRow',tr('saveRow'),tr('saveRow')));
+ form.querySelector('[data-music=saveRow]').onclick=()=>saveClipDialog(m,r);
 }
 function editHit(m,j,i){
  const r=bankLoop(m).rows[j],h=r.hits[i];
@@ -219,7 +245,7 @@ function kitClick(m,d,e){
  switch(d.music){
   case 'row':return editDrumRow(m,j);
   case 'muteRow':return musicalControl(m,'muteRow.'+m.music.selected+'.'+r.channel,!r.mute);
-  case 'addRow':c.rows.push(drumRow(39,countClip(c),availableChannels(c)[0]));break;
+  case 'addRow':return expandDrum(m);
   case 'editHit':if(hitEditing.has(m))hitEditing.delete(m);else hitEditing.add(m);redrawMusic(m);return;
   case 'hit':
    if(hitEditing.has(m)||e.shiftKey)return editHit(m,j,i);
@@ -227,15 +253,15 @@ function kitClick(m,d,e){
   case 'kit':
    dialog(tr('kit'),drumPresets.map(([label],k)=>`<button class="option" data-kit="${k}">${k===3?tr('emptyKit'):label}</button>`).join('')+'<p>'+tr('drumTip')+'</p>');
    for(const button of all('[data-kit]'))button.onclick=()=>{
-    Object.assign(c,{...kitClip(+button.dataset.kit),name:c.name});modal.close();kitChange(m);
+    Object.assign(c,fitRows({...kitClip(+button.dataset.kit),name:c.name},m.lanes));modal.close();kitChange(m);
    };
    return;
  }
  kitChange(m);
 }
-musicTypes.set('drums',{signal:'kitBus',create:()=>newBank(kitClip()),read:r=>readBank(r,'drums'),decode:decodeDrums,
+musicTypes.set('drums',{signal:'trigger',create:()=>newBank(kitClip()),read:r=>readBank(r,'drums'),decode:decodeDrums,
  toPM:drumsPM,fromPM:drumsFromPM,ports:drumPorts,
- size:m=>[720,248+bankLoop(m).rows.length*36],face:drumFace,paint:markPlayhead,
+ size:m=>[720,drumHeight(m)],face:drumFace,paint:markPlayhead,
  play:playKit,click:kitClick,empty:c=>({...kitClip(3),division:c.division,rows:c.rows.map(r=>({...r,hits:r.hits.map(()=>drumHit())}))}),
  resize(c,count){for(const r of c.rows)r.hits=Array.from({length:count},(_,i)=>r.hits[i]||drumHit())}
 });

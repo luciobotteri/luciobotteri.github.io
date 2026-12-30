@@ -593,7 +593,6 @@ var PMCore = (function(exports) {
 	var exclusiveInput = (key) => /^(audio|phrases|notes)[1-8]$/.test(key) || channel(key) || [
 		"notes",
 		"phrases",
-		"kitIn",
 		"fire",
 		"clockIn",
 		"nextIn",
@@ -603,7 +602,6 @@ var PMCore = (function(exports) {
 		if (key === "transposeIn" || /^notes[1-8]$/.test(key)) return "notes";
 		if (/^phrases[1-8]$/.test(key)) return "phrases";
 		if (channel(key) || key === "fire" || key === "clockIn" || key === "nextIn" || /^trig\d+$/.test(key)) return "trigger";
-		if (key === "kitIn") return "kitBus";
 		if (key === "notes" || key === "phrases") return key;
 		return /^send[1-8]?$/.test(key) ? output : "audio";
 	}
@@ -705,6 +703,11 @@ var PMCore = (function(exports) {
 			const components = id === "rack" ? config.items : parts(id);
 			if (components) return components.reduce((total, m) => total + price(m), 0);
 			if (!Object.hasOwn(prices, id)) throw Error("Missing price " + id);
+			if (id === "drums" || id === "drumKit") {
+				const n = config.lanes ?? config.inputs ?? 4;
+				if (!Number.isInteger(n) || n < 1 || n > 8) throw RangeError("Channels");
+				return prices[id] * n / 4;
+			}
 			if (id === "tapeDeck") return prices[id] + [
 				0,
 				0,

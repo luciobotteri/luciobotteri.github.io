@@ -13,7 +13,7 @@ function workshopScene(id,name,genre,bpm,volume,icon,description,compose){
     bankLoop(seq).rows.forEach((row,i)=>{
      row.hits=Array.from(source.beats[i],v=>drumHit(v!=='.',v==='X'?108:v==='x'?76:51,v==='?'?38:100));
     });
-    voice=wire(seq,add('drumKit',590,y),'kitIn');
+    voice=wireRows(desk.project,seq,add('drumKit',790,y));
    }else if(source.live){
     extra=sourceAt('rhythmPulse');extra.music.hits=source.live;
     seq=wire(extra,add('generatorLive',448,y),'clockIn');
@@ -177,7 +177,7 @@ examples.push(
   description:'Two independent cuts of the same sound. One follows notes, the other replaces a drum voice.',
   build({project,add,wire,melody,output}){
    const lead=wire(melody(add('seq')),add('samplePlayer',610),'notes');
-   const kit=wire(add('drums',0,420),add('drumKit',610,420),'kitIn');
+   const kit=wireRows(project,add('drums',0,420),add('drumKit',790,420));
    project.fragments=[{id:1,name:'Glass',owner:lead.id,slot:0,pcm:glassTake(.5)},{id:2,name:'Tick',owner:kit.id,slot:1,pcm:glassTake(.12)}];
    const mix=add('mix',1100,300);wire(lead,mix,inputs(mix)[0]);wire(kit,mix,inputs(mix)[1]);output(mix,1510,300);
    return [[mix,'Solo each channel in turn to hear the two cuts.'],[lead,'Reverse the longer cut, then change Root to shift the whole line.'],[kit,'Mute row two. Listen for the missing glass tick.']];

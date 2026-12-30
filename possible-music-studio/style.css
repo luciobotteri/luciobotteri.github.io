@@ -558,7 +558,7 @@ main{overflow:clip}
 @media(max-width:450px){.pmPitches{grid-template-columns:repeat(6,1fr)}}
 
 .pmDrums{gap:7px}.pmDrumGrid{display:grid;gap:4px}
-.pmDrumRow{display:grid;gap:4px;grid-template-columns:94px 30px repeat(var(--cols),minmax(0,1fr))}
+.pmDrumRow{display:grid;gap:4px;grid-template-columns:104px 30px repeat(var(--cols),minmax(0,1fr))}
 .pmDrumRow button{padding:0;font:600 12px var(--mono);background:var(--well)}
 .pmDrumRow button:first-child{text-align:left;overflow:hidden;text-overflow:ellipsis;display:block;padding:0 4px;letter-spacing:-.4px}
 .pmDrumRow button[data-hit="1"],.pmDrumRow button[data-hit="3"]{background:var(--green);color:var(--face)}
@@ -580,10 +580,8 @@ main{overflow:clip}
  #pmFocus .ico{width:16px;height:16px}
 }
 
-.pmDrumRow [data-pos]:nth-child(4n+7){margin-left:3px}
 .pmDrumRow [data-hit]{min-width:0;font-size:11px}
 
-.jack.kitBus:before{border-radius:4px;width:13px;height:20px;border-width:2px;background:repeating-linear-gradient(0deg,var(--wire) 0 2px,var(--face) 2px 5px)}
 .pmKit{gap:4px}
 .pmVoice{display:grid;grid-template-columns:16px minmax(0,1fr) 54px 30px;gap:4px;align-items:center}
 .pmCh,.pmBusLabel{font:12px var(--mono);color:var(--dim)}
@@ -594,8 +592,6 @@ main{overflow:clip}
 
 .pmDrumHeading{display:flex;align-items:center;gap:12px}
 .pmDrumHeading .pmHeader{flex:1}
-.kitCable{stroke-width:7;stroke-linecap:round}
-.hit:is(:hover,:focus-visible)+.kitCable{stroke-width:9}
 .pmVoice .pmCh{font-weight:600}
 .pmVoice:has([data-music=muteVoice][aria-pressed=true]) [data-music=assign]{text-decoration:line-through;color:var(--dim)}
 
@@ -866,6 +862,13 @@ button.termHelp:is(:hover,:focus-visible){color:var(--blue);background:var(--wel
 #quickActions button small{color:var(--dim);white-space:nowrap}
 #quickActions button{height:auto;min-height:36px;display:flex;align-items:center;gap:10px;justify-content:flex-start;width:100%;padding:9px 13px;border-radius:8px;font-size:.88rem;text-align:left;overflow-wrap:anywhere}
 #quickActions button:is(:hover,:focus-visible):enabled{background:var(--well)}
+#quickActions .hitQuick{width:min(252px,80vw);padding:10px}
+.hitQuick label{display:grid;grid-template-columns:1fr auto;align-items:center;font-size:14px;font-weight:650}
+.hitQuick output{font:600 14px var(--mono);color:var(--green)}
+.hitQuick input{grid-column:1/-1;width:100%;margin:0;height:44px;accent-color:var(--green)}
+.hitQuick>div{display:flex;gap:6px}
+#quickActions .hitQuick button{justify-content:center;min-height:40px;padding:0;background:var(--well)}
+#quickActions .hitQuick button[aria-pressed=true]{color:var(--face);background:var(--green)}
 .portRow{margin-top:12px;display:flex;align-items:center;justify-content:space-between;gap:12px;overflow-wrap:anywhere}
 .portRow button{flex:none}
 
@@ -1378,3 +1381,22 @@ header .deck #monitorVolume{width:clamp(72px,7vw,116px);padding:0;cursor:pointer
 .voiceDials .num{max-width:100%;padding-inline:3px}
 .noiseFace .pick{width:142px}
 .noiseFace .pick select{width:100%;padding-inline:8px 26px}
+
+/* A row and its corresponding voice share the same jack centre. */
+.unit .pmDrums,.unit .pmKit{display:block}
+.unit:has(.pmDrums)>.title,.unit:has(.pmKit)>.title{height:36px;flex-shrink:0}
+.pmDrums .pmDrumHeading,.pmKit>.pmBusLabel{height:36px;margin:5px 0 15px;align-items:center}
+.pmDrumGrid{gap:12px}
+.pmDrums .pmDrumRow{height:32px}
+.pmDrums .pmLine{margin-top:8px}
+.pmDrums .pmOutputs{display:none}
+.pmKit .pmVoice{grid-template-columns:16px minmax(0,1fr) 48px 31px 31px;height:32px;margin-bottom:12px}
+.pmKit .pmVoice [data-music=soloVoice][aria-pressed=true]{color:var(--orange)}
+.pmKit .pmLine{justify-content:space-between}
+.pmKit>.pmBusLabel{color:var(--orange)}
+.joined-drums{border-radius:16px 0 0 16px}
+.joined-drumKit{border-radius:0 16px 16px 0}
+.unit.joining{outline:2px dashed var(--green);opacity:1}
+.kitJoint{position:absolute;left:0;top:73px;transform:translate(-50%,-50%);background:var(--green);color:var(--face);width:30px;height:22px;border-radius:5px;z-index:4;font-size:14px}
+.kitJoint:after{content:'';position:absolute;inset:-10px}
+.kitJoint:hover{background:var(--ink)}

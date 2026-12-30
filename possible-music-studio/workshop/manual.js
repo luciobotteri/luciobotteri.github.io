@@ -5,7 +5,6 @@ const signalGuide={
  phrases:{name:'Frasi',text:'Una proposta di passi con altezze, pause, intensità e durate. Il Sequencer copia i passi comuni liberi. Con tutti i blocchi chiusi, Genera invia di nuovo l’ultima proposta.',example:'Generator → Sequencer',shape:'Rombo'},
  notes:{name:'Note',text:'Ogni evento indica altezza, attacco, durata e intensità. Una voce lo traduce in suono. Un Trigger può aprire alcune voci senza specificare l’altezza. Note Shifter richiede una nota con altezza.',example:'Sequencer → Note Shifter → Sound Module',shape:'Quadrato'},
  trigger:{name:'Trigger',text:'Un impulso comanda un attacco. Su Generator Live sostituisce gli attacchi interni e conserva la fase del ciclo. Sul kit sostituisce solo il canale cablato. Anche un cavo silenzioso ha la precedenza.',example:'Rhythm → Generator Live → Oscillatore',shape:'Rettangolo'},
- kitBus:{name:'Bus del kit',text:'Un unico collegamento trasporta i colpi delle righe, il canale, il timbro di riferimento e la dinamica. Il kit decide quale suono riprodurre. Il bus e le uscite Trigger del sequencer funzionano insieme.',example:'Drum Sequencer → Drum Kit → Uscita',shape:'Presa a righe'},
  envelope:{name:'Inviluppo',text:'Trasforma ogni impulso in una curva di controllo. Collegala a un parametro oppure osservala sull’oscilloscopio. L’inviluppo si riattiva a ogni impulso.',example:'Rhythm → Inviluppo → Livello dell’oscillatore',shape:'Modulation · ◌'},
  modulation:{name:'Modulazione',text:'È una funzione degli ingressi Audio. Il segnale varia un parametro attorno al valore impostato. Seleziona il cavo per regolare profondità e segno. Le prese libere possono comparire solo al passaggio del puntatore o durante il cablaggio.',example:'LFO → Frequenza di taglio del filtro',shape:'Cerchio piccolo, tratteggiato se libero'}
 };
@@ -94,7 +93,6 @@ function socketRole(p){
  if(p.key==='transposeIn')return 'The last incoming note sets a shift relative to the reference for future attacks.';
  if(p.key==='nextIn')return 'Advance one socket per trigger, wrapping after the last socket.';
  if(p.key==='fire')return 'Ogni impulso riavvia la curva dal livello raggiunto.';
- if(p.key==='kitIn')return 'Riceve insieme le righe del Drum Sequencer.';
  if(p.key==='phrases')return 'Riceve i passi proposti dal Generator.';
  if(p.key==='notes'){
   if(p.type==='noteShift')return 'Trasporta le nuove note per ottave, semitoni e cent. Un impulso da solo è privo di altezza.';

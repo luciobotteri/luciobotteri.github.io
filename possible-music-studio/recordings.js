@@ -45,7 +45,7 @@ function readMedia(raw,result){
   if(f.owner!=null){
    const m=all.find(m=>m.id===f.owner&&m.active);
    if(!m||!['samplePlayer','drumKit','sampler'].includes(m.type))throw Error('socket');
-   const slot=readInt(f.slot,0,m.type==='drumKit'?7:0),key=m.id+'/'+slot;
+   const slot=readInt(f.slot,0,m.type==='drumKit'?m.lanes-1:0),key=m.id+'/'+slot;
    if(places.has(key))throw Error('occupied');
    places.add(key);return {...clip,owner:m.id,slot};
   }

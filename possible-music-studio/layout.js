@@ -84,7 +84,8 @@ function restoreDrag(d,all=false){
  }
 }
 function previewMove(d,alt){
- const live=pushLive!==alt;
+ clearJointPreview();
+ const live=pushLive!==alt&&!dockCandidate(d);
  if(d.live&&!live)restoreDrag(d);
  d.live=live;
  let overlap=false;
@@ -95,7 +96,7 @@ function previewMove(d,alt){
   overlap=d.targets.some(({item})=>{const b=box(item);return fixed.some(f=>collision(b,f))});
  }
  for(const t of d.targets)t.el.classList.toggle('overlapping',overlap);
- cables();
+ cables();previewJoint(d);
 }
 for(const event of ['keydown','keyup'])window.addEventListener(event,e=>{
  if(e.key==='Alt'&&!e.repeat&&drag?.kind==='move'&&drag.moved){

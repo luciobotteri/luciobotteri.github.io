@@ -6,6 +6,11 @@ function createInstrumentFactory(registry,behaviors){
   const m={id,type,n,active:true,x,y,p:type==='out'?{}:{...definition.p,...params}};
   const behavior=behaviors.get(type);
   if(behavior)m.music=saved?behavior.read(saved.music):behavior.create();
+  if(isPercussion(m)){
+   const count=saved?.lanes??(type==='drums'?patternCapacity(m):saved?8:4);
+   if(saved&&type==='drums'&&count<patternCapacity(m))throw Error('Missing trigger lanes');
+   setLanes(m,readInt(count,1,8));
+  }
   return m;
  }
  function restore(id,m){return create(id,m.type,m.n,m.x,m.y,0,0,{},m)}

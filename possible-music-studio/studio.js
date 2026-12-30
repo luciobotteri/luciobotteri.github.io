@@ -137,7 +137,7 @@ function readPatch(raw){
      typeof l.port!=='string'||!Object.hasOwn(portMap(map.get(l.to)),port))throw Error('link');
    const edge={id:unique(l.id),from:l.from,to:l.to,port};
    if(l.source)edge.source=l.source;
-   if(port==='kitIn'&&l.original===true)edge.original=true;
+   if(port.startsWith('hit')&&l.original===true)edge.original=true;
    if(l.dock===true)edge.dock=true;
    if(port==='notes'&&l.noteReceiver){
     let target=map.get(l.to);
@@ -153,11 +153,15 @@ function readPatch(raw){
   validateEdges(items,links);
   const scope={items,links};
   for(const l of links)if(l.dock&&(!mountable(scope,l)||occupiedMount(scope,l)))throw Error('dock');
+  for(const m of items.filter(isPercussion)){
+   const linksHere=links.filter(l=>kitContact(l)&&(l.from===m.id||l.to===m.id));
+   if(linksHere.length&&(linksHere.length!==m.lanes||linksHere.some(l=>l.to!==linksHere[0].to||l.from!==linksHere[0].from)))throw Error('Incomplete joint');
+  }
   alignMounts(scope);
   return scope;
  }
  if(!Number.isSafeInteger(raw?.cash)||raw.cash<0||!Number.isSafeInteger(raw.next)||raw.next<=0)throw Error('state');
- raw=singleOutput(upgradeDrums(raw));
+ raw=singleOutput(upgradeKitLinks(upgradeDrums(raw)));
  const result={bpm:readInt(raw.bpm??120,1,300),cash:raw.cash,next:raw.next,...decode(raw,0)};
  readMedia(raw,result);
  if(raw.automation!==undefined){
@@ -570,11 +574,18 @@ function filterCurve(m){
 function setParam(m,k,v){performAction(m,k,v)}
 
 function portPos(m,k){
+ if(m.type==='drums'&&k.startsWith('trig')&&kitJoint(m))return [100+100*312/720,portMap(m)[k][1]];
  if(isEnv(m)&&attached(patch(),m))return k==='send'?[50,100]:[50,0];
  return portMap(m)[k];
 }
 function ports(m){
- return mountWires(m,Object.keys(portMap(m))).map(k=>{
+ const joint=isPercussion(m)&&kitJoint(m);
+ if(joint&&m.type==='drums')return '';
+ const keys=joint?['send']:mountWires(m,Object.keys(portMap(m)));
+ const extra=joint?'<button class="kitJoint" data-kit-joint="'+joint.id+'" aria-label="'+tr('detachKit')+'">Ⅲ</button>'+
+  Object.keys(portMap(byId(joint.from))).map((k,i)=>'<button class="jack trigger" data-port="'+k+'" data-owner="'+joint.from+'" data-label="'+tr('trigger')+' '+(i+1)+'" aria-label="'+tr('trigger')+' '+(i+1)+'" style="--wire:var(--green);--x:100%;--y:'+(122+i*44)+'px"></button>').join(''):'';
+
+ return extra+keys.map(k=>{
   const [x,y]=portPos(m,k),edge=patch().links.find(l=>l.to===m.id&&l.port===k);
   const c=edge?tone(byId(edge.from)):tone(m),mod=modKey(k);
   const label=portLabel(m,k)+(mod?' · '+tr('mod'):'');
@@ -604,6 +615,10 @@ function setAudioMode(m,kind){
  if(!momentsPanel.take(m,'mode'))save();
  if(modal.open)modal.close();
 }
+rack.addEventListener('click',e=>{
+ const joint=e.target.closest('[data-kit-joint]');
+ if(joint){e.stopImmediatePropagation();openKitJoint(patch().links.find(l=>l.id===+joint.dataset.kitJoint))}
+},true);
 function renderDesk(){
  momentsPanel.render();
  settleDesk();
@@ -613,7 +628,7 @@ function renderDesk(){
   const mount=isEnv(m)&&attached(patch(),m);
   const access=lockedInstrument(m)?'<button class="proInspect" data-view-pro="tapePro" title="'+tr('proReadOnlyTape')+'">'+tr('proReadOnly')+'</button>':'';
   const face=mount?dockedEnvelope(m,mount):'<div class="title"><span class="badge">'+icon(types[m.type].ic)+'</span><span class="caption" title="'+moduleName(m)+'">'+moduleName(m)+'</span>'+access+transportKeys(m)+quickMode(m)+'<button class="square" title="'+tr("manage")+" "+moduleName(m)+'" aria-label="'+tr("manage")+" "+moduleName(m)+'" data-menu>'+icon('Ellipsis')+'</button></div>'+contents(m);
-  return '<article class="unit" data-mode="'+(m.mode||'')+'" id="m'+m.id+'" data-id="'+m.id+'" aria-label="'+moduleName(m)+'" style="--tone:'+variable(tone(m))+';left:'+x+'px;top:'+y+'px;width:'+w+'px;height:'+h+'px">' +face+ports(m)+'</article>';
+  return '<article class="unit'+(isPercussion(m)&&kitJoint(m)?' joined-'+m.type:'')+'" data-mode="'+(m.mode||'')+'" id="m'+m.id+'" data-id="'+m.id+'" aria-label="'+moduleName(m)+'" style="--tone:'+variable(tone(m))+';left:'+x+'px;top:'+y+'px;width:'+w+'px;height:'+h+'px">' +face+ports(m)+'</article>';
  }).join('');
  if(!inside())rack.insertAdjacentHTML('beforeend',(state.fragments||[]).filter(f=>!f.owner).map(fragmentTile).join(''));
  paintMedia();momentsPanel.highlight();selectionUI();
@@ -696,16 +711,17 @@ function openLink(target){
  editLink(patch().links.find(l=>l.id===+target.dataset.link));
 }
 function cables(tmp){
- // A second cable from KIT OUT may cross the occupied contact. Paint contacts last.
+ // Paint the physical contacts last.
  const links=patch().links;
  const ordered=[...links.filter(l=>!l.dock),...links.filter(l=>l.dock)];
  svg.innerHTML=ordered.map(l=>{
   const from=byId(l.from),to=byId(l.to);
   const a=point(from,l.source||'send'),b=point(to,l.port);
-  if(l.dock)return mountContact(l,a,b,variable(tone(from)));
+  if(kitContact(l))return '';
+  if(l.dock)return mountContact(l,[b[0],from.y+size(from)[1]],b,variable(tone(from)));
   const d=cableGeometry(a,b,from,l.source||'send',to,l.port);
-  const bus=l.port==='kitIn',title=linkTitle(l);
-  return '<path class="hit" '+linkAttributes(l,title)+' d="'+d+'"><title>'+title+'</title></path><path class="wire'+(bus?' kitCable':'')+'" '+(modKey(l.port)?'stroke-dasharray="6 5"':'')+' stroke="'+variable(tone(from))+'" d="'+d+'"/>';
+  const title=linkTitle(l);
+  return '<path class="hit" '+linkAttributes(l,title)+' d="'+d+'"><title>'+title+'</title></path><path class="wire" '+(modKey(l.port)?'stroke-dasharray="6 5"':'')+' stroke="'+variable(tone(from))+'" d="'+d+'"/>';
  }).join('')+(tmp?'<path class="wire" stroke="var(--blue)" stroke-dasharray="5 6" d="'+tmp+'"/>':'');
 }
 function apply(){
@@ -735,7 +751,7 @@ function focusTools(){
 function focusModule(m){
  const [x,y]=pos(m),[w,h]=size(m),W=$field.clientWidth,H=$field.clientHeight;
  // Leave room for the connection itself when zooming to either end on a phone.
- const link=phone()&&patch().links.find(l=>l.port==='kitIn'&&l.dock&&(l.from===m.id||l.to===m.id));
+ const link=phone()&&patch().links.find(l=>kitContact(l)&&(l.from===m.id||l.to===m.id));
  const extra=link?76:0,dx=link?.to===m.id?-extra:extra;
  const z=clamp(Math.min((W-(link?16:36))/(w+extra),(H-(inside()?145:90))/h),.15,1.45);
  scene={x:W/2-(x+(w+dx)/2)*z,y:(H-34)/2-(y+h/2)*z,z};apply();
@@ -757,7 +773,7 @@ function resize(){
  if(!$('#desk').hidden)fit();
 }
 window.addEventListener('resize',resize);
-function endpoint(j){return {m:byId(j.closest('.unit').dataset.id),k:j.dataset.port,el:j}}
+function endpoint(j){return {m:byId(j.dataset.owner||j.closest('.unit').dataset.id),k:j.dataset.port,el:j}}
 // A hint and a completed gesture must agree. Never redirect a plug.
 function connectionIssue(a,b){
  if(!compatible(a.m,a.k,b.m,b.k))return 'wrongSignal';
@@ -872,7 +888,7 @@ function menu(m){
   dialog(moduleName(m),renameButton(m)+panelButton(m)+presetButtons(m)+rackDefaults(m)+switchOption);bindSettings();
   return;
  }
- const links=state.links.filter(l=>l.from===m.id||l.to===m.id);
+ const links=state.links.filter(l=>!kitContact(l)&&(l.from===m.id||l.to===m.id));
  const options=mountWires(m,Object.keys(portMap(m))).map(k=>'<button class="secondary" data-terminal="'+m.id+'" data-k="'+k+'">'+portLabel(m,k)+(modKey(k)?' · '+tr('mod'):'')+'</button>').join('');
  dialog(moduleName(m),renameButton(m)+panelButton(m)+presetButtons(m)+rackDefaults(m)+upgradeButton(m)+switchOption+(types[m.type].maxPorts?'<button class="option secondary" data-resize="'+m.id+'">'+icon('SlidersHorizontal')+tr(portSide(m))+' · '+portCount(m)+'</button>':'')+'<p class="section">'+tr('ports')+'</p><div class="group">'+options+'</div>'+(links.length?'<hr><p class="section">'+tr('links')+'</p>'+links.map(l=>'<button class="option" data-link="'+l.id+'">'+icon('Cable')+linkText(l)+'</button>').join(''):'')+(m.type==='out'?'':'<hr><button class="option" data-place="'+m.id+'">'+icon('Archive') +tr('put')+'</button><button class="option danger" data-sell="'+m.id+'">'+icon('ShoppingBag')+sellLabel(m)+'</button>'));
  bindSettings();
@@ -997,7 +1013,7 @@ document.addEventListener('click',e=>{
  }
  else if(d.edit)edit(modOf(b),d.edit);
  else if('menu' in d)menu(modOf(b));
- else if(d.terminal){modal.close();pickJack($('#m'+d.terminal+' [data-port="'+d.k+'"]'))}
+ else if(d.terminal){modal.close();pickJack($('[data-owner="'+d.terminal+'"][data-port="'+d.k+'"]')||$('#m'+d.terminal+' [data-port="'+d.k+'"]'))}
  else if(d.port&&e.detail===0)pickJack(b);
 });
 rack.onchange=e=>{if(e.target.dataset.set){const m=modOf(e.target),k=e.target.dataset.set;setParam(m,k,+e.target.value);if(!momentsPanel.take(m,k))save()}};
@@ -1044,13 +1060,13 @@ function pinch(){
 }
 $field.addEventListener('pointerdown',e=>{
  if(e.button!==0)return;
- const t=e.target,j=t.closest('.jack'),m=modOf(t),slider=t.closest('[data-key]');
+ const t=e.target,j=t.closest('.jack'),m=j?endpoint(j).m:modOf(t),slider=t.closest('[data-key]');
  if(j&&inside()||slider?.getAttribute('aria-disabled')==='true')return;
  if(!j&&t.closest('button,select,input,textarea,[data-vowel],.hit'))return;
  pointers.set(e.pointerId,[e.clientX,e.clientY]);
  if(pointers.size===2){
    if(drag?.recording){setParam(drag.m,drag.k,drag.original);momentsPanel.cancel()}
-   if(drag?.targets)restoreDrag(drag,true);
+   if(drag?.targets){clearJointPreview();restoreDrag(drag,true)}
    for(const target of drag?.targets||[])target.el.classList.remove('moving','inserting','overlapping');
    previewInsertion(null);
    if(drag?.targets||drag?.kind==='wire')cables();
@@ -1119,7 +1135,7 @@ function handleMove(e){
    }
    previewMove(d,e.altKey);
    if(d.targets.length===1&&!d.toggle){
-    d.lastX=e.clientX;d.lastY=e.clientY;d.wireId=previewInsertion(d.m,e);
+    d.lastX=e.clientX;d.lastY=e.clientY;d.wireId=d.join?previewInsertion(null):previewInsertion(d.m,e);
     d.unit.classList.toggle('inserting',!!d.wireId);
    }
  }else if(d.kind==='control'){
@@ -1145,6 +1161,8 @@ function finish(e){
   const accepted=d.wireId&&e.type==='pointerup'&&svg.querySelector('.insertHere')?.dataset.link===String(d.wireId)&&
    Math.hypot(e.clientX-d.lastX,e.clientY-d.lastY)<6;
   previewInsertion(null);
+  clearJointPreview();
+  if(d.join&&e.type==='pointerup'&&dockCandidate(d)?.seq===d.join.seq&&dockCandidate(d)?.kit===d.join.kit)return joinDrop(d);
   if(d.moved&&e.type==='pointercancel'){restoreDrag(d,true);cables();return}
   if(accepted)return place(d.m,canvasPoint(e),d.wireId);
   if(d.moved){settleDesk([...d.moving],true);cables()}

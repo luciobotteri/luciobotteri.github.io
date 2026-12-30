@@ -135,10 +135,10 @@ function musicalGesture(m,key){
   return;
  }
  if(m.type==='drumKit'&&+a<128&&b===undefined){
-  if(k==='mapping'&&+a<8)return field(d.mapping,a,{choices:[null,...Array.from({length:128},(_,i)=>i)]},'Voice '+(+a+1));
-  if(['volume','pan','mute'].includes(k)){
+  if(k==='mapping'&&+a<m.lanes)return field(d.mapping,a,{choices:[null,...Array.from({length:128},(_,i)=>i)]},'Voice '+(+a+1));
+  if(['volume','pan','mute','solo'].includes(k)&&+a>=1&&+a<=m.lanes){
    const v=d.voices[a]||defaultKitMix();
-   return field(v,k,k==='mute'?bool:num(k==='pan'?-100:0,100),'Voice '+a+' · '+k,()=>d.voices[a]=v);
+   return field(v,k,['mute','solo'].includes(k)?bool:num(k==='pan'?-100:0,100),'Voice '+a+' · '+k,()=>d.voices[a]=v);
   }
  }
  if(m.type==='interplay'&&k==='lane'&&+a<3&&b===undefined)return field(d.silent,a,{choices:[0,1]},'Mute '+ 'ABC'[a]);
@@ -218,7 +218,7 @@ function performMusic(m,key,v,rule,robot){
  }
  if(m.type==='soundModule')sound.update(m.id,key,v);
  if(m.type==='drumKit'){
-  if(key.startsWith('mapping.'))sound.graph?.refreshRoutes();
+  if(key.startsWith('mapping.')){sound.graph?.refreshRoutes();refreshDrumNames(m)}
   else sound.update(m.id,'mix');
  }
  redrawMusic(m);
@@ -242,7 +242,7 @@ function actionCatalog(m){
   keys.add('muteRow.0.'+row.channel);
   for(const key of Object.keys(row.hits[0]))keys.add(key+'.0.'+row.channel+'.0');
  }
- if(m.type==='drumKit')keys.add('mapping.0').add('volume.35').add('pan.35').add('mute.35');
+ if(m.type==='drumKit')keys.add('mapping.0').add('volume.1').add('pan.1').add('mute.1').add('solo.1');
  if(m.type==='interplay')keys.add('lane.0');
  const actions=[];
  for(const key of keys){

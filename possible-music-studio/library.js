@@ -90,11 +90,12 @@ function askTitle(title,name,callback){
  });
  form.elements.namedItem('name').select();
 }
-function saveClipDialog(m){
+function saveClipDialog(m,row){
  if(!canKeep())return;
  const original=bankLoop(m),snapshot=structuredClone(original);
- askTitle(tr('saveClip'),loopText(m),title=>{
-  original.name=snapshot.name=title;
+ if(row)snapshot.rows=[{...structuredClone(row),channel:1}];
+ askTitle(tr('saveClip'),row?channelName(row):loopText(m),title=>{
+  if(!row)original.name=title;snapshot.name=title;
   sessionStore.addRecord(title,sessionStore.storedClip(snapshot));save();redrawMusic(m);
   modal.close();notice(tr('savedClip',title));
  });
@@ -104,13 +105,14 @@ function applyClip(c,m){
   if(c.kind!==m.type)return notice(tr('wrongSignal'));
   appendClip(m,c);return;
  }
- const cost=deskCost(pricing.getPrice(c.kind));
+ const lanes=c.kind==='drums'?Math.max(...c.rows.map(r=>r.channel)):undefined;
+ const cost=deskCost(pricing.getPrice(c.kind,{lanes}));
  if(state.cash<cost)return;
  dialog(escapeName(c.name),'<p>'+(studioAccess.enabled()?types[c.kind].label:tr('clipPrice',types[c.kind].label,formatCredits(cost)))+'</p><div class="actions"><button class="secondary" data-close>'+tr('cancel')+'</button><button class="primary" id="addClip">'+tr('add')+'</button></div>');
  $('#addClip').onclick=()=>{
   const n=1+Math.max(0,...definitions(state.items).filter(m=>m.type===c.kind).map(m=>m.n));
   const module=make(state.next++,c.kind,n,0,0,0,0);
-  module.music=newBank(structuredClone(c));module.active=false;
+  module.music=newBank(structuredClone(c));if(lanes)setLanes(module,lanes);module.active=false;
   state.cash-=cost;state.items.push(module);modal.close();place(module);
  };
 }
@@ -183,16 +185,18 @@ function demoPatch(){
  seq.name='Orbit';seq.recipe=structuredClone(items[0].music.recipe);
  bankLoop(items[3]).name='Pulse';
  const project={next:12,cash:99999-items.reduce((s,m)=>s+price(m),0),bpm:108,items,
-  links:[[1,2,'phrases'],[2,3,'notes'],[3,5,'in'],[11,5,'in'],[4,11,'kitIn']].map(([from,to,port],i)=>{
+  links:[[1,2,'phrases'],[2,3,'notes'],[3,5,'in'],[11,5,'in']].map(([from,to,port],i)=>{
    const link={from,to,port,id:6+i};tuneCable(link,items.find(m=>m.id===to));return link;
   })};
  addStandardParts(project,items[3],items[5]);
+ const env=make(project.next++,'envelope',1,1260,690,0,0);
+ project.items.push(env);project.links.push({id:project.next++,from:4,to:env.id,source:'trig0',port:'fire'});
  const filter=make(project.next++,'filter',1,1280,0,1160,0,{cutoff:230,res:4});
  project.items.push(filter);
  const voice=project.links.find(l=>l.from===3);
  voice.to=filter.id;
  project.links.push({id:project.next++,from:filter.id,to:5,port:'in'},
-  {id:project.next++,from:project.links.find(l=>l.source==='trig0').to,to:filter.id,port:'cutoff',depth:28});
+  {id:project.next++,from:env.id,to:filter.id,port:'cutoff',depth:28});
  project.cash=99999-project.items.reduce((s,m)=>s+price(m),0);
  return project;
 }
@@ -289,7 +293,7 @@ function starterPatch(kind){
   wire(phrase(0,73,60,79,8,46,'Lead'),mix,'a');
   wire(phrase(gap,24,48,60,8,51,'Rhythm'),mix,'b');
   wire(phrase(2*gap,48,36,55,4,43,'Strings'),mix,'c');
-  const drum=add('drums',0,3*gap),kit=wire(drum,add('drumKit',936,3*gap),'kitIn');
+  const drum=add('drums',0,3*gap),kit=wireRows(project,drum,add('drumKit',936,3*gap));
   wire(kit,mix,'d');output(mix,1700,690);
  }else throw Error('Unknown template');
  project.cash=99999;

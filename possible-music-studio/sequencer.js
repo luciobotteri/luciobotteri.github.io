@@ -51,8 +51,8 @@ function tuneCable(link,target,reference){
  if(hz)link.tuningHz=Number.isFinite(reference)&&reference>=spec.freq[1]&&reference<=spec.freq[2]?reference:hz;
 }
 function musicRoutes(items,links){
- const steps=new Map(),direct=new Map(),overrides=new Map(),kitSources=new Map();
- const map=activeMusic(items),incoming=new Map(),controls=new Map(),notes=new Map(),kits=new Map(),pulses=new Map(),recipes=new Map(),parents=new Map();
+ const steps=new Map(),direct=new Map();
+ const map=activeMusic(items),incoming=new Map(),controls=new Map(),notes=new Map(),pulses=new Map(),recipes=new Map(),parents=new Map();
  for(const r of map.values())if(r.type==='rack')for(const c of r.items)parents.set(c.id,r);
  function muted(m){while(m){if(m.mode==='mute')return true;m=parents.get(m.id)}return false}
  // Read only the chosen socket. Resolve chains independently of cable order.
@@ -94,16 +94,7 @@ function musicRoutes(items,links){
    const src=triggerOwner(map.get(l.from)),kit=startLeaf(map.get(l.to));
    const key=src.id+':'+(l.source||'send'),channel=1+Number(l.port.slice(3));
    if(!direct.has(key))direct.set(key,[]);
-   direct.get(key).push({kit,channel});
-   if(!overrides.has(kit.id))overrides.set(kit.id,new Set());
-   overrides.get(kit.id).add(channel);
-   continue;
-  }
-  if(l.port==='kitIn'){
-   const src=endLeaf(map.get(l.from)),kit=startLeaf(map.get(l.to));
-   if(!kits.has(src.id))kits.set(src.id,[]);
-   kitSources.set(kit.id,src);
-   kits.get(src.id).push({kit,original:l.original});
+   direct.get(key).push({kit,channel,original:l.original});
    continue;
   }
   if(l.port!=='phrases'&&l.port!=='notes'&&l.port!=='transposeIn')continue;
@@ -132,7 +123,7 @@ function musicRoutes(items,links){
   if(!notes.has(key))notes.set(key,[]);
   notes.get(key).push({m,base:edge.base,shifts,switches});
  }
- return {steps,direct,overrides,kitSources,notes,kits,pulses,recipes,muted};
+ return {steps,direct,notes,pulses,recipes,muted};
 }
 // Each clock pulse here is one 32nd. Integer arithmetic preserves phase for
 // unequal loop lengths, including when a graph is rebuilt mid-phrase.
@@ -364,6 +355,11 @@ rack.addEventListener('focusout',e=>{
 }
 function appendClip(m,c){
  if(m.music.loops.length>=16)return notice(tr('limitLoops'));
+ if(m.type==='drums'){
+  const n=Math.max(...c.rows.map(r=>r.channel));
+  if(n>m.lanes)return expandDrum(m,n,()=>{m.music.selected=m.music.loops.push(fitRows(structuredClone(c),n))-1});
+  c=fitRows(structuredClone(c),m.lanes);
+ }
  m.music.selected=m.music.loops.push(structuredClone(c))-1;
  modal.close();changeMusic(m);
 }

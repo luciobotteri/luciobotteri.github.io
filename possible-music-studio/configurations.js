@@ -3,6 +3,7 @@
 // independent of project ids, instance names, coordinates and external cables.
 function settingsKey(m){
  function shape(unit){
+  if(isPercussion(unit))return unit.type+':'+unit.lanes;
   if(isEnv(unit))return 'envelope';
   if(types[unit.type].maxPorts)return unit.type+':'+portCount(unit);
   if(!unit.items)return unit.type;
@@ -110,7 +111,10 @@ function configActions(m){
  });
 }
 function factorySettings(m){
- return m.items?m.defaultConfig:getSettings(factory.purchase(m.id,m.type,m.n,portCount(m)));
+ if(m.items)return m.defaultConfig;
+ const fresh=factory.purchase(m.id,m.type,m.n,portCount(m));
+ if(isPercussion(m))setLanes(fresh,m.lanes);
+ return getSettings(fresh);
 }
 function resetForStorage(m,settings=factorySettings(m)){
  ejectMedia(m);

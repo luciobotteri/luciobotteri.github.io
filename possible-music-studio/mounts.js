@@ -1,12 +1,18 @@
 'use strict';
 // A dock is a placement constraint on a real link. There is only one audio route.
+const kitContact=l=>!!l.dock&&/^hit[0-7]$/.test(l.port);
+function kitJoint(m,part=patch()){
+ return part.links.find(l=>kitContact(l)&&(l.from===m.id||l.to===m.id));
+}
 function mountable(part,l){
- if(!l||!['kitIn','fire'].includes(l.port))return false;
+ if(!l)return false;
  const a=part.items.find(m=>m.id===l.from),b=part.items.find(m=>m.id===l.to);
- return a?.type==='drums'&&(l.port==='fire'?isEnv(b):b?.type==='drumKit');
+ if(a?.type!=='drums')return false;
+ if(l.port==='fire')return isEnv(b);
+ return b?.type==='drumKit'&&kitContact(l)&&l.source==='trig'+l.port.slice(3)&&a.lanes===b.lanes;
 }
 function occupiedMount(part,l){
- return part.links.some(other=>other!==l&&other.dock&&other.from===l.from&&(other.source||'send')===(l.source||'send'));
+ return part.links.some(other=>other!==l&&other.dock&&other.from===l.from&&other.source===l.source&&kitContact(other)===kitContact(l));
 }
 function attached(part,m){
  return part.links.find(l=>l.to===m.id&&l.dock);
@@ -25,7 +31,7 @@ function alignMounts(part){
   const [w,h]=dimensions(host);
 
   if(child.type==='drumKit'){
-   child.x=host.x+w+60;child.y=host.y+(h-dimensions(child)[1])*portMap(child).kitIn[1]/100;
+   child.x=host.x+w;child.y=host.y;
   }else{
    const index=Number(l.source.slice(4));
    child.x=host.x+w*(index+1)/9-mountedSize()[0]/2;
@@ -37,14 +43,14 @@ const mountedSize=()=>[74,102];
 
 // Only the link knows whether its endpoints can make physical contact.
 function canChangeMount(l){
- return !inside()&&mountable(state,l)&&(l.dock||!occupiedMount(state,l));
+ return !kitContact(l)&&!inside()&&mountable(state,l)&&(l.dock||!occupiedMount(state,l));
 }
 function mountContact(l,a,b,color){
  const vertical=l.port==='fire',title=linkTitle(l);
  const length=vertical?b[1]-a[1]:b[0]-a[0];
  const x=(a[0]+b[0])/2,y=(a[1]+b[1])/2;
  const paint='translate('+x+' '+y+')'+(vertical?' rotate(90)':'');
- const inset=vertical?0:17; // Keep the sequencer's shared KIT OUT jack accessible.
+ const inset=0;
  return '<g transform="'+paint+'" style="--contact:'+color+'">'+
   '<rect class="hit joint" '+linkAttributes(l,title)+' x="'+(inset-length/2)+'" y="-25" width="'+(length-inset)+'" height="50" rx="6"><title>'+title+'</title></rect>'+
   '<g class="jointBody" aria-hidden="true">'+
@@ -91,23 +97,112 @@ function releasePart(m,host){
   }
 }
 function mountWires(m,keys){
+ if(m.type==='drumKit'&&kitJoint(m))return ['send'];
  if(isEnv(m)&&attached(patch(),m))return ['send'];
- return keys.filter(k=>!patch().links.some(l=>l.dock&&
+ return keys.filter(k=>!patch().links.some(l=>l.dock&&!kitContact(l)&&
   (l.to===m.id&&l.port===k||l.from===m.id&&l.source===k&&k.startsWith('trig'))));
 }
 function dockedEnvelope(m,l){
  return '<div class="mountedEnv"><button data-menu class="caption" title="'+moduleName(m)+'">'+(m.alias?moduleName(m):(m.type==='ahdsr'?'AHDSR ':'AD ')+(+l.source.slice(4)+1))+
   '</button>'+smallShape(m)+quickMode(m)+'</div>';
 }
-function addStandardParts(project,drum,kit){
- let serial=1+Math.max(0,...definitions(project.items).filter(m=>m.type==='envelope').map(m=>m.n));
- for(const row of bankLoop(drum).rows){
-  const env=make(project.next++,'envelope',serial++,0,0,0,0);
-  project.items.push(env);
-  project.links.push({id:project.next++,from:drum.id,to:env.id,port:'fire',source:'trig'+(row.channel-1),dock:true});
+function wireRows(project,seq,kit,dock=false){
+ for(let i=0;i<Math.min(seq.lanes,kit.lanes);i++){
+  const source='trig'+i,port='hit'+i;
+  let l=project.links.find(l=>l.from===seq.id&&l.source===source&&l.to===kit.id&&l.port===port);
+  if(!l){l={id:project.next++,from:seq.id,to:kit.id,source,port};project.links.push(l)}
+  if(dock)l.dock=true;
  }
- project.links.find(l=>l.from===drum.id&&l.to===kit.id&&l.port==='kitIn').dock=true;
+ return kit;
+}
+function addStandardParts(project,seq,kit){
+ wireRows(project,seq,kit,true);
  alignMounts(project);
+}
+function dockCandidate(d){
+ if(inside()||d.targets.length!==1||d.toggle||!isPercussion(d.m)||kitJoint(d.m))return;
+ let nearest,dist=Infinity;
+ for(const other of active()){
+  if(!isPercussion(other)||other.type===d.m.type||kitJoint(other))continue;
+  const [seq,kit]=d.m.type==='drums'?[d.m,other]:[other,d.m];
+  const dx=kit.x-seq.x-dimensions(seq)[0],dy=kit.y-seq.y;
+  if(dx< -36||dx>80||Math.abs(dy)>36||Math.hypot(dx,dy)>=dist)continue;
+  const wires=state.links.filter(l=>l.from===seq.id||l.to===kit.id);
+  if(wires.some(l=>l.from!==seq.id||l.to!==kit.id||l.source!=='trig'+l.port.slice(3)||l.dock))continue;
+  nearest={seq,kit,wires};dist=Math.hypot(dx,dy);
+ }
+ return nearest;
+}
+function previewJoint(d){
+ d.join=dockCandidate(d);
+ if(!d.join)return;
+ const {seq,kit,wires}=d.join;
+ // Keep the pending links visible even when the pointer crosses the seam.
+ const gap=kit.x-seq.x-dimensions(seq)[0];
+ if(gap<44){
+  d.m.x+=(d.m===kit?1:-1)*(44-gap);
+  $('#m'+d.m.id).style.left=d.m.x+'px';
+  cables();
+ }
+ const count=Math.max(seq.lanes,kit.lanes);
+ for(let i=0;i<count;i++){
+  const source='trig'+i;if(wires.some(l=>l.source===source))continue;
+  const x=seq.x+dimensions(seq)[0],y=seq.y+122+44*i,b=kit.y+122+44*i;
+  const mid=(x+kit.x)/2;
+  svg.insertAdjacentHTML('beforeend','<path class="wire jointPreview" stroke="var(--green)" stroke-dasharray="6 5" d="M'+x+' '+y+' C'+mid+' '+y+' '+mid+' '+b+' '+kit.x+' '+b+'"/>');
+ }
+ for(const m of [seq,kit])$('#m'+m.id).classList.add('joining');
+}
+function clearJointPreview(){
+ for(const el of all('.joining'))el.classList.remove('joining');
+ for(const el of all('.jointPreview'))el.remove();
+}
+function joinDrop(d){
+ const {seq,kit}=d.join;
+ const x=d.m===seq?kit.x-dimensions(seq)[0]:seq.x,y=d.m===seq?kit.y:seq.y;
+ // Restore the pre-drag bank before asking. Escape, backdrop and Cancel are identical.
+ restoreDrag(d,true);cables();
+ resizePercussion([seq,kit],Math.max(seq.lanes,kit.lanes),()=>{
+  seq.x=x;seq.y=y;addStandardParts(state,seq,kit);
+ },true);
+}
+function resizePercussion(items,n,after,joining=false){
+ if(n>8||inside())return;
+ const delta=items.reduce((sum,m)=>sum+pricing.getPrice(m.type,{lanes:n})-price(m),0);
+ const cost=deskCost(delta);
+ function commit(){
+  if(cost>state.cash||items.some(m=>byId(m.id)!==m))return;
+  state.cash-=cost;
+  for(const m of items)setLanes(m,n);
+  after?.();
+  settleDesk(items);sound.sync();refresh();save();
+ }
+ if(!delta)return commit();
+ const summary=items.filter(m=>m.lanes<n).map(m=>'<p>'+tr(m.type)+'　'+m.lanes+' → '+n+costLabel(deskCost(pricing.getPrice(m.type,{lanes:n})-price(m)))+'</p>').join('');
+ dialog(tr(joining?'matchRows':'expandRows'),(joining?'<p>'+tr('matchHint')+'</p>':'')+summary+
+  (cost>state.cash?'<p>'+tr('noRowCash')+'</p>':'')+'<div class="actions"><button class="secondary" data-close>'+tr('cancel')+'</button><button class="primary" id="confirmRows" '+(cost>state.cash?'disabled':'')+'>'+tr('add')+costLabel(cost)+'</button></div>');
+ $('#confirmRows').onclick=()=>{modal.close();commit()};
+}
+function expandDrum(m,n=m.lanes+1,after){
+ const joint=kitJoint(m);
+ resizePercussion(joint?[byId(joint.from),byId(joint.to)]:[m],n,()=>{
+  if(joint)wireRows(state,byId(joint.from),byId(joint.to),true);
+  after?.();
+ });
+}
+function openKitJoint(link){
+ if(!link||inside())return;
+ const seq=byId(link.from),kit=byId(link.to);
+ dialog(tr('detachKit'),'<div class="linkOptions"><button class="secondary" id="keepTriggers">'+icon('Cable')+tr('keepTriggers')+'</button><button class="secondary danger" id="removeTriggers">'+icon('Unplug')+tr('removeTriggers')+'</button></div><div class="actions"><button data-close>'+tr('cancel')+'</button></div>');
+ function release(keep){
+  modal.close();
+  const wires=new Set(state.links.filter(l=>kitContact(l)&&l.from===seq.id&&l.to===kit.id));
+  if(keep)for(const l of wires)delete l.dock;
+  else state.links=state.links.filter(l=>!wires.has(l));
+  releasePart(kit,seq);settleDesk([seq,kit]);sound.sync();refresh();save();
+ }
+ $('#keepTriggers').onclick=()=>release(true);
+ $('#removeTriggers').onclick=()=>release(false);
 }
 function buyMachine(drop){
  const cost=deskCost(pricing.getPrice('drumMachine'));
@@ -125,7 +220,7 @@ function buyMachine(drop){
   }
  }
  state.items.push(drum,kit);
- state.links.push({id:state.next++,from:drum.id,to:kit.id,port:'kitIn'});
+
  addStandardParts(state,drum,kit);settleDesk([drum]);state.cash-=cost;
  clearSelection();sound.sync();setTab('desk');fit();save();
 }

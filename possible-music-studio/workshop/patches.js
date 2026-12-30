@@ -3,9 +3,14 @@
 function listeningPatch(type,count,voice){
  const {project,add,wire,melody,output}=rehearsal();
  const main=add(type==='drumMachine'?'drums':type,0,0,{},count);
+ if(isPercussion(main)&&type!=='drumMachine')setLanes(main,count);
  const line=()=>melody(add('seq'));
  const synth=()=>add('osc',0,0,{shape:'triangle',level:50});
- const drums=()=>add('drums');
+ function companion(id){
+  const partner=add(id);
+  setLanes(partner,main.lanes);
+  return partner;
+ }
  let hint='Muovi i controlli durante l’ascolto.',selectVoice=false;
  let end=main,scope,sourceLink;
  const tips={
@@ -120,10 +125,10 @@ function listeningPatch(type,count,voice){
    hint='A, B e C pilotano cassa, rullante e hi-hat. Cambia la relazione tra le voci.';break;
   }
   case 'drums':case 'drumMachine':
-   end=wire(main,add('drumKit'),'kitIn');
+   end=wireRows(project,main,companion('drumKit'));
    if(type==='drumMachine')addStandardParts(project,main,end);
    hint='Attiva e disattiva i colpi nelle righe del sequencer.';break;
-  case 'drumKit':wire(drums(),main,'kitIn');hint='Tocca Kick per cambiare la cassa o M per silenziarla.';break;
+  case 'drumKit':wireRows(project,companion('drums'),main);hint='Tocca Kick per cambiare la cassa o M per silenziarla.';break;
   case 'ahdsr':
    wire(add('rhythmPulse'),main,'fire');end=wire(main,add('osc',0,0,{level:0}),'level','send',55);
    hint='Each pulse opens the oscillator level. Try a slow Attack, then shorten Time and Release.';break;

@@ -2,7 +2,7 @@
 const channels=PMCore.channels;
 const inputs=m=>channels.slice(0,m.inputs||2);
 function assemblyParts(type){
- if(type==='drumMachine')return [{type:'drums'},{type:'drumKit'},...kitClip().rows.map(()=>({type:'envelope'}))];
+ if(type==='drumMachine')return [{type:'drums'},{type:'drumKit'}];
 }
 const pricing=PMCore.createPricing(assemblyParts);
 const price=pricing.price,mixPrice=inputs=>pricing.getPrice('mix',{inputs});
@@ -23,7 +23,7 @@ function module(type,family,ic,p,{group=family,mute,bypass=false,cartridge=false
  if(Object.hasOwn(types,type))throw Error('Duplicate instrument '+type);
  types[type]={group,ic,p,ports,tone,w:310,h:158,...options,
   capabilities:{mute:mute??(!options.assembly&&'send' in (options.ports||ports)),bypass,cartridge},
-  get label(){return tr(type==='arp'?'arpLoop':type)},
+  get label(){return tr(type==='drums'?'triggerSequence':type==='arp'?'arpLoop':type)},
   get desc(){return family==='beat'&&type!=='arp'?tr('rhythm'):words['desc_'+type]?tr('desc_'+type):Object.keys(p).filter(a=>spec[a]).map(a=>spec[a][0]).join(' · ')}
  };
 }
@@ -123,8 +123,8 @@ module('noisePro','source','ChartNoAxesColumn',{whiteMix:16,pinkMix:60,brownMix:
 module('ambience','source','Waves',{environment:0,bedMix:68,detailMix:65,pace:1,level:55},{w:410,h:244});
 module('vinylBasic','fx','Disc',{discWear:40},{bypass:true,w:280,h:182});
 for(const [t,bits] of Object.entries(patterns))module(t,'beat',t==='arp'?'ListMusic':t==='hat'?'Disc':'Drum',{tempo:120,level:60,pattern:bits},{gestureControls:['tempo'],group:t==='arp'?'noteTools':'beat',h:216,w:335});
-// Keep decoding existing audio patches without offering this retired loop.
-Object.defineProperty(types,'arp',{enumerable:false});
+// Keep old standalone loops playable in saved sessions, outside the catalog.
+for(const type of Object.keys(patterns))Object.defineProperty(types,type,{enumerable:false});
 for(const t of ['high','band','notch','allpass'])module(t,'filters','ListFilter',{cutoff:800,res:2},{bypass:true,h:210});
 for(const t of ['peak','loweq','higheq'])module(t,'filters','ChartSpline',{center:t==='peak'?1000:t==='loweq'?250:3000,boost:6},{bypass:true,h:210});
 module('tape','fx','Disc',{wear:40},{bypass:true,w:280,h:182});
@@ -177,7 +177,7 @@ function portMap(m){
   });
   const outputs=Object.keys(portMap(lastOf(m))).filter(outputPort);
   const source=triggerOwner(m);
-  if(source.type==='drums'&&!outputs.includes('trig0'))outputs.push(...Object.keys(drumPorts()).filter(k=>k!=='send'));
+  if(source.type==='drums'&&!outputs.includes('trig0'))outputs.push(...Object.keys(drumPorts(source)).filter(k=>k!=='send'));
   outputs.forEach(k=>ports[k]=k==='send'?[100,50]:k.startsWith('send')?[100,100*Number(k.slice(4))/(outputs.length+1)]:[(Number(k.slice(4))+1)*100/9,100]);
   return ports;
  }

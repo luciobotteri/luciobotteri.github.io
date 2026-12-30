@@ -159,7 +159,7 @@ function clockDisplay(){
   const text=note==null?'—':pitchName(Math.round(note))+' → '+(delta>0?'+':'')+delta+' st';
   if(field.textContent!==text)field.textContent=text;
  }
- refreshKitViews();
+
  if(sound.graph)for(const [id,view] of sound.graph.clock.views){
   const m=byId(id);if(m)musicTypes.get(m.type)?.paint?.(m,view);
  }
