@@ -90,11 +90,11 @@ function askTitle(title,name,callback){
  });
  form.elements.namedItem('name').select();
 }
-function saveClipDialog(m,row){
+function saveClipDialog(m,row,index=m.music.selected){
  if(!canKeep())return;
- const original=bankLoop(m),snapshot=structuredClone(original);
+ const original=m.music.loops[index],snapshot=structuredClone(original);
  if(row)snapshot.rows=[{...structuredClone(row),channel:1}];
- askTitle(tr('saveClip'),row?channelName(row):loopText(m),title=>{
+ askTitle(tr('saveClip'),row?channelName(row):loopName(original,index),title=>{
   if(!row)original.name=title;snapshot.name=title;
   sessionStore.addRecord(title,sessionStore.storedClip(snapshot));save();redrawMusic(m);
   modal.close();notice(tr('savedClip',title));
@@ -224,6 +224,7 @@ function initMusicTools(){
   });
  }
  initStepControls();
+ symbols.Upload='<path d="M12 16V4m-5 5 5-5 5 5M4 16v5h16v-5"/>';
  symbols.Download='<path d="M12 3v12m-5-5 5 5 5-5M4 16v5h16v-5"/>';
  initDrumGestures();rack.addEventListener('click',musicClick);
  document.addEventListener('click',e=>{

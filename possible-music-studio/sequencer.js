@@ -74,9 +74,20 @@ function unlinkOccurrence(m,i){
  changeMusic(m);
 }
 function removeOccurrence(m,i){
+ const order=m.music.loops.map((_,j)=>j);
+ if(order.length<2)return false;
+ order.splice(i,1);
+ return arrangeOccurrences(m,order,i);
+}
+function moveOccurrence(m,from,to){
+ const order=m.music.loops.map((_,i)=>i);
+ if(from===to||!order.includes(from)||!order.includes(to))return false;
+ order.splice(to,0,order.splice(from,1)[0]);
+ return arrangeOccurrences(m,order);
+}
+function arrangeOccurrences(m,order,removedIndex){
  const bank=m.music,slots=sequenceSlots(bank);
- if(slots.length===1)return;
- const removed=slots[i],keep=slots.filter(x=>x!==removed);
+ const keep=order.map(i=>slots[i]),loops=order.map(i=>bank.loops[i]);
  // Automation addresses use compact indexes. Resolve through identity before renumbering.
  const reindex=index=>keep.findIndex(slot=>slot.id===slots[index]?.id);
  let lost=0;
@@ -90,15 +101,86 @@ function removeOccurrence(m,i){
   parts[1]=index;
   return [{...a,parameter:parts.join('.')}];
  })})).filter(moment=>moment.actions.length);
- if(!confirm(tr('confirmRemove',loopName(bank.loops[i],i))+(lost?'\n'+tr('proActionLoss',lost):'')))return;
+ if(removedIndex!==undefined&&!confirm(tr('confirmRemove',loopName(bank.loops[removedIndex],removedIndex))+
+    (lost?'\n'+tr('proActionLoss',lost):'')))return false;
  if(plan.length)state.automation=plan;else delete state.automation;
- bank.selected=bank.selected===i?Math.min(i,keep.length-1):reindex(bank.selected);
- bank.slots=keep;bank.loops.splice(i,1);
- const first=keep.find(x=>x.source===removed.id);
- if(first)for(const slot of keep)if(slot.source===removed.id)slot.source=first.id;
+ bank.selected=bank.selected===removedIndex?Math.min(removedIndex,keep.length-1):reindex(bank.selected);
+ // The earliest occurrence represents each phrase, including after a move
+ // across its old source. This also keeps saved references backward-only.
+ bank.slots=keep.map((slot,i)=>({...slot,source:keep[loops.indexOf(loops[i])].id}));
+ bank.loops=loops;
  if(keep.length===1)bank.chain=false;
- if(modal.open)modal.close();
+ sound.graph?.music.remapLoops(m,reindex);
+ if(modal.open&&!modal.querySelector('.loopOrder'))modal.close();
  changeMusic(m,true);
+ return true;
+}
+function showLoopOrder(m){
+ dialog(tr('orderLoops'),'<div class="loopOrder"></div><div class="actions"><button class="primary" data-close>'+tr('done')+'</button></div>');
+ const list=modal.querySelector('.loopOrder'),bank=m.music;
+ function render(focus){
+  list.innerHTML=bank.loops.map((clip,i)=>{
+   const src=bank.loops.indexOf(clip),letter=slotLetter(i),title=clip.name||tr('seqLoop')+' '+slotLetter(src);
+   const plays=bank.slots?.[i]?.plays??1;
+   const pitches=clip.notes.map(n=>n.value),low=Math.min(...pitches),span=Math.max(12,Math.max(...pitches)-low);
+   const miniature=clip.notes.map(n=>'<i style="flex:'+n.length+';bottom:'+((n.value-low)/span*76)+'%;opacity:'+(n.isPause?0:n.velocity/127)+'"></i>').join('');
+   return '<div class="loopPosition" data-order="'+i+'">'+
+    '<button class="square orderGrip" aria-label="'+tr('moveLoop',letter)+'" title="'+tr('moveLoop',letter)+'">'+icon('GripVertical')+'</button>'+
+    '<strong>'+letter+'</strong><div class="orderInfo"><b>'+escapeName(title)+'</b><div class="orderPreview" aria-hidden="true">'+miniature+'</div></div>'+
+    '<small>'+(src===i?'':icon('Link2')+slotLetter(src))+'</small><small>×'+plays+'</small>'+
+    '<button class="square" data-delete-loop aria-label="'+tr('deleteOccurrence',letter)+'" '+(bank.loops.length===1?'disabled':'')+'>'+icon('Trash2')+'</button></div>';
+  }).join('');
+  if(focus!==undefined)list.children[focus]?.querySelector('.orderGrip').focus({preventScroll:true});
+ }
+ let drag;
+ list.onclick=e=>{
+  const del=e.target.closest('[data-delete-loop]');if(!del)return;
+  const i=+del.parentElement.dataset.order;
+  if(removeOccurrence(m,i))render(Math.min(i,bank.loops.length-1));
+ };
+ list.onkeydown=e=>{
+  if(!e.target.matches('.orderGrip')||!['ArrowUp','ArrowDown'].includes(e.key))return;
+  e.preventDefault();
+  const i=+e.target.parentElement.dataset.order,to=i+(e.key==='ArrowDown'?1:-1);
+  if(moveOccurrence(m,i,to)){render(to);list.children[to].scrollIntoView({block:'nearest'})}
+ };
+ list.onpointerdown=e=>{
+  const handle=e.target.closest('.orderGrip');if(!handle||e.button||!e.isPrimary||drag)return;
+  const row=handle.parentElement,rect=row.getBoundingClientRect();
+  const from=+row.dataset.order;
+  drag={id:e.pointerId,row,from,to:from,y:e.clientY,dy:e.clientY-rect.top,h:rect.height};
+  list.setPointerCapture(e.pointerId);
+  row.classList.add('lifting');e.preventDefault();
+ };
+ function position(){
+  const {row,y,h,dy,from}=drag,rect=list.getBoundingClientRect();
+  const top=clamp(y-dy,rect.top,rect.bottom-h);
+  const local=top-rect.top+list.scrollTop;
+  drag.to=clamp(Math.round(local/h),0,bank.loops.length-1);
+  for(const [i,el] of [...list.children].entries()){
+   const offset=i===from?local-i*h:i>from&&i<=drag.to?-h:i<from&&i>=drag.to?h:0;
+   el.style.transform='translateY('+offset+'px)';
+  }
+ }
+ function scroll(){
+  if(!drag)return;
+  const {top,bottom}=list.getBoundingClientRect();
+  const delta=drag.y<top+26?-6:drag.y>bottom-26?6:0;
+  if(delta){list.scrollTop+=delta;position()}
+  drag.frame=requestAnimationFrame(scroll);
+ }
+ list.onpointermove=e=>{
+  if(drag?.id!==e.pointerId)return;
+  drag.y=e.clientY;position();if(!drag.frame)scroll();
+ };
+ function finish(e){
+  if(e.pointerId!==drag?.id)return;
+  const {from,to,frame}=drag;drag=null;cancelAnimationFrame(frame);
+  if(e.type==='pointerup'&&modal.open)moveOccurrence(m,from,to);
+  render();
+ }
+ list.onpointerup=list.onpointercancel=list.onlostpointercapture=finish;
+ render();
 }
 function readBank(raw,kind){
  if(!Array.isArray(raw.loops))throw Error('loops');
@@ -322,8 +404,7 @@ function loopFooter(m){
  const c=bankLoop(m),pages=Math.ceil(countClip(c)/pageSteps(c)),page=getPage(c);
  return `<div class="pmFooter">
  ${pages>1?editButton('prev','‹',tr('back'))+(page+1)+'/'+pages+editButton('next','›',tr('more')):''}
- ${btn('files','FolderOpen','phrases')}
- ${btn('saveClip','Cloud','saveClip')}
+ ${m.type==='seq'?'':btn('files','FolderOpen','phrases')+btn('saveClip','Cloud','saveClip')}
  </div>`;
 }
 function canShift(clip,delta){
@@ -408,13 +489,77 @@ function seqBank(m){
   editButton('addLoop','+ '+tr('seqLoop'),tr('addLoop'),bank.loops.length>=16?'disabled':'')+
   editButton('chain',chain,tr('chain'),'aria-pressed="'+bank.chain+'" '+(bank.loops.length===1?'disabled':''))+
   editButton('plays',letter+' · '+tr(plays===1?'seqOnce':'seqTimes',plays)+' ⌄',tr('seqPlayCount'))+
-  loopFooter(m)+btn('configure','SlidersHorizontal','loopSetup')+'</div>';
+  btn('orderLoops','ListMusic','orderLoops')+loopFooter(m)+'</div>';
+}
+function loopClipboardActions(m,i){
+ const bank=m.music,target=bank.loops[i],clip=clipClipboard?.kind==='seq'?clipClipboard:null;
+ function copy(keys=null){
+  clipClipboard={kind:'seq',phrase:structuredClone(target),keys};
+  notice(tr('copyLoop')+' ✓',1200);
+ }
+ function paste(keys=clip.keys){
+  const source=clip.phrase,next=structuredClone(target);
+  if(keys){
+   for(const key of keys){
+    if(key==='loop.division')next.division=source.division;
+    else copyNoteField(source,next,key.split('.')[1]);
+   }
+  }else{
+   next.division=source.division;
+   next.notes=structuredClone(source.notes);
+   if(source.recipe)next.recipe=structuredClone(source.recipe);else delete next.recipe;
+  }
+  const loops=bank.loops.map(c=>c===target?next:c);
+  if(next.notes.length<target.notes.length&&!confirmActionLoss(actionLoss([{...m,music:{...bank,loops}}])))return;
+  // All linked occurrences retain their identity, names and play counts.
+  if(!next.recipe)delete target.recipe;
+  Object.assign(target,next);
+  if(bankLoop(m)===target&&writeCursors.get(m)>=next.notes.length)writeCursors.set(m,0);
+  changeMusic(m);
+ }
+ function special(writing){
+  const fields=[['loop.division',tr('stepDivision')],...noteFields()]
+   .filter(([key])=>!writing||!clip.keys||clip.keys.includes(key));
+  const body=fields.map(([id,label])=>'<label class="checkRow"><input type="checkbox" name="keys" value="'+id+'" checked> '+escapeName(label)+'</label>').join('');
+  const form=musicForm(tr(writing?'pasteSpecial':'copySpecial')+' · '+slotLetter(i),
+   '<small class="pmWide">'+tr('seqMatch')+'</small>'+body,data=>{
+    const keys=data.getAll('keys');if(!keys.length)return false;
+    if(writing)paste(keys);else copy(keys);
+   });
+  const submit=form.querySelector('.primary');
+  submit.textContent=tr(writing?'seqPaste':'copyLoop');
+  form.onchange=()=>submit.disabled=!form.querySelector(':checked');
+  const rhythm=['loop.division','note.isPause','note.length','note.ratchet','note.gate'];
+  for(const [label,keys] of [['notes',['note.value']],['seqRhythm',rhythm]]){
+   if(!fields.some(([key])=>keys.includes(key)))continue;
+   const button=document.createElement('button');
+   button.type='button';button.className='secondary';button.textContent=tr(label);
+   button.onclick=()=>{
+    for(const input of form.querySelectorAll('[name=keys]'))input.checked=keys.includes(input.value);
+    form.onchange();
+   };
+   form.querySelector('.pmOps').append(button);
+  }
+ }
+ return [
+  {icon:'Copy',label:tr('copyLoop'),run:()=>copy()},
+  {icon:'Clipboard',label:tr('seqPaste'),disabled:!clip,run:()=>paste()},
+  {icon:'CopyOptions',label:tr('copySpecial'),run:()=>special(false)},
+  {icon:'PasteOptions',label:tr('pasteSpecial'),disabled:!clip,run:()=>special(true)}
+ ];
 }
 function loopOptions(m,i){
- const bank=m.music;
- const rows=[{heading:loopName(bank.loops[i],i)}];
- if(bank.loops.indexOf(bank.loops[i])!==i)rows.push({icon:'Unplug',label:tr('seqUnlink'),run:()=>unlinkOccurrence(m,i)});
- rows.push({icon:'Trash2',label:tr('removeClip'),disabled:bank.loops.length===1,run:()=>removeOccurrence(m,i)});
+ const bank=m.music,c=bank.loops[i],title=loopName(c,i),src=bank.loops.indexOf(c);
+ const rows=[{heading:title+(src!==i?' ↗ '+slotLetter(src):'')},
+  {icon:'Pencil',label:tr('rename'),run:()=>askTitle(tr('rename'),title,name=>{
+   c.name=name;modal.close();changeMusic(m);
+  })},
+  {icon:'SlidersHorizontal',label:tr('seqSettings'),run:()=>configureLoop(m,i)},
+  null,...loopClipboardActions(m,i),null,
+  {icon:'Cloud',label:tr('seqSaveLibrary'),run:()=>saveClipDialog(m,null,i)},
+  {icon:'Download',label:tr('seqExport'),run:()=>downloadPM(title,clipDocument(c,title))},null];
+ if(src!==i)rows.push({icon:'Unplug',label:tr('seqUnlink'),run:()=>unlinkOccurrence(m,i)});
+ rows.push({icon:'Trash2',label:tr('seqDelete'),disabled:bank.loops.length===1,run:()=>removeOccurrence(m,i)});
  return rows;
 }
 function sequenceMenu(m,b,rows,count=false){
@@ -422,6 +567,7 @@ function sequenceMenu(m,b,rows,count=false){
  if(!box){box=document.createElement('div');box.id='quickActions';box.popover='auto';document.body.append(box)}
  box.replaceChildren();
  for(const row of rows){
+  if(!row){box.append(document.createElement('hr'));continue}
   const button=document.createElement('button');
   if(row.icon)button.innerHTML=icon(row.icon);
   button.append(row.label);button.disabled=!!row.disabled;
@@ -444,7 +590,9 @@ function seqMenu(m,b){
  if(b.dataset.music==='addLoop')return sequenceMenu(m,b,[
   {label:tr('seqSilent'),icon:'Plus',run:()=>addOccurrence(m,'empty')},
   {label:tr('seqCopy',letter),icon:'Copy',run:()=>addOccurrence(m,'copy')},
-  {label:tr('seqLink',letter),icon:'Link2',run:()=>addOccurrence(m,'link')}
+  {label:tr('seqLink',letter),icon:'Link2',run:()=>addOccurrence(m,'link')},null,
+  {label:tr('seqFromLibrary'),icon:'FolderOpen',run:()=>phraseLibrary(m)},
+  {label:tr('seqImport'),icon:'Upload',run:()=>importFile(m)}
  ]);
  if(b.dataset.music==='plays'){
   const choose=v=>musicalControl(m,'plays.'+i,v);
@@ -569,20 +717,21 @@ function appendClip(m,c){
  if(m.type==="seq")sequenceSlots(m.music);
  modal.close();changeMusic(m);
 }
-function configureLoop(m){
- const c=bankLoop(m),bank=m.music;
- const ops=editButton('duplicate',tr('duplicate'),tr('duplicate'))+
+function configureLoop(m,index=m.music.selected){
+ const bank=m.music,c=bank.loops[index],seq=m.type==='seq';
+ const ops=seq?'':editButton('duplicate',tr('duplicate'),tr('duplicate'))+
   editButton('clipCopy',tr('copyLoop'),tr('copyLoop'))+
   editButton('clipPaste',tr('pasteLoop'),tr('pasteLoop'),clipClipboard?.kind===m.type?'':'disabled')+
   (bank.loops.length>1?btn('deleteLoop','Trash2','removeClip'):'');
  // Recover the original tail when typing a multi-digit length, e.g. 16 → 1 → 12.
  const original=structuredClone(c);
- const form=liveForm(tr('loopSetup'),`<label class="pmWide">${tr('sequence')}<input type="text" name="name" maxlength="80" value="${escapeName(loopText(m))}"></label>`+
+ const form=liveForm(seq?tr('seqSettings')+' · '+slotLetter(index):tr('loopSetup'),(seq?'':`<label class="pmWide">${tr('sequence')}<input type="text" name="name" maxlength="80" value="${escapeName(loopText(m))}"></label>`)+
  numberField('count','steps',countClip(c),1,c.kind==='drums'?128:64)+selectField('division','speed',c.division,(c.kind==='drums'?[2,4,8,16,32,64]:[2,4,8,16,32]).map(v=>[v,'1/'+v]))+
- checkField('chain','chain',bank.chain),f=>{
+ (seq?'':checkField('chain','chain',bank.chain)),f=>{
   const previous=c.division;
-  c.name=f.get('name').trim();c.division=+f.get('division');bank.chain=f.has('chain');
-  if(previous!==c.division)momentsPanel.take(m,'division.'+bank.selected);
+  if(!seq){c.name=f.get('name').trim();bank.chain=f.has('chain')}
+  c.division=+f.get('division');
+  if(previous!==c.division)momentsPanel.take(m,'division.'+index);
   const count=+f.get('count');
   if(count!==countClip(c)){
    const resized={...c};
@@ -597,12 +746,12 @@ function configureLoop(m){
   }
   changeMusic(m);
  },ops);
+ if(seq)return;
  form.querySelector('[data-music=duplicate]').onclick=()=>appendClip(m,{...c,name:(loopText(m)+' · '+tr('copyName')).slice(0,80)});
  form.querySelector('[data-music=clipCopy]').onclick=()=>{clipClipboard=structuredClone(c);modal.close();notice(tr('copyLoop')+' ✓')};
  form.querySelector('[data-music=clipPaste]').onclick=()=>appendClip(m,clipClipboard);
  const del=form.querySelector('[data-music=deleteLoop]');
  if(del)del.onclick=()=>{
-  if(m.type==='seq')return removeOccurrence(m,bank.selected);
   const loops=bank.loops.filter(loop=>loop!==c);
   const lost=actionLoss([{...m,music:{...bank,loops}}]);
   if(!confirm(tr('confirmRemove',loopText(m))+(lost?'\n'+tr('proActionLoss',lost):'')))return;
@@ -613,6 +762,7 @@ function configureLoop(m){
 function musicClick(e){
  const b=e.target.closest('button[data-music]');if(!b)return;
  const m=modOf(b),d=b.dataset,action=d.music;
+ if(action==='orderLoops')return showLoopOrder(m);
  if(action==='recipe'||action==='bank')return musicTypes.get(m.type).cartridge(m);
  if(!m.music.loops)return musicTypes.get(m.type).click?.(m,d);
  const c=bankLoop(m);

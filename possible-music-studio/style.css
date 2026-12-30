@@ -1450,3 +1450,14 @@ header .deck #monitorVolume{width:clamp(72px,7vw,116px);padding:0;cursor:pointer
 .melody .seqFoot [data-music=write]{width:118px}
 .melody .seqControls [data-music=chain]{width:60px}
 .melody .seqControls [data-music=plays]{min-width:105px;font-variant-numeric:tabular-nums}
+.loopOrder{max-height:55dvh;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain}
+.loopPosition{height:64px;box-sizing:border-box;display:grid;grid-template-columns:42px 22px minmax(0,1fr) 40px 42px 40px;align-items:center;gap:4px;background:var(--face);border-bottom:1px solid var(--line);transition:transform .12s}
+.loopPosition.lifting{position:relative;z-index:2;transition:none;background:var(--well);border-radius:8px;box-shadow:0 6px 12px #0002}
+.loopPosition .orderGrip{touch-action:none;cursor:grab;user-select:none;-webkit-touch-callout:none}
+.loopPosition.lifting .orderGrip{cursor:grabbing}
+.loopPosition small{color:var(--dim);display:flex;align-items:center;gap:4px;font:12px var(--mono)}
+.loopPosition small svg{width:14px}
+.orderInfo b{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:13px}
+.orderPreview{display:flex;align-items:end;gap:1px;height:20px;margin-top:3px;overflow:hidden}
+.orderPreview i{position:relative;height:4px;background:var(--violet);border-radius:1px}
+.loopPosition [data-delete-loop]:enabled:hover{color:var(--red)}

@@ -369,5 +369,16 @@ function musicRouter(ctx,nodes,clock){
    });
 
  }
- return {reconcile,retune,stop,keyDown,control,transports};
+ function remapLoops(item,reindex){
+  const head=heads.get(item),view=clock.views.get(item.id);
+  if(head){
+   const next=reindex(head.index);
+   if(next<0)heads.delete(item);else head.index=next;
+  }
+  if(view){
+   const next=reindex(view.index);
+   if(next<0)clock.views.delete(item.id);else view.index=next;
+  }
+ }
+ return {reconcile,retune,stop,keyDown,control,transports,remapLoops};
 }

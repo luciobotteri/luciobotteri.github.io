@@ -159,6 +159,12 @@ function storeInCabinet(items,everything=false){
 // A full transfer replaces the bank. Selective transfers work on the two
 // current loops, never creating steps, loops or channels implicitly.
 let settingsClipboard=null;
+function noteFields(){
+ return [['note.value',tr('notes')],['note.isPause',tr('restSteps')],['note.velocity',tr('velocity')],['note.length',tr('duration')],['note.ratchet',tr('ratchet')],['note.gate',tr('noteGate')],['note.locked',tr('stepLocks')]];
+}
+function copyNoteField(a,b,field){
+ b.notes.forEach((note,i)=>{if(a.notes[i])note[field]=a.notes[i][field]});
+}
 function settingFields(m,data){
  const fields=[['name',tr('presetTitle')]];
  if(m.items)return fields.concat(m.items.map((c,i)=>['part.'+i,displayName(c)]));
@@ -167,7 +173,7 @@ function settingFields(m,data){
  if(isEnv(m))fields.push(['content.curve',tr('curve')]);
  else if(m.type==='seq'||m.type==='drums'){
   fields.push(['loop.division',tr('stepDivision')]);
-  if(m.type==='seq')fields.push(['note.value',tr('notes')],['note.isPause',tr('restSteps')],['note.velocity',tr('velocity')],['note.length',tr('duration')],['note.ratchet',tr('ratchet')],['note.gate',tr('noteGate')],['note.locked',tr('stepLocks')]);
+  if(m.type==='seq')fields.push(...noteFields());
   else fields.push(['drum.on',tr('hitPattern')],['drum.velocity',tr('velocity')],['drum.chance',tr('chanceStep')],['drum.locked',tr('stepLocks')]);
  }else if(m.type==='generator')fields.push(['recipe',tr('recipe')],['content.locks',tr('stepLocks')],['content.output',tr('lastDraw')],['content.count',tr('steps')],['content.auto',tr('everyCycle')],['content.variation',tr('variationAmount')]);
  else if(selectorSignals.get(m.type)==='notes')fields.push(['content.transferHeld',tr('transferHeld')]);
@@ -192,7 +198,7 @@ function mergeSettings(m,source,keys){
    const a=source.content.loops[source.content.selected],b=dest.content.loops[dest.content.selected];
    const copy=(from,to)=>to.forEach((v,i)=>{if(from[i])v[field]=from[i][field]});
    if(kind==='loop')b[field]=a[field];
-   if(kind==='note')copy(a.notes,b.notes);
+   if(kind==='note')copyNoteField(a,b,field);
    if(kind==='drum')for(const row of b.rows){
     const from=a.rows.find(r=>r.channel===row.channel);
     if(from)copy(from.hits,row.hits);
