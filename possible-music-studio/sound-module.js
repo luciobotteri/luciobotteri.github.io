@@ -127,8 +127,8 @@ function initPlayableKeys(){
  rack.addEventListener('pointerdown',target,true);
  rack.addEventListener('focusin',target);
  document.addEventListener('keydown',e=>{
-  if(e.defaultPrevented||e.metaKey||e.ctrlKey||e.altKey||e.isComposing||modal.open||termDialog.open||
-     e.target.closest('input,textarea,select,[contenteditable]')||document.querySelector('dialog[open]'))return;
+  if(e.defaultPrevented||e.metaKey||e.ctrlKey||e.altKey||e.isComposing||termDialog.open||
+     e.target.closest('input,textarea,select,[contenteditable]')||document.querySelector('dialog[open]:not(:has(#rollPanel))'))return;
   const step=pianoLetters.indexOf(e.key.toUpperCase());
   if(step<0||e.key.length!==1)return;
   const panels=[...rack.querySelectorAll('.miniKeys')].filter(el=>el.getClientRects().length);

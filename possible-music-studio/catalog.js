@@ -1,7 +1,7 @@
 'use strict';
 let group='all',query='';
 // A shelf order for discovery. The registry still defines every product.
-const shopFirst=['drumMachine','seq','generator','generatorLive','soundModule','osc','audioInput','mix','miniKeys',
+const shopFirst=['drumMachine','seq','pianoRoll','generator','generatorLive','soundModule','osc','audioInput','mix','miniKeys',
  'drums','drumKit','rhythmPulse','interplay','tapeDeck','sampler','samplePlayer','filter','echo','verb','tape','vinylBasic','ambience','noise'];
 const shopStars=new Set();
 try{
@@ -78,10 +78,10 @@ function showProducts(){
   const t=types[m.type],id=m.id,cost=deskCost(price(m)),locked=lockedInstrument(m)&&!m.active;
   const badge='<span class="badge" style="--tone:'+variable(shop?t.tone:tone(m))+'">'+icon(t.ic)+'</span>';
   const trial=shop?'<button class="secondary tryProduct" data-try="'+m.type+'">'+icon('Volume2')+tr('tryInstrument')+'</button>':'';
-  if(shop&&locked)return '<article class="product proLocked" data-product="'+m.type+'"><div class="productTitle">'+badge+'<h2>'+t.label+'</h2>'+proBadge()+'</div><p>'+(m.type==='tapePro'?tr('proTapeDescription'):t.desc)+'</p>'+'<div class="buyRow">'+trial+'<button data-view-pro="tapePro">'+tr('proView')+'</button></div></article>';
+  if(shop&&locked)return '<article class="product proLocked" data-product="'+m.type+'"><div class="productTitle">'+badge+'<h2>'+t.label+'</h2>'+proBadge()+'</div><p>'+(m.type==='tapePro'?tr('proTapeDescription'):t.desc)+'</p>'+'<div class="buyRow">'+trial+'<button data-view-pro="'+m.type+'">'+tr('proView')+'</button></div></article>';
   const grip=locked?'<span class="grip"></span>':'<span class="grip" title="'+tr('dragHere')+'">'+icon('GripVertical')+'</span>';
   if(shop)return '<article class="product" data-product="'+m.type+'"><div class="productTitle">'+grip+badge+'<h2>'+t.label+'</h2>'+starButton(t,m.type)+'</div><p>'+t.desc+'</p>'+
-   '<div class="buyRow">'+(isPercussion(m)?inputPicker(m.type+'Count'+suffix,m.inputs,8,'channel',1):t.maxPorts?inputPicker(m.type+'Count'+suffix,m.inputs,t.maxPorts,portSide(m)):'<span class="kind">'+(studioAccess.enabled()?studioAccess.isProItem(m)?proBadge():tr('proIncluded'):tr(t.group))+'</span>')+
+   '<div class="buyRow">'+(isPercussion(m)?inputPicker(m.type+'Count'+suffix,m.inputs,8,'channel',1):t.maxPorts?inputPicker(m.type+'Count'+suffix,m.inputs,t.maxPorts,portSide(m)):'<span class="kind">'+(studioAccess.enabled()||m.type==='pianoRoll'?studioAccess.isProItem(m)?proBadge():tr('proIncluded'):tr(t.group))+'</span>')+
    trial+'<button class="primary" data-buy="'+m.type+'" '+(cost>state.cash?'disabled':'')+'>'+addLabel(cost)+'</button></div></article>';
   const placeButton=locked?'<button class="secondary" data-view-pro="tapePro">'+tr('proView')+'</button>':
    '<button class="primary" data-place="'+id+'">'+icon(m.active?'Archive':'ArchiveRestore')+tr(m.active?'put':'unarchive')+'</button>';

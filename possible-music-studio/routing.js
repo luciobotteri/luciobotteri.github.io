@@ -13,6 +13,14 @@ function musicRouter(ctx,nodes,clock){
   }
   const t=transports.get(item.id);
   if(!t?.change(reset,beat))return;
+  if(item.type==='pianoRoll'){
+   const h=nodes.get(item.id)?.rollHead;
+   if(h){
+    if(reset)h.offset=0;
+    h.cursor=null;h.punched?.clear();h.chase=true;
+    if(item.paused&&h.down){for(const end of h.down)end();h.rec=false}
+   }
+  }
   heads.delete(item);
   const memory=memories.get(item);
   if(memory)for(const key of Object.keys(memory))delete memory[key];
@@ -287,6 +295,7 @@ function musicRouter(ctx,nodes,clock){
   if(item.type==='generator')return registerGenerator(item);
   const transport=localTransport(item,clock);
   transports.set(item.id,transport);
+  nodes.get(item.id)?.bindRoll?.(transport,trigger,keyDown);
   function local(step,fn,priority){
    clock.track(item.id,step,null,(i,...args)=>{
     const tick=transport.tick(i*step,step);

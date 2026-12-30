@@ -539,7 +539,7 @@ function seqBank(m){
  return '<div class="seqTabs">'+tabs+'</div><div class="pmLine seqControls">'+
   editButton('chain',chain,tr('chain'),'aria-pressed="'+bank.chain+'" '+(bank.loops.length===1?'disabled':''))+
   editButton('plays',letter+' · '+tr(plays===1?'seqOnce':'seqTimes',plays)+' ⌄',tr('seqPlayCount'))+
-  btn('orderLoops','ListMusic','orderLoops')+loopFooter(m)+
+  btn('orderLoops','ListMusic','orderLoops')+editButton('rollCopy',icon('Copy'),tr('rollCopy'))+loopFooter(m)+
   editButton('addLoop','+ '+tr('seqLoop'),tr('addLoop'),bank.loops.length>=16?'disabled':'')+'</div>';
 }
 function loopClipboardActions(m,i){
@@ -813,6 +813,7 @@ function configureLoop(m,index=m.music.selected){
 function musicClick(e){
  const b=e.target.closest('button[data-music]');if(!b)return;
  const m=modOf(b),d=b.dataset,action=d.music;
+ if(action==='rollCopy'){rollClipboard=scoreFromSequence(m.music);notice(tr('rollCopied'));return}
  if(action==='orderLoops')return showLoopOrder(m);
  if(action==='recipe'||action==='bank')return musicTypes.get(m.type).cartridge(m);
  if(!m.music.loops)return musicTypes.get(m.type).click?.(m,d);

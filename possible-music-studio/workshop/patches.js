@@ -110,6 +110,12 @@ function listeningPatch(type,count,voice){
    }));
    end=playNotes(main);hint='Listen to step 4. Change Ratchet to split the note, then shorten Gate to hear space between attacks.';break;
   }
+  case 'pianoRoll':{
+   const q=scoreQuarter;
+   main.music.notes=[[0,48,3],[0,55,2],[1,60,1],[2,63,1],[4,53,3],[4,56,2],[5,60,1],[6,58,1]].map(([x,n,d])=>({note:n,start:x*q,duration:d*q,velocity:85}));
+   wire(add('miniKeys'),main,'notes');
+   end=wire(main,add('soundModule'),'notes');hint='Open Edit roll and drag a note. Arm Rec to layer the keyboard over the chords.';break;
+  }
   case 'voiceAllocator':{
    wire(add('miniKeys'),main,'notes');
    allocationPorts.forEach(port=>output(wire(main,add('osc',0,0,{shape:'triangle',level:22}),'notes',port)));

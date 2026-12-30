@@ -161,6 +161,7 @@ function paintAllocations(graph){
  }
 }
 function clockDisplay(){
+ paintRolls();
  paintAllocations(sound.graph||keyboardGraph);
  const beat=Math.floor(sound.scorePosition()),out=$('#position');
  const label=String(Math.floor(beat/4)+1).padStart(3,'0')+'.'+(beat%4+1);
@@ -205,9 +206,14 @@ function transportKeys(m){
  return '<span class="localKeys">'+key('running','runLocal','M6 4v16l13-8Z','aria-pressed="'+!m.paused+'"')+key('reset','resetLocal','M5 5v14M19 5 8 12l11 7z')+'</span>';
 }
 function setTransport(m,key,value){
+ if(m.type==='pianoRoll'){
+  if(key==='reset')rollSeek(m,0);
+  if(key==='running'&&value&&!m.music.loop&&rollPosition(m)>=m.music.length&&!rollRuntime(m).rec)rollSeek(m,0);
+ }
  writeAction(m,key,value);
  sound.graph?.music.control(m,key==='reset');
  const unit=$('#m'+m.id);
  unit?.querySelector('[data-local=running]')?.setAttribute('aria-pressed',String(!m.paused));
- if(key==='reset'&&unit&&m.music)redrawMusic(m);
+ if(m.type==='pianoRoll')refreshRoll(m);
+ else if(key==='reset'&&unit&&m.music)redrawMusic(m);
 }

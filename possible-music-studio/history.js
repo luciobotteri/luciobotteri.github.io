@@ -78,7 +78,8 @@ const deskHistory=(()=>{
   const src=redo?forward:back,dest=redo?back:forward,entry=src.pop();
   if(!entry)return;
   dest.push(entry);
-  if(modal.open)modal.close();
+  const roll=modal.open&&rollEditor&&entry.changes.every(({path})=>path[0]==='items'&&state.items[path[1]]===rollEditor.m&&path[2]==='music')?rollEditor:null;
+  if(modal.open&&!roll)modal.close();
   choose(null);clearSelection();
   const live=new Map(definitions(state.items).map(m=>[m.id,m]));
   const affected=new Set(),slots=new Set();
@@ -130,7 +131,7 @@ const deskHistory=(()=>{
    }
    for(const l of state.links)if(l.depth!=null&&base.links.find(o=>o.id===l.id)?.depth!==l.depth)sound.update(l.id,'depth',l.depth);
   }
-  base=structuredClone(model());refresh();transportView();sessionStore.saveCurrent();display();
+  base=structuredClone(model());refresh();transportView();sessionStore.saveCurrent();display();roll?.refresh();
  }
  function init(){
   reset();
