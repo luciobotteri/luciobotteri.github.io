@@ -167,7 +167,7 @@ function settingFields(m,data){
  if(isEnv(m))fields.push(['content.curve',tr('curve')]);
  else if(m.type==='seq'||m.type==='drums'){
   fields.push(['loop.division',tr('stepDivision')]);
-  if(m.type==='seq')fields.push(['note.value',tr('notes')],['note.isPause',tr('restSteps')],['note.velocity',tr('velocity')],['note.length',tr('duration')],['note.locked',tr('stepLocks')]);
+  if(m.type==='seq')fields.push(['note.value',tr('notes')],['note.isPause',tr('restSteps')],['note.velocity',tr('velocity')],['note.length',tr('duration')],['note.ratchet',tr('ratchet')],['note.gate',tr('noteGate')],['note.locked',tr('stepLocks')]);
   else fields.push(['drum.on',tr('hitPattern')],['drum.velocity',tr('velocity')],['drum.chance',tr('chanceStep')],['drum.locked',tr('stepLocks')]);
  }else if(m.type==='generator')fields.push(['recipe',tr('recipe')],['content.locks',tr('stepLocks')],['content.output',tr('lastDraw')],['content.count',tr('steps')],['content.auto',tr('everyCycle')],['content.variation',tr('variationAmount')]);
  else if(selectorSignals.get(m.type)==='notes')fields.push(['content.transferHeld',tr('transferHeld')]);

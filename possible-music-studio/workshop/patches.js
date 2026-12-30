@@ -102,7 +102,14 @@ function listeningPatch(type,count,voice){
    bankLoop(seq).notes=main.music.output.map(n=>({...n,locked:false}));
    end=playNotes(seq);hint='Premi Genera per cambiare la frase. Blocca Note per conservarne le altezze.';break;
   }
-  case 'seq':melody(main);end=playNotes(main);hint='Cambia una nota o silenzia un passo mentre il loop suona.';break;
+  case 'seq':{
+   melody(main,[60,67,63,70,-65,63,58,55]);
+   bankLoop(main).notes.forEach((note,i)=>Object.assign(note,{
+    length:[2,1,1,4,1,2,1,4][i],ratchet:i===3?3:i===5?2:1,
+    gate:i%2?70:95,velocity:i%2?76:106
+   }));
+   end=playNotes(main);hint='Listen to step 4. Change Ratchet to split the note, then shorten Gate to hear space between attacks.';break;
+  }
   case 'noteArp':{
    const src=melody(add('seq'),[60,65,57,55]);bankLoop(src).division=2;
    wire(src,main,'notes');end=playNotes(main);hint='Long notes set the root. Try changing the scale and direction.';break;

@@ -102,8 +102,9 @@ function releaseKey(id,force=false){
  if(!liveKeys.size&&keyboardGraph)keyboardIdle=setTimeout(endKeyboardAudio,Math.max(4500,...[...keyboardGraph.nodes.values()].map(n=>(n.item?.p.envRelease||0)+100)));
 }
 async function pressKey(id,button){
- if(!sound.powered&&!window.workshop)return;
  const item=modOf(button),press={button,item,note:+button.dataset.play};
+ writeSequenceNote(press.note);
+ if(!sound.powered&&!window.workshop)return;
  releaseKeyboard(item,true);
  if(liveKeys.get(id)?.button===button)return;
  releaseKey(id,true);clearTimeout(keyboardIdle);
@@ -132,6 +133,7 @@ function initPlayableKeys(){
   if(step<0||e.key.length!==1)return;
   const panels=[...rack.querySelectorAll('.miniKeys')].filter(el=>el.getClientRects().length);
   const panel=panels.length===1?panels[0]:panels.find(el=>modOf(el)===computerKeys);
+  if(!panel&&!panels.length&&!e.repeat&&writeSequenceNote(48+step)){e.preventDefault();return}
   if(!panel){if(panels.length>1&&!e.repeat)notice(tr('pickKeyboard'));return}
   e.preventDefault();
   if(!e.repeat)pressKey(e.code||pianoLetters[step],panel.querySelector('[data-play="'+((modOf(panel).music.octave+1)*12+step)+'"]'));

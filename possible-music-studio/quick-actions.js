@@ -166,7 +166,7 @@ function initQuickActions(){
   if(box.matches(':popover-open')&&!box.contains(e.target))box.hidePopover();
   if(e.pointerType!=='touch'||!e.isPrimary||inside()||window.workshop||!$field.contains(e.target))return;
   const target=e.target;
-  if(!target.closest('.jack,[data-link]')&&target.closest('button,input,textarea,select,a,.lawPlot,.piano,.ahDisplay .contourShape,.grabPanel,[data-key],[role=slider],[contenteditable]'))return;
+  if(!target.closest('.jack,[data-link],.seqTabs [data-loop]')&&target.closest('button,input,textarea,select,a,.lawPlot,.piano,.ahDisplay .contourShape,.grabPanel,[data-key],[role=slider],[contenteditable]'))return;
   const {clientX,clientY,pointerId}=e;
   hold={clientX,clientY,timer:setTimeout(()=>{
    cancelHold();
@@ -231,6 +231,8 @@ function initQuickActions(){
    }
    showQuickBox(box,e);
   }
+  const tab=e.target.closest('.seqTabs [data-loop]');
+  if(tab)return show(loopOptions(modOf(tab),+tab.dataset.loop));
   const tile=e.target.closest('[data-frag]');
   show(tile?fragmentActions(+tile.dataset.frag):jack?portActions(endpoint(jack)):wire?cableActions(state.links.find(l=>l.id===+wire.dataset.link)):
    el?unitActions(byId(el.dataset.id)):deskActions(canvasPoint(e)));

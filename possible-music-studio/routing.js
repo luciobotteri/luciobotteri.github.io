@@ -167,8 +167,10 @@ function musicRouter(ctx,nodes,clock){
   for(const note of clip.notes){
    const length=step*note.length;
    if(elapsed>=length){elapsed-=length;continue}
-   if(note.isPause||elapsed<1e-6||elapsed>=length*.97)return;
-   const start=beat-elapsed,until=start+length*.97,key=item.id+':send';
+   const span=length/(note.ratchet??1),gate=span*(note.gate??97)/100;
+   elapsed%=span;
+   if(note.isPause||elapsed<1e-6||elapsed>=gate)return;
+   const start=beat-elapsed,until=start+gate,key=item.id+':send';
    queues.set(key,[{key,item,note:note.value,velocity:note.velocity,beat:start,until,
     time:clock.timeAt(start),end:clock.timeAt(until)}]);
    return;
@@ -190,7 +192,7 @@ function musicRouter(ctx,nodes,clock){
     const bank=item.music;
     let index=head?.tick===tick-1&&bank.loops[head.index]?head.index:locateLoop(bank,tick).index;
     if(!bank.chain)index=bank.selected;
-    else if(head?.due===tick&&head.i>=bank.loops[index].notes.length)index=(index+1)%bank.loops.length;
+    else if(head?.due===tick&&head.i>=bank.loops[index].notes.length&&head.pass>=(bank.slots?.[index]?.plays??1))index=(index+1)%bank.loops.length;
     receivers.push([item,index]);
    }
    automaticPhrase(g,receivers);
@@ -201,24 +203,29 @@ function musicRouter(ctx,nodes,clock){
  function melodyTick(item,tick,time,seconds){
   const bank=item.music;
   let head=heads.get(item);
-  if(!head||head.tick+1!==tick||!bank.loops[head.index]||(!bank.chain&&head.index!==bank.selected)){
-   const {index,pos}=locateLoop(bank,tick),clip=bank.loops[index];
+  if(!head||head.tick+1!==tick||head.clip!==bank.loops[head.index]||(!bank.chain&&head.index!==bank.selected)){
+   const {index,pos,pass}=locateLoop(bank,tick),clip=bank.loops[index];
    let elapsed=pos,i=0;
-   while(elapsed>0){
-    elapsed-=clip.notes[i++].length*32/clip.division;
-   }
-   head={index,i,due:tick-elapsed};heads.set(item,head);
+   while(elapsed>=clip.notes[i].length*32/clip.division)elapsed-=clip.notes[i++].length*32/clip.division;
+   head={index,i,due:tick-elapsed,pass,clip};heads.set(item,head);
   }
   head.tick=tick;
-  if(tick<head.due)return;
-  if(head.i>=bank.loops[head.index].notes.length){
-   head.index=bank.chain?(head.index+1)%bank.loops.length:bank.selected;
-   head.i=0;
+  if(tick>=head.due){
+   if(head.i>=bank.loops[head.index].notes.length){
+    if(bank.chain&&head.pass<(bank.slots?.[head.index]?.plays??1))head.pass++;
+    else{head.pass=1;head.index=bank.chain?(head.index+1)%bank.loops.length:bank.selected}
+    head.i=0;
+   }
+   head.clip=bank.loops[head.index];
+   head.onset=tick;
+   head.note={...head.clip.notes[head.i++]};
+   head.length=head.note.length*32/head.clip.division;
+   head.due+=head.length;
   }
-  const {index,i}=head,clip=bank.loops[index],note=clip.notes[i];
-  const length=note.length*32/clip.division;
-  head.i++;head.due=tick+length;
-  return playMelody({item,clip,index,i,time,step:seconds*32/clip.division,trigger});
+  const offset=tick+head.length-head.due;
+  playMelody({item,n:head.note,time,seconds,offset,length:head.length,trigger});
+  if(tick!==head.onset)return;
+  return {index:head.index,i:head.i-1,pass:head.pass,time,seconds,offset,length:head.length};
  }
  function register(item){
   if(item.type==='generator')return registerGenerator(item);

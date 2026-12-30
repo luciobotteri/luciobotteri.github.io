@@ -8,6 +8,10 @@ const deskHistory=(()=>{
  const model=()=>({items:state.items,fragments:state.fragments,links:state.links,cash:state.cash,next:state.next,bpm:state.bpm,automation:state.automation,repeats:state.repeats});
  function diff(a,b,path,out){
   if(Object.is(a,b))return;
+  // Link identity cannot be inferred by diffing two arrays of equal notes.
+  if(path.at(-1)==='music'&&(a?.slots||b?.slots)&&JSON.stringify(a?.slots)!==JSON.stringify(b?.slots)){
+   out.push({path,values:[a,structuredClone(b)]});return;
+  }
   if(a&&b&&typeof a==='object'&&typeof b==='object'&&Array.isArray(a)===Array.isArray(b)){
    if(!Array.isArray(a)?a.type===b.type:a.length===b.length&&a.every((v,i)=>v?.id===b[i]?.id)){
     for(const k of new Set([...Object.keys(a),...Object.keys(b)]))diff(a[k],b[k],[...path,k],out);

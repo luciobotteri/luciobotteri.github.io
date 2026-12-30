@@ -160,6 +160,7 @@ function clockDisplay(){
   if(field.textContent!==text)field.textContent=text;
  }
 
+ for(const m of visibleItems())if(m.type==='seq'&&!sound.graph?.clock.views.has(m.id))paintSequence(m);
  if(sound.graph)for(const [id,view] of sound.graph.clock.views){
   const m=byId(id);if(m)musicTypes.get(m.type)?.paint?.(m,view);
  }
