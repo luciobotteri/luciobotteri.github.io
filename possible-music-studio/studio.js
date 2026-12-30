@@ -117,9 +117,9 @@ function readPatch(raw){
     if(m.strips)item.strips=mixStrips(item,m.strips);
    }
    for(const k of Object.keys(item.p)){
-    if(k==='shiftReference'&&!Object.hasOwn(m.p,k))continue;
+    if((k==='shiftReference'||upgradedParameter(m.type,k))&&!Object.hasOwn(m.p,k))continue;
     const v=m.p[k];
-    if(['shiftReference','timbre','repeatText'].includes(k)&&!parameterOptions(item.type,k).includes(v))throw Error(k);
+    if(['environment','noiseColour','shiftReference','timbre','repeatText'].includes(k)&&!parameterOptions(item.type,k).includes(v))throw Error(k);
     if(k==='shape'?!shapes.includes(v):!Number.isFinite(v))throw Error('value');
     if(isChoice(k)&&!selectorChoices(item).includes(v))throw Error(k);
     if(integerParam(k)&&!Number.isInteger(v))throw Error('integer');
@@ -512,10 +512,25 @@ function pick(m,k,options){
 }
 function waveButtons(p){return '<div class="shapes">'+plots.map((d,i)=>'<button data-wave="'+shapes[i]+'" title="'+tr(shapes[i])+'" aria-label="'+tr(shapes[i])+'" aria-pressed="'+(shapes[i]===p.shape)+'"><svg viewBox="0 0 28 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="'+d+'"/></svg></button>').join('')+'</div>'}
 function stepButtons(p){return '<div class="steps">'+Array.from({length:8},(_,i)=>'<button data-step="'+i+'" aria-pressed="'+!!(p.pattern&(1<<i))+'" aria-label="'+tr('step')+' '+(i+1)+'">'+(i+1)+'</button>').join('')+'</div>'}
+function soundSelect(m,k){
+ return '<div class="pick"><select data-set="'+k+'" aria-label="'+tr(k)+'">'+soundOptions(k).map((name,i)=>
+  '<option value="'+i+'" '+(m.p[k]===i?'selected':'')+'>'+tr(name)+'</option>').join('')+'</select>'+icon('ChevronDown')+'</div>';
+}
+function voiceDials(m,columns){
+ const keys=Object.keys(types[m.type].p).filter(k=>spec[k]);
+ return '<div class="ahControls voiceDials" style="grid-template-columns:repeat('+columns+',minmax(0,1fr))">'+keys.map(k=>knob(m,k,false,undefined,['swell','pace','bedMix','detailMix','fmRatio','spread','index'].includes(k))).join('')+'</div>';
+}
 function contents(m){
  const p=m.p;
  if(musicTypes.has(m.type))return musicTypes.get(m.type).face(m);
  switch(m.type){
+ case 'noise':return '<div class="params noiseFace">'+soundSelect(m,'noiseColour')+knob(m,'level')+'</div>';
+ case 'ambience':return soundSelect(m,'environment')+voiceDials(m,4);
+ case 'noisePro':return voiceDials(m,3);
+ case 'organ':case 'fm':return voiceDials(m,4);
+ case 'bass':case 'pad':return voiceDials(m,5);
+ case 'unison':return waveButtons(p)+voiceDials(m,3);
+ case 'vinylBasic':return '<div class="ahControls tapeWear"><span>'+tr('tapeClean')+'</span>'+knob(m,'discWear',false,undefined,true)+'<span>'+tr('tapeWorn')+'</span></div>';
  case 'tape':return '<div class="ahControls tapeWear"><span>'+tr('tapeClean')+'</span>'+knob(m,'wear',false,undefined,true)+'<span>'+tr('tapeWorn')+'</span></div>';
  case 'vinyl':case 'granular':case 'verbPro':case 'tapePro':return '<div class="ahControls '+(Object.keys(p).length===6?'grainPanel':'tapePanel')+'">'+Object.keys(types[m.type].p).map(k=>knob(m,k,false,undefined,true)).join('')+'</div>';
  case 'rack':return rackFace(m);

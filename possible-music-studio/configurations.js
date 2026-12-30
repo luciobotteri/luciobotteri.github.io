@@ -38,7 +38,7 @@ function checkedSettings(m,raw){
   if(m.type==='mix')result.strips=mixStrips(m,raw.strips||{});
   result.params={};
   for(const k of Object.keys(m.p)){
-   const v=raw.params[k],choices=isChoice(k)?selectorChoices(m):parameterOptions(m.type,k);
+   const v=upgradedParameter(m.type,k)&&!Object.hasOwn(raw.params,k)?types[m.type].p[k]:raw.params[k],choices=isChoice(k)?selectorChoices(m):parameterOptions(m.type,k);
    if(choices?!choices.includes(v):!Number.isFinite(v)||integerParam(k)&&!Number.isInteger(v)||
     spec[k]&&(v<spec[k][1]||v>spec[k][2]))throw Error('parameter '+k);
    result.params[k]=v;

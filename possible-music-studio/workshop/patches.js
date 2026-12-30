@@ -9,7 +9,7 @@ function listeningPatch(type,count,voice){
  let hint='Muovi i controlli durante l’ascolto.',selectVoice=false;
  let end=main,scope,sourceLink;
  const tips={
-  out:'Watch the output meter as you change Volume. Mute to silence both channels.',
+  out:'Watch the two channels respond to the notes.',
   kick:'Turn on every other step, then add a second kick just before the loop repeats.',
   snare:'Move a backbeat one step earlier and listen for the change in emphasis.',
   hat:'Fill the row, then remove every other hit to halve the pulse.',
@@ -17,14 +17,15 @@ function listeningPatch(type,count,voice){
   tom:'Try three hits in a row followed by a long gap.',
   bell:'Space the hits further apart to hear the full ring.',
   osc:'Switch from a steady tone to a sequence. Compare the four wave shapes on the scope.',
-  unison:'Start with a fixed tone. Increase Spread until the beating becomes a wide chord.',
-  fm:'Raise Index slowly and watch new ripples appear in the waveform.',
-  bass:'Switch to a steady note to hear the low harmonics, then try the sequence.',
-  pad:'Compare the slow attack on a fixed tone with short repeated notes.',
-  organ:'Listen for the sustained harmonics. Switch to a sequence for short attacks.',
-  white:'Listen for the bright, even hiss. Compare the distribution on the spectrum.',
-  pink:'Watch how the high end rolls off compared with white noise.',
-  brown:'Listen for low rumble and watch the energy gather at the low end.',
+  unison:'Start with a fixed tone. Compare the triangle and saw waves, then increase Spread to hear the beating.',
+  fm:'Try FM ratio at 1×, 2× and 2.4×. Raise Index slowly to bring out overtones.',
+  bass:'Bring Saw down, then balance the square and sine one octave below.',
+  pad:'Set Voice 2 to 3 or 4 semitones to hear minor or major against the root.',
+  organ:'Start with 1× alone. Add 2× for the octave, then 3× and 6× for colour.',
+  noise:'Switch from white to pink to brown. Watch the upper frequencies fade on the spectrum.',
+  noisePro:'Solo one colour by turning the other two down. Narrow the band with Low cut and High cut. Raise Swell to hear the pulse.',
+  ambience:'Choose Train. Turn Bed down to isolate the wheels, then increase Pace. Try Ocean to hear the same gesture shape a wave.',
+  vinylBasic:'Turn Wear up slowly. Listen for the repeated scratch between notes.',
   filter:'Lower Cutoff to remove the high harmonics. Add resonance to emphasize the edge.',
   high:'Raise Cutoff until only the bright edge of the saw remains.',
   band:'Sweep Cutoff to isolate one narrow band, then increase resonance.',
@@ -53,8 +54,8 @@ function listeningPatch(type,count,voice){
   crush:'Reduce Bits to hear steps appear on the quiet notes.',
   compress:'Lower Threshold, then increase Ratio to pull the accents closer to the quiet hits.',
   limit:'Lower Threshold to catch the loudest hits, then adjust Release.',
-  gain:'Raise the gain and watch the waveform grow.',
-  stereo:'Listen on headphones and move the signal between the two ears.'
+  gain:'Raise gain and watch the waveform grow. On the desk, connect an LFO to Boost for tremolo.',
+  stereo:'Listen on headphones. On the desk, connect an LFO to Pan for automatic movement.'
  };
  function playNotes(m){
   selectVoice=true;
@@ -195,7 +196,7 @@ function listeningPatch(type,count,voice){
     wire(line(),main,'notes');sourceLink=project.links.at(-1);
    }
    else if(portMap(main).in){
-    const gaps=['verb','verbPro','echo','slap','granular'].includes(type);
+    const gaps=['vinyl','vinylBasic','verb','verbPro','echo','slap','granular'].includes(type);
     const sustained=['flanger','chorus','phaser','vibrato','tremolo','autopan'].includes(type);
     const src=add('osc',0,0,{shape:'sawtooth',level:48});
     if(!sustained)wire(gaps?melody(add('seq'),[60,-60,-60,67,-67,-67,-67,-67]):line(),src,'notes');
@@ -214,7 +215,7 @@ function listeningPatch(type,count,voice){
    }else if(types[type].group==='beat')hint='Tocca i passi e varia il tempo del pattern.';
  }
  if(end)output(end);
- if(end&&(sourceLink||['white','pink','brown','gain','fuzz','crush','saturate','compress','limit','tremolo'].includes(type)))
-  scope=wire(end,add(['white','pink','brown'].includes(type)?'spectrum':'scope'));
+ if(end&&(sourceLink||['noise','noisePro','ambience','gain','fuzz','crush','saturate','compress','limit','tremolo'].includes(type)))
+  scope=wire(end,add(['noise','noisePro','ambience'].includes(type)?'spectrum':'scope'));
  return {project,main,hint:tips[type]||hint,selectVoice,scope,sourceLink};
 }

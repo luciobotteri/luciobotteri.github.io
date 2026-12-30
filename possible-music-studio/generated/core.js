@@ -27,6 +27,123 @@ var PMCore = (function(exports) {
 	}
 	// core/parameters.ts
 	var ranges = {
+		whiteMix: [
+			0,
+			100,
+			"%"
+		],
+		pinkMix: [
+			0,
+			100,
+			"%"
+		],
+		brownMix: [
+			0,
+			100,
+			"%"
+		],
+		floorHz: [
+			20,
+			2e3,
+			" Hz",
+			true
+		],
+		ceilingHz: [
+			2e3,
+			2e4,
+			" Hz",
+			true
+		],
+		swell: [
+			0,
+			100,
+			"%"
+		],
+		pace: [
+			.25,
+			3,
+			"×"
+		],
+		detailMix: [
+			0,
+			100,
+			"%"
+		],
+		bedMix: [
+			0,
+			100,
+			"%"
+		],
+		discWear: [
+			0,
+			100,
+			"%"
+		],
+		fmRatio: [
+			.25,
+			8,
+			"×"
+		],
+		organ1: [
+			0,
+			100,
+			"%"
+		],
+		organ2: [
+			0,
+			100,
+			"%"
+		],
+		organ3: [
+			0,
+			100,
+			"%"
+		],
+		organ4: [
+			0,
+			100,
+			"%"
+		],
+		organ6: [
+			0,
+			100,
+			"%"
+		],
+		organ8: [
+			0,
+			100,
+			"%"
+		],
+		bassSaw: [
+			0,
+			100,
+			"%"
+		],
+		bassSquare: [
+			0,
+			100,
+			"%"
+		],
+		bassSub: [
+			0,
+			100,
+			"%"
+		],
+		intervalA: [
+			-24,
+			24,
+			" st"
+		],
+		intervalB: [
+			-24,
+			24,
+			" st"
+		],
+		intervalC: [
+			-24,
+			24,
+			" st"
+		],
 		voicePitch: [
 			60,
 			360,
@@ -376,6 +493,9 @@ var PMCore = (function(exports) {
 	freeze(channels);
 	freeze(shapes);
 	var isInteger = (key) => [
+		"intervalA",
+		"intervalB",
+		"intervalC",
 		"bits",
 		"pattern",
 		"shiftOct",
@@ -387,6 +507,21 @@ var PMCore = (function(exports) {
 			0,
 			1,
 			2
+		];
+		if (key === "noiseColour") return [
+			0,
+			1,
+			2
+		];
+		if (key === "environment") return [
+			0,
+			1,
+			2,
+			3,
+			4,
+			5,
+			6,
+			7
 		];
 		if (key === "repeatText") return [0, 1];
 		if (key === "shiftReference") return Array.from({ length: 128 }, (_, i) => i);
@@ -508,6 +643,10 @@ var PMCore = (function(exports) {
 		organ: 34,
 		bass: 28,
 		pad: 36,
+		noise: 12,
+		noisePro: 32,
+		ambience: 36,
+		vinylBasic: 18,
 		white: 12,
 		pink: 12,
 		brown: 12,

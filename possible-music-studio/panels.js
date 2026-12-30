@@ -34,6 +34,7 @@ function faceControl(r,c){
  const label='<div class="bindingLabel"><b>'+title+'</b><small>'+source+'</small></div>';
  let field;
  if(m.type==='generator')field=editButton(k==='autoLoop'?'auto':k,k==='recipe'?icon('SlidersHorizontal'):k==='autoLoop'?'↻':icon('Orbit'),tr(k),k==='autoLoop'?'aria-pressed="'+m.music.auto+'"':'');
+ else if(soundOptions(k))field=soundSelect(m,k);
  else if(k==="timbre"||k==="repeatText")field=speechChoice(m,k);
  else if(k==="shiftReference")field=referenceSelect(m);
  else if(isChoice(k))field='<select data-set="'+k+'"  aria-label="'+title+'">'+selectorChoices(m).map(v=>'<option '+(v===m.p[k]?'selected':'')+'>'+v+'</option>').join('')+'</select>';

@@ -85,7 +85,7 @@ function shopShortcuts(point){
   category('noteSources','Music',['generator','generatorLive','miniKeys']),
   category('soundEngines','AudioWaveform',['soundModule','osc','fm','unison','bass','audioInput']),
   category('sampling','Radio',['tapeDeck','sampler','samplePlayer']),
-  category('quickEffects','Waves',['filter','echo','verb','chorus','tape','vinyl']),
+  category('quickEffects','Waves',['filter','echo','verb','chorus','tape','vinylBasic']),
   null,open
  ];
 }

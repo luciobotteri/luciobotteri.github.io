@@ -88,7 +88,7 @@ workshopScene('between','Somewhere Between','Generative ambient',54,14,'Activity
 
 workshopScene('vacant','Vacant','Liminalcore',60,26,'Radio',
  'Ventilation, a wavering electrical hum and a distant announcement. The room keeps running in the gaps.',t=>{
- const air=t('Air duct',{type:'brown',params:{level:24}},50,[['band',{cutoff:460,res:2}],['tremolo',{rate:.05,depth:38}]]);
+ const air=t('Air duct',{type:'noise',params:{noiseColour:2,level:24}},50,[['band',{cutoff:460,res:2}],['tremolo',{rate:.05,depth:38}]]);
  const hum=t('Fluorescent light',{type:'osc',params:{shape:'sine',freq:110,level:12}},42,[['vibrato',{rate:.19,depth:13}]]);
  const chime=t('Last call',{program:11,div:4,line:[76,71,[66,2],[-66,8],72,71,[-71,10]]},78,[['band',{cutoff:1300,res:0}],sceneTape(48),sceneVerb(5,62)]);
  return [[chime.effects[2],'Bypass the reverb just before the next announcement.'],[air.effects[0],'Sweep the filter slowly between 250 and 900 Hz to change the ventilation noise.'],[hum.voice,'Lower the hum from 110 to 55 Hz. Try headphones at low volume.']];

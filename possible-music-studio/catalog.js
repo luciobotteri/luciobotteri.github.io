@@ -2,7 +2,7 @@
 let group='all',query='';
 // A shelf order for discovery. The registry still defines every product.
 const shopFirst=['drumMachine','seq','generator','generatorLive','soundModule','osc','audioInput','mix','miniKeys',
- 'drums','drumKit','rhythmPulse','interplay','tapeDeck','sampler','samplePlayer','filter','echo','verb','tape','vinyl'];
+ 'drums','drumKit','rhythmPulse','interplay','tapeDeck','sampler','samplePlayer','filter','echo','verb','tape','vinylBasic','ambience','noise'];
 const shopStars=new Set();
 try{
  const saved=JSON.parse(localStorage.getItem('pm.shop.stars')||'[]');
@@ -68,7 +68,7 @@ function showProducts(){
  const shop=tab==='store',term=normalize(query.trim());
  const split=shop&&group!=='all'&&!!term;
  const matches=shop?instrumentCatalog.getAll().filter(t=>t.id!=='out')
-  .filter(({id,name,description,category})=>normalize(name+' '+description+' '+category+' '+words[id][1]+(id==='soundModule'?' midi soundfont piano guitar strings sampler gm':id==='miniKeys'?' tastiera keyboard piano':'')).includes(term))
+  .filter(({id,name,description,category})=>normalize(name+' '+description+' '+category+' '+words[id][1]+(id==='noise'?' white pink brown bianco rosa marrone':id==='ambience'?' pioggia mare vento fuoco treno aereo notte temporale':id==='soundModule'?' midi soundfont piano guitar strings sampler gm':id==='miniKeys'?' tastiera keyboard piano':'')).includes(term))
   .sort((a,b)=>shopRank(a.id)-shopRank(b.id))
   .map(({id})=>({type:id,inputs:inputCount(id)})):state.items.filter(m=>m.type!=='out').sort((a,b)=>a.active-b.active);
  const items=shop&&group!=='all'?matches.filter(m=>types[m.type].group===group):matches;
@@ -78,7 +78,7 @@ function showProducts(){
   const t=types[m.type],id=m.id,cost=deskCost(price(m)),locked=lockedInstrument(m)&&!m.active;
   const badge='<span class="badge" style="--tone:'+variable(shop?t.tone:tone(m))+'">'+icon(t.ic)+'</span>';
   const trial=shop?'<button class="secondary tryProduct" data-try="'+m.type+'">'+icon('Volume2')+tr('tryInstrument')+'</button>':'';
-  if(shop&&locked)return '<article class="product proLocked" data-product="'+m.type+'"><div class="productTitle">'+badge+'<h2>'+t.label+'</h2>'+proBadge()+'</div><p>'+(m.type==='verbPro'?t.desc:tr('proTapeDescription'))+'</p>'+'<div class="buyRow">'+trial+'<button data-view-pro="tapePro">'+tr('proView')+'</button></div></article>';
+  if(shop&&locked)return '<article class="product proLocked" data-product="'+m.type+'"><div class="productTitle">'+badge+'<h2>'+t.label+'</h2>'+proBadge()+'</div><p>'+(m.type==='tapePro'?tr('proTapeDescription'):t.desc)+'</p>'+'<div class="buyRow">'+trial+'<button data-view-pro="tapePro">'+tr('proView')+'</button></div></article>';
   const grip=locked?'<span class="grip"></span>':'<span class="grip" title="'+tr('dragHere')+'">'+icon('GripVertical')+'</span>';
   if(shop)return '<article class="product" data-product="'+m.type+'"><div class="productTitle">'+grip+badge+'<h2>'+t.label+'</h2>'+starButton(t,m.type)+'</div><p>'+t.desc+'</p>'+
    '<div class="buyRow">'+(t.maxPorts?inputPicker(m.type+'Count'+suffix,m.inputs,t.maxPorts,portSide(m)):'<span class="kind">'+(studioAccess.enabled()?studioAccess.isProItem(m)?proBadge():tr('proIncluded'):tr(t.group))+'</span>')+

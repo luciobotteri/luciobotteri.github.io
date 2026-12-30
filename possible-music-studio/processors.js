@@ -128,6 +128,43 @@ function makeProcessor(ctx,item,n,gain,sources,ramp,bpm=120){
   n.custom.tempo=v=>{if(!paused)for(const rate of n.params.tempo)ramp(rate,v/120*bpm/120)};
   n.custom.pattern=bits=>gates.forEach((g,i)=>ramp(g.gain,bits&(1<<i)?1:0));return;
  }
+ if(type==='noise'||type==='noisePro'){
+  n.out=gain();bind('level',n.out.gain,pct);
+  const pro=type==='noisePro',join=ctx.createChannelMerger(2);
+  const sum=n.out;
+  for(let side=0;side<(pro?2:1);side++){
+   const mix=gain();
+   ['white','pink','brown'].forEach((colour,i)=>{
+    const src=ctx.createBufferSource(),fader=gain();
+    src.buffer=noiseBuffer(ctx,colour,item.id+side*12347+i*(pro?713:0));
+    src.loop=true;sources.push(src);src.connect(fader).connect(mix);
+    if(pro)bind(colour+'Mix',fader.gain,pct);
+    else bind('noiseColour',fader.gain,v=>v===i?1:0);
+   });
+   if(!pro){mix.connect(sum);continue}
+   for(let c=0;c<2;c++){
+    const a=gain(),convert=v=>.5+(side===c?1:-1)*v/200;
+    a.gain.value=convert(p.width);
+    (n.bindings.width??=[]).push({param:a.gain,convert});
+    mix.connect(a).connect(join,0,c);
+   }
+  }
+  if(!pro){
+   n.bindings.noiseColour=n.params.noiseColour.map((param,i)=>({param,convert:v=>v===i?1:0}));
+   return;
+  }
+  const low=ctx.createBiquadFilter(),high=ctx.createBiquadFilter(),pulse=gain(1-p.swell/200),amount=gain();
+  high.type='highpass';low.type='lowpass';bind('floorHz',high.frequency);bind('ceilingHz',low.frequency);
+  const lfo=oscillator('sine',p.rate);bind('rate',lfo.frequency);
+  amount.gain.value=p.swell/200;
+  n.bindings.swell=[{param:amount.gain,convert:v=>v/200},{param:pulse.gain,convert:v=>1-v/200}];
+  lfo.connect(amount).connect(pulse.gain);
+  join.connect(high).connect(low).connect(pulse).connect(n.out);return;
+ }
+ if(type==='ambience'){
+  n.out=gain();bind('level',n.out.gain,pct);
+  createSoundscape(ctx,item,n,gain,sources,bind);return;
+ }
  if(['pink','white','brown'].includes(type)){
   const src=ctx.createBufferSource();src.loop=true;src.buffer=noiseBuffer(ctx,type,item.id);
   n.out=gain();bind('level',n.out.gain,pct);src.connect(n.out);sources.push(src);return;
@@ -139,7 +176,9 @@ function makeProcessor(ctx,item,n,gain,sources,ramp,bpm=120){
     const o=oscillator(shape,p.freq);
     bind('freq',o.frequency);
     o.detune.value=1200*Math.log2(ratio);
-    o.connect(gain(vol)).connect(n.out);
+    const fader=gain(typeof vol==='number'?vol:1);
+    if(typeof vol==='string')bind(vol,fader.gain,pct);
+    o.connect(fader).connect(n.out);
     return o;
   };
   if(type==='fm'){
@@ -148,14 +187,22 @@ function makeProcessor(ctx,item,n,gain,sources,ramp,bpm=120){
    mod.connect(amount).connect(carrier.frequency);
    n.custom.index=v=>ramp(amount.gain,v*p.freq);
    n.after.freq=v=>ramp(amount.gain,p.index*v);
+   bind('fmRatio',mod.detune,v=>1200*Math.log2(v));
   }else if(type==='unison'){
-   for(const side of [-1,0,1])bind('spread',voice('sawtooth',1,.33).detune,v=>v*side);
-   n.bindings.spread=n.params.spread.map((param,i)=>({param,convert:v=>v*(i-1)}));
+   const stack=[-1,0,1].map(()=>voice(p.shape,1,.33));
+   n.bindings.spread=stack.map((o,i)=>{
+    o.detune.value=p.spread*(i-1);
+    return {param:o.detune,convert:v=>v*(i-1)};
+   });
+   n.custom.shape=value=>{for(const o of stack)o.type=value};
   }else if(type==='organ'){
-   [1,2,3,4,6,8].forEach((r,i)=>voice('sine',r,[.46,.21,.17,.08,.05,.03][i]));
+   for(const r of [1,2,3,4,6,8])voice('sine',r,'organ'+r);
   }else if(type==='bass'){
-   voice('square',.5,.4);voice('sawtooth',1,.32);voice('sine',.5,.28);
-  }else for(const semitone of [0,5,7,12])voice('triangle',2**(semitone/12),.25);
+   voice('square',.5,'bassSquare');voice('sawtooth',1,'bassSaw');voice('sine',.5,'bassSub');
+  }else{
+   voice('triangle',1,.25);
+   for(const k of ['intervalA','intervalB','intervalC'])bind(k,voice('triangle',1,.25).detune,v=>100*v);
+  }
   return;
  }
  const input=n.ins.in=gain(),output=n.out=gain();
@@ -189,7 +236,7 @@ function makeProcessor(ctx,item,n,gain,sources,ramp,bpm=120){
   wet.gain.value=pct(p.wet);
   n.bindings.wet=[{param:dry.gain,convert:v=>1-pct(v)},{param:wet.gain,convert:pct}];
  }
- if(['vinyl','granular','verbPro'].includes(type)){
+ if(['vinylBasic','vinyl','granular','verbPro'].includes(type)){
   makeTexture(ctx,item,n,gain,sources,input,wet);return;
  }
  if(type==='verb'){
@@ -310,7 +357,11 @@ function makeTape(ctx,item,n,gain,sources,input,output){
 // Native audio nodes run independently of pointer events and animation frames.
 function makeTexture(ctx,item,n,gain,sources,input,wet){
  const random=randomSource(2713+item.id);
+ const vinylScale={dust:1,scratch:.45,rumble:.62,warp:.54,groove:.8};
  function bind(key,param,convert){
+  if(item.type==='vinylBasic'&&Object.hasOwn(vinylScale,key)){
+   const fn=convert,scale=vinylScale[key];key='discWear';convert=v=>fn(v*scale);
+  }
   param.value=convert(item.p[key]);
   (n.bindings[key]??=[]).push({param,convert});
  }
@@ -323,9 +374,11 @@ function makeTexture(ctx,item,n,gain,sources,input,wet){
   o.frequency.value=hz;o.connect(depth).connect(param);sources.push(o);
   bind(key,depth.gain,v=>v*amount/100);
  }
- if(item.type==='vinyl'){
+ if(item.type==='vinyl'||item.type==='vinylBasic'){
   const delay=ctx.createDelay(.04),shelf=ctx.createBiquadFilter();
-  delay.delayTime.value=.008;modulate(1/1.8,'warp',.004,delay.delayTime);
+  if(item.type==='vinylBasic')bind('discWear',delay.delayTime,v=>v*.00008);
+  else delay.delayTime.value=.008;
+  modulate(1/1.8,'warp',.004,delay.delayTime);
   shelf.type='highshelf';shelf.frequency.value=2800;bind('groove',shelf.gain,v=>-.19*v);
   input.connect(delay).connect(shelf).connect(wet);
   // One periodic defect and independent irregular contact noise.
@@ -404,4 +457,92 @@ function makeTexture(ctx,item,n,gain,sources,input,wet){
   return guard;
  });
  n.dispose=()=>lines.forEach(guard=>guard.disconnect());
+}
+
+// Continuous carriers, filtered noise and synthetic control voltages.
+// Pace affects the envelopes only. The pitch of the engines stays independent.
+function createSoundscape(ctx,item,n,gain,sources,bind){
+ const rnd=randomSource(923+item.id);
+ const bed=gain(),detail=gain();
+ for(const [bus,key] of [[bed,'bedMix'],[detail,'detailMix']]){
+  bind(key,bus.gain,v=>v/100);bus.connect(n.out);
+ }
+ function loop(data,rate){
+  const src=ctx.createBufferSource();
+  src.buffer=ctx.createBuffer(1,data.length,rate);src.buffer.copyToChannel(data,0);
+  src.loop=true;sources.push(src);return src;
+ }
+ function noise(seconds){
+  return loop(Float32Array.from({length:seconds*24000},rnd),24000);
+ }
+ function tone(hz){
+  const o=ctx.createOscillator();o.frequency.value=hz;sources.push(o);return o;
+ }
+ function filter(src,hz,q=1,type='bandpass'){
+  const f=ctx.createBiquadFilter();f.type=type;f.frequency.value=hz;f.Q.value=q;
+  return src.connect(f);
+ }
+ const air=noise(5),grit=noise(7),slow=noise(11);
+ const low=filter(slow,180,.7,'lowpass');
+ const swells=(hz,depth)=>t=>1-depth/2+depth/2*Math.sin(2*Math.PI*hz*t);
+ function events(seconds,count,decay){
+  // Sparse independent impulses with exponential tails, at control rate.
+  const a=new Float32Array(seconds*2048);
+  for(let j=0;j<count;j++){
+   const start=Math.floor((rnd()+1)*.5*a.length),amp=.2+.8*rnd()**2;
+   for(let i=0;i<decay*2048*6;i++)a[(start+i)%a.length]+=amp*Math.exp(-i/(decay*2048));
+  }
+  return t=>a[Math.floor(t*2048)%a.length];
+ }
+ function layer(scene,source,bus,level,env,seconds=8,pan=0){
+  const gate=gain(),a=gain(level);
+  const convert=v=>v===scene?level:0;
+  a.gain.value=convert(item.p.environment);
+  (n.bindings.environment??=[]).push({param:a.gain,convert});
+  source.connect(gate).connect(a);
+  if(pan){const side=ctx.createStereoPanner();side.pan.value=pan;a.connect(side).connect(bus)}
+  else a.connect(bus);
+  if(!env)return;
+  gate.gain.value=0;
+  // 4x oversampling of control signals keeps Web Audio's minimum rate.
+  const data=Float32Array.from({length:seconds*2048},(_,i)=>env(i/2048));
+  const lfo=loop(data,8192);
+  bind('pace',lfo.playbackRate,v=>v/4);lfo.connect(gate.gain);
+ }
+ // Rain on two surfaces, surf with an aerated crest, and a crackling fire.
+ layer(0,filter(air,2200,.5),bed,.58,swells(.125,.25));
+ layer(0,filter(grit,3700,3),detail,1.3,events(9,280,.022),9,-.6);
+ layer(0,filter(slow,1020,6),detail,2,events(11,154,.038),11,.62);
+ const tide=swells(.125,.94);
+ layer(1,filter(grit,325,.65),bed,1.9,tide);
+ layer(1,filter(air,2600,.45),detail,.78,t=>tide(t-.84)**3,8,.35);
+ layer(1,low,bed,1.4,swells(1/13,.84),13,-.34);
+ layer(2,filter(grit,410,.42),bed,.87,swells(.625,.38));
+ layer(2,filter(air,4100,1.8),detail,1.55,events(7,102,.006),7,.35);
+ layer(2,low,detail,3,events(11,46,.045),11,-.38);
+ // Wind and a narrow whistle. Rails repeat in pairs over wheel rumble.
+ layer(3,filter(air,500,.64),bed,1.4,swells(1/9,.92),9);
+ layer(3,filter(grit,795,25),detail,2.1,swells(1/7,.96),7,-.46);
+ layer(3,filter(slow,420,18),detail,2.6,swells(1/11,.92),11,.48);
+ layer(4,low,bed,2.8,swells(2,.21));
+ layer(4,tone(68),bed,.08);
+ for(const [offset,hz] of [[0,480],[.13,850]]){
+  layer(4,filter(grit,hz,1),detail,2.8,t=>Math.exp(-((t+.6-offset)%.6)*27),6,offset ? .45:-.45);
+ }
+ // Engine harmonics and the slow beating of two slightly different turbines.
+ layer(5,low,bed,2.5);
+ layer(5,filter(air,1450,.56),bed,.32);
+ for(const hz of [86,87,172,510,1020])layer(5,tone(hz),detail,hz<200?.07:.021,swells(.125,.52),8,hz===87?.5:-.2);
+ // A distant thunder roll, then independent clusters of chirps.
+ layer(6,filter(air,1950,.65),bed,.36,swells(.125,.65));
+ const thunder=t=>Math.exp(-(t%12)*.77);
+ layer(6,low,detail,4,t=>thunder(t)+.54*thunder(t+11.41)+.45*thunder(t+10.64),12);
+ layer(6,filter(slow,560,.6),detail,1.4,t=>thunder(t)**7,12);
+ layer(7,filter(grit,1800,.9),bed,.16,swells(.125,.5));
+ for(const [hz,period,pan] of [[3680,.8,-.52],[4450,1.25,.58]]){
+  layer(7,tone(hz),detail,.09,t=>{
+   const f=(t%period)/period;
+   return f<.4?Math.sin(10*Math.PI*f)**4*Math.sin(2.5*Math.PI*f):0;
+  },period*8,pan);
+ }
 }

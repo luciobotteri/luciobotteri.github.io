@@ -129,6 +129,7 @@ const momentsPanel=(()=>{
    '<select aria-label="'+tr('autoKind')+'" data-change="kind" '+(siblings.length>1||!max?'disabled':'')+'>'+
     option('set',tr('autoSet'),!a.duration)+option('ramp',tr('autoRamp'),a.duration)+'</select>';
   function choiceText(v){
+   if(soundOptions(k))return tr(soundOptions(k)[v]);
    if(k==='mode')return modeLabel(v);
    if(k==='loop')return String.fromCharCode(65+v);
    if(k==='shiftReference')return pitchName(v);

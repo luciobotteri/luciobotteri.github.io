@@ -19,7 +19,7 @@ function deskAction(m,key){
  const [label,min,max,unit]=spec[key]||[];
  const choices=isChoice(key)?selectorChoices(m):parameterOptions(m.type,key);
  const gesture=(types[m.type].gestureControls||[]).includes(key);
- if(choices)return {choices,timed:true,gesture:key!=='shape'};
+ if(choices)return {choices,timed:true,gesture:key!=='shape'||gesture};
  if(key==='pattern')return {min:0,max:255,integer:true,unit:'',timed:true,gesture:true,discrete:true};
  if(label)return {min,max,unit,integer:integerParam(key),timed:true,gesture,discrete:gesture&&integerParam(key)};
 }

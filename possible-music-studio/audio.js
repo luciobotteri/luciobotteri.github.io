@@ -1,7 +1,7 @@
 'use strict';
 // A single signal graph serves both the silent preview and the running studio.
 
-const modulation = {mouth:100,freq: 1000, level: 1, cutoff: 6000, volume: 1};
+const modulation = {boost:1,pan:1,mouth:100,freq: 1000, level: 1, cutoff: 6000, volume: 1};
 // The output chain and the transport belong to the running session.
 function audioHost(ctx,state,offline,offset,muted=false,volume=32){
   const clock=timeline(ctx,state,offline,offset);
@@ -147,7 +147,7 @@ function circuit(ctx,state,offline=false,offset=0,manual=false,options={}){
     }
     for(const n of added){
       if(manual&&n.gate&&!n.route&&!carriers.has(n))n.gate.gain.value=0;
-      if(manual&&(patterns[n.item.type]||['white','pink','brown','lfo','smooth'].includes(n.item.type)))n.custom.mode('mute');
+      if(manual&&(patterns[n.item.type]||['noise','noisePro','ambience','white','pink','brown','lfo','smooth'].includes(n.item.type)))n.custom.mode('mute');
       n.start();
     }
     clock.resuming=false;

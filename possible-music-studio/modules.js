@@ -97,13 +97,31 @@ module('outputTrim','utility','Volume2',{volume:32},{w:355,h:150,ports:{in:[0,54
 Object.defineProperty(types,'outputTrim',{enumerable:false});
 module('out','utility','Volume2',{},{mute:false,w:300,h:130,ports:{in:[0,65]}});
 module('lfo','source','Waves',{rate:.5,level:80,shape:'sine'},{group:'modulators',h:204});
-module('unison','source','AudioLines',{freq:165,spread:14});
-module('fm','source','Radio',{freq:220,index:3},{gestureControls:['freq','index']});
-module('organ','source','KeyboardMusic',{freq:262,level:60});
-module('bass','source','Guitar',{freq:110,level:65});
-module('pad','source','Music',{freq:147,level:64});
+module('unison','source','AudioLines',{freq:165,spread:14,shape:'sawtooth',level:55},{gestureControls:['shape'],w:366,h:240});
+module('fm','source','Radio',{freq:220,index:3,fmRatio:2,level:55},{w:432,h:182,gestureControls:['freq','index','fmRatio']});
+module('organ','source','KeyboardMusic',{freq:262,organ1:46,organ2:21,organ3:17,organ4:8,organ6:5,organ8:3,level:60},{w:430,h:302});
+module('bass','source','Guitar',{freq:110,bassSaw:32,bassSquare:40,bassSub:28,level:65},{w:490,h:184});
+module('pad','source','Music',{freq:147,intervalA:5,intervalB:7,intervalC:12,level:64},{w:490,h:184});
 for(const t of ['osc','unison','fm','organ','bass','pad'])types[t].ports.notes=[0,57];
-for(const t of ['white','pink','brown'])module(t,'source','ChartNoAxesColumn',{level:35});
+// Old files and rack presets retain their exact noise generators.
+for(const t of ['white','pink','brown']){
+ module(t,'source','ChartNoAxesColumn',{level:35});
+ Object.defineProperty(types,t,{enumerable:false});
+}
+const sceneNames=['rainScene','seaScene','fireScene','windScene','trainScene','jetScene','stormScene','nightScene'];
+function soundOptions(key){
+ if(key==='environment')return sceneNames;
+ if(key==='noiseColour')return ['white','pink','brown'];
+}
+// Only parameters added after the original instruments shipped have implicit defaults.
+function upgradedParameter(type,key){
+ return ({unison:['level','shape'],bass:['bassSaw','bassSquare','bassSub'],organ:['organ1','organ2','organ3','organ4','organ6','organ8'],
+  fm:['level','fmRatio'],pad:['intervalA','intervalB','intervalC']})[type]?.includes(key);
+}
+module('noise','source','ChartNoAxesColumn',{noiseColour:0,level:35},{w:320,h:174});
+module('noisePro','source','ChartNoAxesColumn',{whiteMix:16,pinkMix:60,brownMix:24,width:65,floorHz:40,ceilingHz:13500,rate:.3,swell:18,level:45},{w:370,h:416});
+module('ambience','source','Waves',{environment:0,bedMix:68,detailMix:65,pace:1,level:55},{w:410,h:244});
+module('vinylBasic','fx','Disc',{discWear:40},{bypass:true,w:280,h:182});
 for(const [t,bits] of Object.entries(patterns))module(t,'beat',t==='arp'?'ListMusic':t==='hat'?'Disc':'Drum',{tempo:120,level:60,pattern:bits},{gestureControls:['tempo'],group:t==='arp'?'noteTools':'beat',h:216,w:335});
 // Keep decoding existing audio patches without offering this retired loop.
 Object.defineProperty(types,'arp',{enumerable:false});
@@ -125,8 +143,8 @@ module('fuzz','fx','Zap',{drive:60,wet:55},{gestureControls:['drive'],bypass:tru
 module('crush','fx','Grid2x2',{bits:5,wet:82},{gestureControls:['bits'],bypass:true});
 module('compress','utility','SlidersHorizontal',{threshold:-22,ratio:4},{bypass:true});
 module('limit','utility','Gauge',{threshold:-8,release:120},{bypass:true});
-module('gain','utility','Volume2',{boost:3},{bypass:true});
-module('stereo','utility','Headphones',{pan:0},{bypass:true});
+module('gain','utility','Volume2',{boost:3},{bypass:true,ports:{in:[0,45],boost:[0,81],send:[100,50]}});
+module('stereo','utility','Headphones',{pan:0},{bypass:true,ports:{in:[0,45],pan:[0,81],send:[100,50]}});
 module('invert','utility','FlipVertical2',{level:100},{bypass:true});
 module('spectrum','utility','ChartColumn',{scale:1},{w:355,h:266,ports:{in:[0,52]}});
 function relabel(){
