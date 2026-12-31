@@ -65,9 +65,12 @@ function inputSlot(m,port){
 }
 function validateEdges(items,links){
  const modules=new Map(items.map(m=>[m.id,m]));
- const incoming=new Set(),degree=new Map(items.map(m=>[m.id,0])),next=new Map();
+ const cables=new Set(),incoming=new Set(),degree=new Map(items.map(m=>[m.id,0])),next=new Map();
  for(const l of links){
   if(!compatible(modules.get(l.from),l.source||'send',modules.get(l.to),l.port))throw Error('wrongSignal');
+  const identity=JSON.stringify([l.from,l.source||'send',l.to,l.port]);
+  if(cables.has(identity))throw Error('duplicateCable');
+  cables.add(identity);
   if(exclusiveInput(l.port)){
    const key=l.to+':'+inputSlot(modules.get(l.to),l.port);
    if(incoming.has(key))throw Error('input');incoming.add(key);

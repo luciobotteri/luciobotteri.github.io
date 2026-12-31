@@ -129,7 +129,6 @@ const deskHistory=(()=>{
     if(m.type==='miniKeys'&&!m.music.holdKeys)releaseKeyboard(m,true);
     if(m.type==='soundModule')for(const k of ['bank','program'])if(old.music[k]!==m.music[k])sound.update(m.id,k,m.music[k]);
    }
-   for(const l of state.links)if(l.depth!=null&&base.links.find(o=>o.id===l.id)?.depth!==l.depth)sound.update(l.id,'depth',l.depth);
   }
   base=structuredClone(model());refresh();transportView();sessionStore.saveCurrent();display();roll?.refresh();
  }

@@ -22,6 +22,9 @@ function audioHost(ctx,state,offline,offset,muted=false,volume=32){
   }
   return {clock,gain,ramp,bus,silent,master,level,stop};
 }
+function modDepth(link){
+  return Number.isFinite(link.depth)?clamp(link.depth,-100,100):50;
+}
 function cablePath(link,nodes){
   if(PMCore.portSignal(link.port)!=='audio')return;
   const source=nodes.get(link.from),to=nodes.get(link.to);
@@ -43,7 +46,7 @@ function audioPaths(enabled,links,nodes,bus){
 }
 function audioCables(ctx,host){
   const {gain,ramp}=host,edges=new Map(),retiring=new Set();
-  const level=p=>p.key?modulation[p.key]*(p.link.depth??50)/100:1;
+  const level=p=>p.key?modulation[p.key]*modDepth(p.link)/100:1;
   function detach(edge){
     // Disconnect this exact gain, never the source's other branches.
     edge.from.disconnect(edge.amp);edge.amp.disconnect();
@@ -67,14 +70,17 @@ function audioCables(ctx,host){
     const {id,from,targets}=path;
     const old=edges.get(id);
     if(old&&old.from===from&&old.targets.length===targets.length&&
-       targets.every((t,i)=>t===old.targets[i]))return;
+       targets.every((t,i)=>t===old.targets[i])){
+      if(old.key&&old.amount!==modDepth(path.link))depth(id,modDepth(path.link));
+      return;
+    }
     const amp=gain(initial?level(path):0);
     from.connect(amp);for(const target of targets)amp.connect(target);
     // Connect first, then schedule both sides on the same audio frame.
     const time=ctx.currentTime;
     if(old)remove(id,time);
     if(!initial)fade(amp.gain,level(path),time);
-    edges.set(id,{...path,amp});
+    edges.set(id,{...path,amp,amount:path.key?modDepth(path.link):null});
   }
   function reconcile(paths,initial,feed){
     // Prime the processor at unity before crossfading its output against the
@@ -90,6 +96,7 @@ function audioCables(ctx,host){
   function depth(id,value){
     const edge=edges.get(id);
     if(edge?.key){
+      edge.amount=value;
       const param=edge.amp.gain;
       param.cancelScheduledValues(ctx.currentTime);
       ramp(param,modulation[edge.key]*value/100);

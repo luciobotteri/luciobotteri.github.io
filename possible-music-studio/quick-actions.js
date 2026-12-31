@@ -34,7 +34,7 @@ function inspectPort({m,k}){
  const kind=modKey(k)?'modulation':signal(m,k);
  const hint=kind==='notes'&&!out&&compatible(m,'trig0',m,k)?'triggerNotes':kind;
  const title=moduleName(m)+' · '+portLabel(m,k);
- const describe=l=>moduleName(byId(out?l.to:l.from))+' · '+portLabel(byId(out?l.to:l.from),out?l.port:l.source||'send');
+ const describe=l=>moduleName(byId(out?l.to:l.from))+' · '+portLabel(byId(out?l.to:l.from),out?l.port:l.source||'send')+receiverText(l);
  const mix=mixerOption(m,k,wires);
  const busy=!out&&occupiedInput(m,k,state.links);
  dialog(title,'<p><b>'+tr(out?'socketOutput':'socketInput')+'</b> · '+tr('socket_'+(['nextIn','transposeIn'].includes(k)?k:hint))+'</p>'+

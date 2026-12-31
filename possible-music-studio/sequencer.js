@@ -201,12 +201,10 @@ function noteTargets(m,receiver){
  if(receiver&&receiver!==m.id)return noteTargets(firstOf(m),receiver);
  return noteChildren(m).flatMap(child=>noteTargets(child));
 }
-// Preserve the reference even if the first voice in a chord is retuned.
-// Older patches use the frequency that was current when they were opened.
-function tuneCable(link,target,reference){
- if(link.port!=='notes'||link.source?.startsWith('trig'))return;
- const hz=noteTargets(target,link.noteReceiver).find(m=>m.p.freq)?.p.freq;
- if(hz)link.tuningHz=Number.isFinite(reference)&&reference>=spec.freq[1]&&reference<=spec.freq[2]?reference:hz;
+// A Note cable carries pitch. The model defines the neutral knob position.
+function tunedFrequency(item,note,hz,sampleRate){
+ const reference=types[item.type].noteReference;
+ return Math.min(sampleRate*.46,note==null?hz:pitchHz(note)*(hz/reference));
 }
 function musicRoutes(items,links){
  const steps=new Map(),direct=new Map();
@@ -263,8 +261,7 @@ function musicRoutes(items,links){
   }
   if(l.port==='transposeIn'){controls.set(startLeaf(to),{from,key,switches});continue}
   const targets=noteTargets(to,l.noteReceiver);
-  const base=l.tuningHz??targets.find(t=>t.p.freq)?.p.freq;
-  for(const m of targets)incoming.set(m,{from,key,base,switches});
+  for(const m of targets)incoming.set(m,{from,key,switches});
  }
  // Resolve each exclusive note input back to its source, independent of cable order.
  for(const [m,edge] of [...controls,...incoming]){
@@ -279,7 +276,7 @@ function musicRoutes(items,links){
    ({key,from}=previous);
   }
   if(!notes.has(key))notes.set(key,[]);
-  notes.get(key).push({m,base:edge.base,shifts,switches});
+  notes.get(key).push({m,shifts,switches});
  }
  return {steps,direct,notes,pulses,recipes,muted};
 }

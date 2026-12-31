@@ -43,7 +43,7 @@ function initial(){
   const y=i*434,osc=project.items[i];
   const generator=make(project.next++,'generator',i+1,-930,y,-906,y);
   const seq=make(project.next++,'seq',i+1,-495,y,-484,y);
-  osc.y=y+38;
+  osc.y=y+38;osc.p.freq=types.osc.noteReference;
   // Complementary registers keep the two voices distinct at concert tuning.
   const device=generator.music,clip=bankLoop(seq);
   if(i){device.recipe=bassRecipe();device.presetName='Mattino basso'}
@@ -51,7 +51,6 @@ function initial(){
   clip.notes=generateOutput(device).map(n=>({...n,locked:false}));
   clip.recipe=structuredClone(device.recipe);
   const notes={id:project.next++,from:seq.id,to:osc.id,port:'notes'};
-  tuneCable(notes,osc);
   project.items.push(generator,seq);
   project.links.push({id:project.next++,from:generator.id,to:seq.id,port:'phrases'},notes);
  }
@@ -86,6 +85,7 @@ function singleOutput(raw){
  return {...raw,next:next+taps.length,items,links:[...raw.links,...taps.map(from=>({id:next++,from,to:output.id,port:'in'}))]};
 }
 function readPatch(raw){
+ if(raw?.savedWith!==undefined&&raw.savedWith?.schema!==studioBuild.schema)throw Error('sessionFormat');
  // Rebuild only supported fields. A synced patch is data, never UI markup.
  const ids=new Set();
  const unique=id=>{
@@ -146,8 +146,7 @@ function readPatch(raw){
      if(target.id===l.noteReceiver){edge.noteReceiver=target.id;break}
     }
    }
-   tuneCable(edge,map.get(l.to),l.tuningHz);
-   if(Number.isFinite(l.depth))edge.depth=clamp(l.depth,-100,100);
+   if(modKey(port))edge.depth=modDepth(l);
    return edge;
   });
   validateEdges(items,links);
@@ -163,6 +162,7 @@ function readPatch(raw){
  if(!Number.isSafeInteger(raw?.cash)||raw.cash<0||!Number.isSafeInteger(raw.next)||raw.next<=0)throw Error('state');
  raw=singleOutput(upgradeKitLinks(upgradeDrums(raw)));
  const result={bpm:readInt(raw.bpm??120,1,300),cash:raw.cash,next:raw.next,...decode(raw,0)};
+ if(raw.savedWith)result.savedWith=raw.savedWith;
  if(raw.controls)result.controls=controllers.read(raw.controls);
  readMedia(raw,result);
  if(raw.automation!==undefined){
@@ -407,7 +407,6 @@ function insertionPlan(m,link){
  const last={...link,from:m.id};
  delete last.source;
  if(outputs[0]!=='send')last.source=outputs[0];
- tuneCable(first,m);
  try{validateEdges(m.active?active():[...active(),m],[...state.links.filter(l=>l!==link),first,last])}
  catch{return}
  return {first,last};
@@ -502,11 +501,17 @@ function stripButtons(m,k){
   return '<button data-strip="'+mode+'.'+k+'" aria-label="'+label+'" title="'+label+'" aria-pressed="'+!!m.strips?.[k]?.[mode]+'">'+(mode==='mute'?'M':'S')+'</button>';
  }).join('')+'</span>';
 }
+function pitchHint(m,k){
+ const reference=k==='freq'&&types[m.type].noteReference;
+ if(!reference)return '';
+ const cents=Math.round(1200*Math.log2(m.p.freq/reference)*10)/10;
+ return tr('noteOffset',reference,(cents>0?'+':'')+number(cents));
+}
 function knob(m,k,rail=false,caption,help=false){
  const [native,min,max]=spec[k],label=caption||native,v=m.p[k],str=value(m,k);
  const locked=lockedInstrument(m);
  const slider='<div role="slider" '+(locked?'aria-disabled="true"':'tabindex="0"')+' aria-label="'+label+' · '+moduleName(m)+'" aria-valuemin="'+min+'" aria-valuemax="'+max+'" aria-valuenow="'+v+'" aria-valuetext="'+str+'" data-key="'+k+'" class="'+(rail?'fader':'dial')+'" style="--arc:'+ratio(k,v)*280+'deg;--amt:'+v+'%"><i></i></div>';
- const val='<button class="num" '+(locked?'disabled ':'')+'data-edit="'+k+'" title="'+tr("edit")+" "+label+'">'+str+'</button>';
+ const val='<button class="num" '+(locked?'disabled ':'')+'data-edit="'+k+'" title="'+tr("edit")+" "+label+(pitchHint(m,k)?' · '+pitchHint(m,k):'')+'">'+str+'</button>';
  if(caption)return '<div class="bindingDial">'+val+slider+'</div>';
  const title=help?'<span>'+label+termHelp(k)+'</span>':k==='freq'?tr('short'):label;
  return rail?'<div class="channel" style="--tone:'+variable(k==='a'?'blue':'orange')+'"><b>'+k.toUpperCase()+'</b>'+slider+val+stripButtons(m,k)+'</div>':
@@ -772,7 +777,6 @@ $field.onwheel=e=>{
  zoom(scene.z*Math.exp(-e.deltaY*.0018),e.clientX-rect.left,e.clientY-rect.top);
 };
 function resize(){
- 
  if(!$('#desk').hidden)fit();
 }
 window.addEventListener('resize',resize);
@@ -780,15 +784,13 @@ function endpoint(j){return {m:byId(j.dataset.owner||j.closest('.unit').dataset.
 // A hint and a completed gesture must agree. Never redirect a plug.
 function connectionIssue(a,b){
  if(!compatible(a.m,a.k,b.m,b.k))return 'wrongSignal';
- const from=a.m.id,to=b.m.id,port=b.k;
- if(occupiedInput(b.m,port,state.links))return 'occupied';
- const seen=new Set();
- function cycle(id){
-  if(id===from)return true;
-  if(seen.has(id))return false;
-  seen.add(id);return state.links.some(l=>l.from===id&&cycle(l.to));
+ try{
+  validateEdges(active(),[...state.links,{from:a.m.id,source:a.k,to:b.m.id,port:b.k}]);
+ }catch(error){
+  if(error.message==='input'||error.message==='duplicateCable')return 'occupied';
+  if(error.message==='cycle'||error.message==='wrongSignal')return error.message;
+  throw error;
  }
- if(cycle(to))return 'cycle';
 }
 function choose(j){
  selected?.el.classList.remove('selected');selected=j;
@@ -809,9 +811,9 @@ function connect(a,b){
  const issue=connectionIssue(a,b);
  studioMetrics.cable(a,b,issue);
  if(issue)return notice(tr(issue));
- const item={id:state.next++,from,to,port,depth:modKey(port)==='freq'?2:50};
+ const item={id:state.next++,from,to,port};
+ if(modKey(port))item.depth=modKey(port)==='freq'?2:50;
  if(a.k!=='send')item.source=a.k;
- tuneCable(item,b.m);
  state.links.push(item);sound.cable(item,true);save();refresh();
  if(modKey(port))editLink(item);
  else notice(tr('connected'),1400);
@@ -823,11 +825,16 @@ function pickJack(j){
  else if(selected)connect(selected,next);
  else inspectPort(next);
 }
+function receiverText(l){
+ const rack=l.port==='notes'&&byId(l.to);
+ if(rack?.type!=='rack')return '';
+ return ' → '+noteTargets(rack,l.noteReceiver).map(m=>moduleName(m)).join(', ');
+}
 function linkText(l){
  const from=byId(l.from),to=byId(l.to);
  const channel=l.source&&l.source!=='send'?' · '+portLabel(from,l.source):'';
  const input=l.port==='fire'&&channel?'':' · '+portLabel(to,l.port);
- return moduleName(from)+channel+' → '+moduleName(to)+input;
+ return moduleName(from)+channel+' → '+moduleName(to)+input+receiverText(l);
 }
 function dialog(title,body){
  choose(null);
@@ -901,13 +908,14 @@ function edit(m,k){
  if(lockedInstrument(m)||!momentsPanel.canTake(m,k))return;
  const recording=momentsPanel.armed;
  const [label,a,b,unit]=spec[k];
- const form=liveForm(label,'<label class="pmWide" for="value">'+number(a)+' – '+number(b)+unit+
+ const form=liveForm(label,'<label class="pmWide" for="value">'+number(a)+' – '+number(b)+unit+(pitchHint(m,k)?'<small id="pitchHint">'+pitchHint(m,k)+'</small>':'')+
   '<input id="value" type="text" inputmode="decimal" autocomplete="off" required value="'+number(m.p[k])+'"></label>',()=>{
    const n=Number(input.value.trim().normalize('NFKC').replace(',','.'));
    if(!input.value.trim()||!Number.isFinite(n)||n<a||n>b||integerParam(k)&&!Number.isInteger(n)){
     input.setCustomValidity(tr('range',number(a),number(b)));return;
    }
-   setParam(m,k,Math.round(n*100)/100);if(!recording)save();
+   setParam(m,k,Math.round(n*100)/100);if($('#pitchHint'))$('#pitchHint').textContent=pitchHint(m,k);
+   if(!recording)save();
   });
  const input=form.querySelector('#value');input.select();
  if(recording)modal.addEventListener('close',()=>{
@@ -938,7 +946,8 @@ $('#settings').onclick=()=>{
  '<button class="secondary" id="settingsPower">'+tr(sound.powered?'turnOffDesk':'turnOnDesk')+'</button>'+
  '<label class="checkRow"><input id="startPowered" type="checkbox"> '+tr('startPowered')+'</label>'+
  '<label class="checkRow"><input id="keepAwake" type="checkbox" aria-describedby="awakeStatus"> '+tr('keepAwake')+'</label><small id="awakeStatus" role="status"></small><label class="checkRow"><input id="pushLive" type="checkbox"> '+tr('pushLive')+'</label><p>'+tr('dragHelp')+'</p>'+
- '<label class="checkRow"><input id="warnCabinet" type="checkbox"> '+tr('showWarning')+'</label>'+studioMetrics.option()+installHelp()+'<div class="actions"><button class="primary" data-close>'+tr('close')+'</button></div>');
+ '<label class="checkRow"><input id="warnCabinet" type="checkbox"> '+tr('showWarning')+'</label>'+studioMetrics.option()+installHelp()+'<small id="buildInfo"></small><div class="actions"><button class="primary" data-close>'+tr('close')+'</button></div>');
+ $('#buildInfo').textContent=buildLabel(studioBuild,true);
  $('#controllerSetup').onclick=hardware.setup;
  studioMetrics.bind();
  $('#lang').onchange=e=>{

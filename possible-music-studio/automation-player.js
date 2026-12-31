@@ -102,8 +102,7 @@ function automationPlayer(ctx,grid,project,nodes,music,transport={running:true,b
   }
   if(k==='freq'&&n.route){
    n.autoPitch=(param,note,time,end)=>{
-    const ratio=note==null?1:pitchHz(note)/n.route.base;
-    schedule(part,{param,convert:v=>Math.min(ctx.sampleRate*.46,v*ratio)},time,end);
+    schedule(part,{param,convert:v=>tunedFrequency(n.item,note,v,ctx.sampleRate)},time,end);
    };
    music.retune(n);
   }else{

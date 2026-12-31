@@ -60,8 +60,7 @@ function musicRouter(ctx,nodes,clock){
   }
  }
  function pitch(n,note){
-  const hz=n.item.p.freq;
-  return Math.min(ctx.sampleRate*.46,note==null?hz:pitchHz(note)*hz/n.route.base);
+  return tunedFrequency(n.item,note,n.item.p.freq,ctx.sampleRate);
  }
  // Snapshot per destination, including when a queued event is replayed.
  function shifted(n,event){
@@ -376,9 +375,9 @@ function musicRouter(ctx,nodes,clock){
   const drivers=new Map();
   for(const [key,targets] of routes.notes){
    const source=nodes.get(Number(key.split(':')[0]))?.item;
-   for(const t of targets)drivers.set(t.m.id,{key,base:t.base,shifts:t.shifts,switches:t.switches,muted:routes.muted(source)});
+   for(const t of targets)drivers.set(t.m.id,{key,shifts:t.shifts,switches:t.switches,muted:routes.muted(source)});
   }
-  const changedNodes=new Set();
+  const changedNodes=new Set(),retimed=new Set();
   for(const [id,n] of nodes){
    if(n.fire){
     const route=routes.pulses.get(id);
@@ -400,9 +399,14 @@ function musicRouter(ctx,nodes,clock){
     route.since=wait?ctx.currentTime:changed.length?-Infinity:old?.since??-Infinity;
     route.afterKey=wait?keySerial:changed.length?0:old?.afterKey??0;
    }
-   if(!reset&&(!tempo||n.item.type==='noteShift')&&!changed.length&&route?.key===old?.key&&route?.muted===old?.muted){
+   // A tempo edit moves deadlines in beats. Physical keys (including
+   // monitor and allocator outputs) end only when their owner releases them.
+   const retime=tempo&&route&&n.item.type!=='noteShift'&&pendingAt(route.key).some(e=>!e.releases);
+   if(!reset&&!retime&&!changed.length&&route?.key===old?.key&&route?.muted===old?.muted){
     n.route=route;continue;
    }
+   if(retime&&!reset&&!changed.length&&route.key===old?.key&&route.muted===old.muted)
+    retimed.add(n);
    changedNodes.add(n);
    n.route=route;
   }
@@ -432,10 +436,13 @@ function musicRouter(ctx,nodes,clock){
    for(const ev of pendingAt(route.key)){
     if(ev.end<=ctx.currentTime||(ev.releases?ev.serial<=route.afterKey:ev.time<route.since))continue;
     ev.releases?.get(n)?.();ev.releases?.delete(n);
-    ev.transposed?.delete(n);dispatch(n,ev);
+    if(!retimed.has(n))ev.transposed?.delete(n);
+    else if(ev.transposed?.get(n))Object.assign(ev.transposed.get(n),{time:ev.time,end:ev.end});
+    dispatch(n,ev);
    }
    for(const press of heldKeys)if(press.key===route.key&&press.serial>route.afterKey){
-    press.transposed?.delete(n);dispatch(n,press);
+    if(!retimed.has(n))press.transposed?.delete(n);
+    dispatch(n,press);
    }
   }
  }

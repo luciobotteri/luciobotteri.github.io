@@ -1218,6 +1218,10 @@ header .deck label{margin-right:8px}
  header .deck input{width:44px}
  header .deck :is(#audio,#monitor,#rewind),header #settings,header #account{width:29px}
 }
+.recoveryInfo{margin:12px 0;padding:12px;border:1px solid var(--line);border-radius:8px;white-space:pre-line}
+.recoveryInfo p{margin:0 0 8px}
+#buildInfo,.recoveryInfo{overflow-wrap:anywhere;-webkit-user-select:text;user-select:text;color:var(--dim)}
+#buildInfo{display:block;margin-top:12px;padding-top:12px;border-top:1px solid var(--line)}
 .preferences{display:grid;gap:12px;margin:12px 0 18px}
 .preferences label{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .preferences select{margin-left:auto;width:min(165px,100%);height:38px;border:1px solid var(--line);border-radius:8px;padding:0 10px;background:var(--paper);color:var(--ink)}

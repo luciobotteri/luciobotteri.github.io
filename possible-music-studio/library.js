@@ -12,18 +12,38 @@ function downloadPM(title,documentData){
  document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);
 }
 // Allow local rescue of a project beyond the 20 MB cloud quota, including Base64 expansion.
+// The running tab owns the stamp. Never look up the latest release during a save.
+function buildLabel(info,full=false){
+ if(!info||typeof info.version!=='string')return tr('unknownVersion');
+ const sha=typeof info.commit==='string'?info.commit.slice(0,full?40:8):'';
+ return ['Studio '+info.version.slice(0,32),Number.isSafeInteger(info.build)?tr('buildNumber',info.build):tr('devBuild'),
+  sha,Number.isSafeInteger(info.schema)?tr('dataSchema',info.schema):''].filter(Boolean).join(' · ');
+}
 const maxProjectBytes=32*1024*1024;
 let guestProjectName='';
+function downloadSession(name,file){
+ const a=document.createElement('a');a.href=URL.createObjectURL(file);
+ a.download=name.replace(/[^\p{L}\p{N} _.-]/gu,'_').slice(0,80)+'.pms';
+ document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),30000);
+}
+// Recovery must not depend on the parser, encoder or the active desk.
+function recoveryEntry(container,{title,patch,file}){
+ const row=document.createElement('div');row.className='recoveryInfo';
+ const info=document.createElement('p');
+ info.textContent=title+' · '+tr('savedWith',buildLabel(patch?.savedWith))+'\n'+tr('recoveryReason')+'\n'+buildLabel(studioBuild);
+ const button=document.createElement('button');button.className='secondary';
+ button.textContent=tr('downloadOriginal');
+ button.onclick=()=>downloadSession(title,file||new Blob([JSON.stringify({format:'pm-studio',version:2,name:title,patch})]));
+ row.append(info,button);container.append(row);
+}
 async function exportProject(name=sessionStore.current()?.title||guestProjectName||'Session'){
  try{
-  const doc={format:'pm-studio',version:2,name,patch:encodeRecord(state)};
+  const doc={format:'pm-studio',version:2,name,patch:{...encodeRecord(state),savedWith:studioBuild}};
   importDocument(doc);
   const bytes=new Blob([JSON.stringify(doc)]);
   if(bytes.size>maxProjectBytes)throw Error('size');
   const file=typeof CompressionStream==='function'?await new Response(bytes.stream().pipeThrough(new CompressionStream('gzip'))).blob():bytes;
-  const a=document.createElement('a');a.href=URL.createObjectURL(file);
-  a.download=name.replace(/[^\p{L}\p{N} _.-]/gu,'_').slice(0,80)+'.pms';
-  document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),30000);
+  downloadSession(name,file);
   studioMetrics.milestone('file_requested');notice(tr("checkFile"),5000);
   return true;
  }catch{studioMetrics.problem('export');notice(tr('badFile'));return false}
@@ -126,10 +146,12 @@ function importFile(m,dropped,welcome){
  input.type='file';input.accept=m?'.json,application/json':'.pms,.json,application/json';
  input.onchange=async()=>{
   const file=dropped||input.files[0];if(!file)return;
+  let doc;
   try{
    const raw=await readProjectText(file);
    if(user!==sessionStore.user()||original!==state)return;
-   const {title,patch,clip}=importDocument(JSON.parse(raw));
+   doc=JSON.parse(raw);
+   const {title,patch,clip}=importDocument(doc);
    if(welcome){
     if(!modal.open||!welcome.isConnected||user)return;
     if(!patch)throw Error('session required');
@@ -148,7 +170,16 @@ function importFile(m,dropped,welcome){
     if(clip){if(m)applyClip(clip,m);else phraseLibrary()}
    };
   }catch{
-   studioMetrics.problem('import');if(welcome)return welcomeError(welcome);
+   if(user!==sessionStore.user()||original!==state||welcome&&!welcome.isConnected)return;
+   studioMetrics.problem('import');
+   if(!m&&(doc?.format==='pm-studio'||/\.pms$/i.test(file.name))){
+    if(!welcome)dialog(tr('recoveryTitle'),'<div id="fileRecovery" role="alert"></div>');
+    const target=welcome?.querySelector('[role=alert]')||$('#fileRecovery');
+    target.hidden=false;target.replaceChildren();
+    recoveryEntry(target,{title:file.name.replace(/\.pms$/i,''),patch:doc?.patch,file});
+    return;
+   }
+   if(welcome)return welcomeError(welcome);
    dialog(tr('importStudioFile'),'<p>'+tr('badFile')+'</p>');
   }
  };
@@ -186,7 +217,7 @@ function demoPatch(){
  bankLoop(items[3]).name='Pulse';
  const project={next:12,cash:99999-items.reduce((s,m)=>s+price(m),0),bpm:108,items,
   links:[[1,2,'phrases'],[2,3,'notes'],[3,5,'in'],[11,5,'in']].map(([from,to,port],i)=>{
-   const link={from,to,port,id:6+i};tuneCable(link,items.find(m=>m.id===to));return link;
+   const link={from,to,port,id:6+i};return link;
   })};
  addStandardParts(project,items[3],items[5]);
  const env=make(project.next++,'envelope',1,1260,690,0,0);
@@ -250,7 +281,7 @@ function rehearsal(bpm=104){
  function wire(a,b,port='in',source='send',depth){
   const l={id:project.next++,from:a.id,to:b.id,port,source};
   if(depth!=null)l.depth=depth;
-  tuneCable(l,b);project.links.push(l);
+  project.links.push(l);
   return b;
  }
  function melody(m,values=[60,67,63,70,65,63,58,55]){
@@ -282,7 +313,7 @@ function starterPatch(kind){
   const live=add('generatorLive',0,186),mix=add('mix',840,258,{},3);
   for(const [i,shape] of ['sawtooth','triangle','square'].entries()){
    const osc=add('osc',460,260*i,{shape,freq:[220,221,110][i],level:[52,48,26][i]});
-   wire(live,osc,'notes');tuneCable(project.links.at(-1),osc,220);
+   wire(live,osc,'notes');
    wire(osc,mix,channels[i]);
   }
   const low=wire(mix,add('filter',1130,255,{cutoff:1150,res:4}));

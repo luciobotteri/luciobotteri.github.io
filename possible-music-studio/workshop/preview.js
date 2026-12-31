@@ -147,7 +147,6 @@ function swapVoice(type){
  if(type==='osc')Object.assign(replacement.p,{shape:'triangle',level:50});
  state.items[state.items.indexOf(receiver)]=replacement;
  for(const link of state.links)if(link.to===receiver.id){
-  delete link.tuningHz;tuneCable(link,replacement);
  }
  renderDesk();focusPart(focusId);
  if(resume)listen();

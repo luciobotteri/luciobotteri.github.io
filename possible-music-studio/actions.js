@@ -76,7 +76,9 @@ function paintAction(m,k){
   if(!slider)return;
   slider.style.setProperty('--arc',ratio(k,v)*280+'deg');slider.style.setProperty('--amt',v+'%');
   slider.setAttribute('aria-valuenow',v);slider.setAttribute('aria-valuetext',value(m,k));
-  el.querySelector('[data-edit="'+k+'"]').textContent=value(m,k);
+  const field=el.querySelector('[data-edit="'+k+'"]');
+  field.textContent=value(m,k);
+  if(pitchHint(m,k))field.title=tr('edit')+' '+spec[k][0]+' · '+pitchHint(m,k);
   if(m.type in filters&&el.classList.contains('unit'))filterCurve(m);
   if(m.type==='ahdsr'&&el.classList.contains('unit'))el.querySelector('.contourShape').innerHTML=ahdsrCurve(m);
  }else if(k==='shape')el.querySelectorAll('[data-wave]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.wave===m.p.shape)));
