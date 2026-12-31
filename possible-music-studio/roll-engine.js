@@ -11,7 +11,8 @@ function readRoll(d){
   if(ends.get(n.note)>n.start)throw Error('Overlapping pitch');
   ends.set(n.note,n.start+n.duration);
  }
- return {length,left,right,notes,loop:!!d.loop,monitor:!!d.monitor,quant:[4,8,16,32].includes(d.quant)?d.quant:0};
+ const bend=readBend(d.bend??[],length);
+ return {length,left,right,notes,...(bend.length?{bend}:{}),loop:!!d.loop,monitor:!!d.monitor,quant:[4,8,16,32].includes(d.quant)?d.quant:0};
 }
 function growRoll(d,end){
  if(end<=d.length)return;
@@ -55,7 +56,22 @@ function captureRoll(m,start,length,note,velocity){
 function buildRoll({item:m,n,ctx,clock}){
  const h=clock.offline?{}:rollRuntime(m);
  n.playNote=()=>{};
- n.bindRoll=(transport,trigger,keyDown)=>{
+ n.bindRoll=(transport,trigger,keyDown,bend)=>{
+  h.sendBend=(value,time)=>bend(m,value,time);
+  n.bend=(value,time,replay)=>{
+   const d=m.music;
+   if(h.rec&&!replay&&!m.paused&&!clock.offline&&byId(m.id)===m){
+    const t=rollPosition(m);
+    if(!h.tracing&&t>0)writeBend(d,t-1,0);
+    h.tracing=value!==0;writeBend(d,t,value);
+    if(value===0)save();else controllers.queueSave();
+    rollEditor?.drawBend?.();
+   }
+   if(d.monitor){
+    h.liveBend=value;h.lastBend=undefined;
+    h.sendBend(value,time);
+   }
+  };
   h.transport=transport;h.chase=true;
   const seen=new WeakSet();
   n.playNote=e=>{
@@ -100,13 +116,23 @@ function rollPulse({item:m,node,tick,seconds,time,trigger,offline}){
  let remaining=rollQ/8,elapsed=0,x=Math.max(0,tick*remaining+(h.offset||0));
  const unit=seconds/remaining;
  if(!d.loop&&x>=d.length){
-  if(!h.rec)return;
+  if(!h.rec){
+   if(h.lastBend&&!h.liveBend){h.sendBend(0,time);h.lastBend=0}
+   return;
+  }
   growRoll(d,x+rollQ);save();refreshRoll(m);
  }
  while(remaining>0){
   x=rollWrap(d,x);
   const span=Math.min(remaining,(d.loop?d.right:d.length)-x);
   if(span<=0)break;
+  if(d.bend?.length&&!h.liveBend&&!h.rec){
+   for(let delta=0;delta<span;delta+=rollQ/64){
+    const value=bendAt(d,x+delta);
+    if(value!==h.lastBend||h.chase)h.sendBend(value,time+(elapsed+delta)*unit);
+    h.lastBend=value;
+   }
+  }
   const chase=h.chase||x===d.left&&d.loop;
   let a=0,b=d.notes.length;
   if(!chase)while(a<b){const mid=(a+b)>>1;if(d.notes[mid].start<x)a=mid+1;else b=mid}

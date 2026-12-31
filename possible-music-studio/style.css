@@ -1520,3 +1520,28 @@ header .deck #monitorVolume{width:clamp(72px,7vw,116px);padding:0;cursor:pointer
  #rollPanel .rollTools input[type=number]{width:60px;font-size:16px}
  .rollGrid{height:clamp(260px,40dvh,380px)}
 }
+
+.bendWindow{position:relative;margin-right:28px}
+.bendWindow canvas{display:block;width:100%;height:88px;border-radius:9px;touch-action:none;cursor:crosshair}
+.bendWindow i{position:absolute;width:2px;top:0;bottom:0;background:#57ddc5;pointer-events:none}
+#rollPanel .rollGrid{height:clamp(236px,37dvh,475px)}
+#rollPanel.expanded .rollGrid{height:max(236px,calc(100dvh - 418px))}
+
+.miniKeys{grid-template-rows:38px minmax(0,1fr);flex:1;min-height:0;padding-bottom:7px}
+.miniKeys .octave{gap:10px}
+.miniKeys .octave [data-music=mapWheel]{width:auto;margin-right:auto;font-size:13px;color:var(--tone)}
+.miniKeys .keyBed{display:grid;grid-template-columns:42px 42px 1fr;grid-template-rows:minmax(0,1fr);min-height:0;gap:5px}
+.keyBed .piano{height:100%;margin-left:5px}
+.keyWheel{min-height:0;display:grid;justify-items:center;grid-template-rows:17px minmax(0,1fr) 15px;align-items:center;font-size:12px;font-weight:650}
+.keyWheel small{font:600 11px var(--mono);color:var(--dim)}
+.keyWheel input{appearance:none;writing-mode:vertical-lr;direction:rtl;width:40px;height:100%;min-height:0;touch-action:none;margin:0;background:linear-gradient(90deg,transparent 46%,var(--line) 46% 54%,transparent 54%),repeating-linear-gradient(0deg,var(--well) 0 4px,var(--line) 4px 5px);border-radius:8px}
+.keyWheel input::-webkit-slider-thumb{appearance:none;width:36px;height:22px;border-radius:6px;background:linear-gradient(var(--tone) 42%,var(--face) 42% 58%,var(--tone) 58%);box-shadow:0 2px 3px #0004}
+.keyWheel input::-moz-range-thumb{width:36px;height:22px;border-radius:6px;background:var(--tone)}
+.miniKeys [data-resize-keys]{position:absolute;bottom:0;right:0;width:30px;height:22px;touch-action:none;cursor:nwse-resize}
+.miniKeys [data-resize-keys]:after{content:"";position:absolute;right:7px;bottom:5px;width:13px;height:13px;background:repeating-linear-gradient(135deg,transparent 0 2px,var(--dim) 2px 4px);clip-path:polygon(100% 0,100% 100%,0 100%)}
+.ctrlRow,#controlPrompt{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:12px 0}
+.ctrlRow span{flex:1;overflow-wrap:anywhere}
+#controllerHome,#portName{max-width:100%;overflow-wrap:anywhere}
+#controlPrompt{position:fixed;z-index:5000;left:50%;transform:translateX(-50%);bottom:calc(40px + env(safe-area-inset-bottom));background:var(--face);border:1px solid var(--line);border-radius:14px;padding:12px 18px;box-shadow:0 6px 26px #0005;width:max-content;max-width:95vw}
+#controlPrompt button{padding:8px}
+#rack .controlTarget{outline:2px solid var(--green,#50d9bf);outline-offset:2px;cursor:crosshair}

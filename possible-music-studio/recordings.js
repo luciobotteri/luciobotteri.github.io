@@ -247,6 +247,8 @@ function clipBuffer(ctx,clip,reverse=false){
 function buildSamplePlayer({ctx,item,n,gain,project}){
  const level=n.out=gain(item.p.level/100),voices=new Set();
  n.params.level=[level.gain];
+ let bend=0;
+ n.bend=(value,time)=>{bend=value;for(const v of voices)v.detune.setTargetAtTime(value,time,.004)};
  n.silence=()=>{for(const v of voices)v.stop();voices.clear()};
  n.dispose=n.silence;
  n.playNote=event=>{
@@ -255,6 +257,7 @@ function buildSamplePlayer({ctx,item,n,gain,project}){
   const time=Math.max(ctx.currentTime,event.time),settings={...item.music};
   for(const old of voices)if(old.until>time){old.stop(time);old.until=time}
   const v=ctx.createBufferSource(),amp=gain(event.velocity/127);
+  v.detune.value=bend;
   v.buffer=clipBuffer(ctx,clip,settings.reverse);v.loop=settings.mode===2;
   v.playbackRate.value=2**(((event.note??settings.root)-settings.root)/12);
   v.connect(amp).connect(level);voices.add(v);
@@ -401,13 +404,34 @@ function trimMedia(m,key,x){
  else d.end=clamp(x,d.start+min,Math.min(len,d.start+3));
  paintMedia();
 }
+function mediaSpeed(m,v){
+ if(m.music.speed===v/10)return;
+ const c=mediaClocks.get(m),playing=c?.mode==='play';
+ if(playing)c.finish();
+ m.music.speed=v/10;
+ const el=$('#m'+m.id+' [data-medium=speed]');
+ if(el){el.value=v;el.nextElementSibling.textContent=m.music.speed.toFixed(1)+'×'}
+ if(playing)c.play();
+ controllers.queueSave();
+}
+function mediaCommand(m,k){
+ const c=mediaClocks.get(m),d=m.music,b=$('#m'+m.id+' [data-media=reverse]');
+ if(k==='reverse'){
+  const playing=c?.mode==='play';if(playing)c.finish();
+  d.reverse=!d.reverse;if(playing)c.play();b?.setAttribute('aria-pressed',String(d.reverse));save();
+ } else if(k==='play'||k==='rec'){
+  if(!sound.powered||!c)return notice(tr('audioPower'));
+  if(k==='rec'&&!['record','arming'].includes(c.mode)){mediaZoom.delete(m);c.record()}
+  else if(c.mode!=='idle'){c.finish();save()}
+  else c.play();
+ }
+ paintMedia();
+}
 document.addEventListener('input',e=>{
  const k=e.target.dataset.medium;if(!k)return;
- const m=modOf(e.target),v=+e.target.value,c=mediaClocks.get(m);
+ const m=modOf(e.target),v=+e.target.value;
  if(k==='speed'){
-  const playing=c?.mode==='play';if(playing)c.finish();
-  m.music.speed=v/10;e.target.nextElementSibling.textContent=m.music.speed.toFixed(1)+'×';
-  if(playing)c.play();
+  return mediaSpeed(m,v);
  }else if(k==='start'||k==='end'){mediaZoom.delete(m);trimMedia(m,k,v)}
  else m.music[k]=v;
  save();
@@ -419,19 +443,11 @@ document.addEventListener('click',e=>{
  if(k==='erase'||k==='clear'){
   dialog(moduleName(m),'<p>'+tr('tapeConfirm')+'</p><div class="actions"><button data-close>'+tr('cancel')+'</button><button class="primary" id="eraseMedia">'+tr(k==='erase'?'eraseTape':'clipClear')+'</button></div>');
   $('#eraseMedia').onclick=()=>{modal.close();c?.finish();delete m.pcm;if(k==='clear')d.start=d.end=0;save();redrawMusic(m);paintMedia()};
- }else if(k==='reverse'){
-  const playing=c?.mode==='play';if(playing)c.finish();
-  d.reverse=!d.reverse;if(playing)c.play();b.setAttribute('aria-pressed',String(d.reverse));save();
  }else if(k==='zoom'){
   if(mediaZoom.has(m))mediaZoom.delete(m);else mediaZoom.add(m);
   b.setAttribute('aria-pressed',String(mediaZoom.has(m)));
  }else if(k==='cut')extractMedia(m);
- else if(k==='play'||k==='rec'){
-  if(!sound.powered||!c)return notice(tr('audioPower'));
-  if(k==='rec'&&!['record','arming'].includes(c.mode)){mediaZoom.delete(m);c.record()}
-  else if(c.mode!=='idle'){c.finish();save()}
-  else c.play();
- }
+ else return mediaCommand(m,k);
  paintMedia();
 });
 function mediaEdge(e,el,m){

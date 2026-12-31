@@ -17,6 +17,7 @@ function musicRouter(ctx,nodes,clock){
    const h=nodes.get(item.id)?.rollHead;
    if(h){
     if(reset)h.offset=0;
+    if(!h.liveBend){h.sendBend?.(0);h.lastBend=undefined}
     h.cursor=null;h.punched?.clear();h.chase=true;
     if(item.paused&&h.down){for(const end of h.down)end();h.rec=false}
    }
@@ -291,11 +292,24 @@ function musicRouter(ctx,nodes,clock){
   if(tick!==head.onset)return;
   return {index:head.index,i:head.i-1,pass:head.pass,time,seconds,offset,length:head.length};
  }
+ // Channel expression follows the same exclusive routes as notes.
+ const bends=new Map();
+ function bend(item,value,time=ctx.currentTime,port='send',seen=new Set()){
+  const key=item.id+':'+port;
+  if(seen.has(key)||!routes)return;
+  seen.add(key);bends.set(key,value);
+  for(const {m} of routes.notes.get(key)||[]){
+   const n=nodes.get(m.id);
+   if(n?.route?.key!==key||n.route.muted)continue;
+   if(n.noteOutputs)for(const out of n.noteOutputs.keys())bend(m,value,time,out,seen);
+   else n.bend?.(value,time);
+  }
+ }
  function register(item){
   if(item.type==='generator')return registerGenerator(item);
   const transport=localTransport(item,clock);
   transports.set(item.id,transport);
-  nodes.get(item.id)?.bindRoll?.(transport,trigger,keyDown);
+  nodes.get(item.id)?.bindRoll?.(transport,trigger,keyDown,bend);
   function local(step,fn,priority){
    clock.track(item.id,step,null,(i,...args)=>{
     const tick=transport.tick(i*step,step);
@@ -407,7 +421,11 @@ function musicRouter(ctx,nodes,clock){
    else setVoice(n,n.route,initial);
   }
   for(const n of changedNodes){
-   const route=n.route;if(!route||route.muted)continue;
+   const route=n.route;
+   const value=route&&!route.muted?bends.get(route.key)||0:0;
+   if(n.noteOutputs){for(const port of n.noteOutputs.keys())bend(n.item,value,ctx.currentTime,port)}
+   else if(n.bend&&(value||!initial))n.bend(value,ctx.currentTime,true);
+   if(!route||route.muted)continue;
    // A rebuilding allocator will deliver once from its own upstream replay.
    const upstream=nodes.get(Number(route.key.split(':')[0]));
    if(upstream?.noteOutputs&&changedNodes.has(upstream))continue;
@@ -467,5 +485,5 @@ function musicRouter(ctx,nodes,clock){
    if(next<0)clock.views.delete(item.id);else view.index=next;
   }
  }
- return {reconcile,retune,stop,keyDown,control,transports,remapLoops};
+ return {reconcile,retune,stop,keyDown,bend,control,transports,remapLoops};
 }

@@ -13,9 +13,15 @@ function openRoll(m){
   command('all',tr('rollSelectAll'))+command('copy',tr('rollCopySel'))+command('paste',tr('rollPaste'))+command('delete',tr('rollRemove'))+
   command('undo',icon('Undo2'))+command('redo',icon('Redo2'))+'</div>'+
   '<div class="rollWindow"><div class="rollGrid"><canvas aria-label="'+tr('pianoRoll')+'"></canvas><i></i></div>'+range('vertical','rollPitch')+'</div>'+
+  '<div class="bendWindow"><canvas aria-label="'+tr('bendWheel')+'"></canvas><i></i></div>'+
   '<div class="rollTools rollNav">'+command('less','−')+range('time','rollTime')+command('more','+')+tr('rollPitch')+command('short','−')+command('tall','+')+'</div>'+
   '<div class="rollTools rollInspector">'+num('note','rollPitch')+num('start','rollStart')+num('duration','rollDuration')+'<label>'+tr('rollVelocity')+' <input type="range" min="1" max="127" data-num="velocity"><b></b></label></div></div>');
  const root=modal.querySelector('#rollPanel'),find=s=>root.querySelector(s),canvas=find('canvas'),ctx=canvas.getContext('2d');
+ const drawBend=bendLane(m,find('.bendWindow canvas'),()=>({origin,span,tool}),()=>{
+  const h=rollRuntime(m);h.chase=true;
+  if(!m.music.bend?.length)h.sendBend?.(0);
+  save();draw();
+ });
  const key=k=>find('[data-roll="'+k+'"]'),input=k=>find('[data-num="'+k+'"]'),scroll=k=>find('[data-scroll="'+k+'"]');
  const full=document.createElement('button');
  full.className='square rollExpand';full.title=tr('rollFull');full.innerHTML=icon('Maximize');
@@ -35,9 +41,10 @@ function openRoll(m){
  focus(rollPosition(m));
  function tick(){
   if(!geom)return;
-  const x=rollPosition(m),head=find('i'),out=find('output');
+  const x=rollPosition(m),head=find('.rollGrid i'),out=find('output');
   head.hidden=x<origin||x>origin+span;
   head.style.left=geom.X(x)+'px';
+  const cursor=find('.bendWindow i');cursor.hidden=head.hidden;cursor.style.left=head.style.left;
   if(out&&out.textContent!==rollTime(x))out.textContent=rollTime(x);
  }
  function draw(){
@@ -77,7 +84,7 @@ function openRoll(m){
   for(const n of d.notes)if(!selected.has(n))paint(n,false);
   for(const n of drag?.preview||selected)paint(n,true);
   if(drag?.box)rect(...drag.box,'#72ddda40');
-  ctx.restore();tick();
+  ctx.restore();drawBend();tick();
  }
  function refresh(){
   d=m.music;selected=new Set([...selected].filter(n=>d.notes.includes(n)));
@@ -155,7 +162,7 @@ function openRoll(m){
   if(k==='length'){
    const end=d.notes.reduce((a,n)=>Math.max(a,n.start+n.duration),Q/8);
    d.right=d.right===d.length?Math.max(end,x):Math.min(d.right,Math.max(end,x));
-   d.left=Math.min(d.left,d.right-Q/8);d.length=Math.max(end,x);
+   d.left=Math.min(d.left,d.right-Q/8);d.length=Math.max(end,x);if(d.bend)d.bend=d.bend.filter(([t])=>t<=d.length);
   }else if(k==='left')d.left=Math.min(x,d.right-Q/8);
   else if(k==='right')d.right=clip(x,d.left+Q/8,d.length);
   else return alter(k,['note','velocity'].includes(k)?Math.round(v):x);
@@ -223,7 +230,7 @@ function openRoll(m){
   if(action){e.preventDefault();commandRoll(action)}
  }
  const observer=new ResizeObserver(draw);observer.observe(canvas);
- rollEditor={m,refresh,tick};document.addEventListener('keydown',shortcut);
+ rollEditor={m,refresh,tick,drawBend};document.addEventListener('keydown',shortcut);
  modal.addEventListener('close',()=>{observer.disconnect();document.removeEventListener('keydown',shortcut);rollEditor=null},{once:true});
  refresh();
 }

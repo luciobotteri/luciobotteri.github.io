@@ -74,11 +74,11 @@ function keysFace(m){
  const key=(step,black,at)=>'<button data-play="'+(base+step)+'" aria-label="'+pitchName(base+step)+'" class="'+(black?'sharp':'natural')+([...liveKeys.values()].some(p=>p.item===m&&p.note===base+step)?' held':'')+'" style="left:'+at+'%">'+'<span>'+pianoLetters[step]+'</span>'+(step%12===0?pitchName(base+step):'')+'</button>';
  const naturals=[0,2,4,5,7,9,11,12].map((s,i)=>key(s,false,i*12.5)).join('');
  const sharps=[1,3,6,8,10].map((s,i)=>key(s,true,[1,2,4,5,6][i]*12.5-3.8)).join('');
- return '<div class="pmFace miniKeys'+(computerKeys===m?' keyTarget':'')+'"><div class="octave"><button data-oct="-1" '+(oct<=-1?'disabled':'')+' aria-label="'+tr('keyOctave')+' −1">−</button>'+
-  tr('keyOctave')+' '+oct+'<button data-oct="1" '+(oct>=8?'disabled':'')+' aria-label="'+tr('keyOctave')+' +1">+</button>'+editButton('holdKeys',tr('arpHold'),tr('arpHold'),'aria-pressed="'+m.music.holdKeys+'"')+'</div><div class="piano">'+naturals+sharps+'</div></div>';
+ return '<div class="pmFace miniKeys'+(computerKeys===m?' keyTarget':'')+'"><div class="octave">'+editButton('mapWheel',tr('mapWheel'),tr('mapWheel'))+'<button data-oct="-1" '+(oct<=-1?'disabled':'')+' aria-label="'+tr('keyOctave')+' −1">−</button>'+
+  tr('keyOctave')+' '+oct+'<button data-oct="1" '+(oct>=8?'disabled':'')+' aria-label="'+tr('keyOctave')+' +1">+</button>'+editButton('holdKeys',tr('arpHold'),tr('arpHold'),'aria-pressed="'+m.music.holdKeys+'"')+'</div><div class="keyBed">'+wheelPanel(m)+'<div class="piano">'+naturals+sharps+'</div></div><button data-resize-keys aria-label="'+tr('resizeKeys')+'"></button></div>';
 }
-musicTypes.set('miniKeys',{signal:'notes',create:()=>({octave:4,holdKeys:false}),read:v=>({octave:readInt(v.octave,-1,8),holdKeys:v.holdKeys===true}),
- click(m,d){if(d.music==='holdKeys')musicalControl(m,'holdKeys',!m.music.holdKeys)},face:keysFace,size:()=>[382,228]});
+musicTypes.set('miniKeys',{signal:'notes',create:()=>({octave:4,holdKeys:false}),read:v=>({octave:readInt(v.octave,-1,8),holdKeys:v.holdKeys===true,...(v.width?{width:readInt(v.width,456,1100),height:readInt(v.height,256,500)}:{})}),
+ click(m,d){if(d.music==='mapWheel')return controllers.wheel(m);if(d.music==='holdKeys')musicalControl(m,'holdKeys',!m.music.holdKeys)},face:keysFace,size:m=>[m.music?.width||456,m.music?.height||256]});
 let keyboardGraph=null,keyboardIdle;
 const liveKeys=new Map();
 function endKeyboardAudio(){
@@ -118,6 +118,7 @@ async function pressKey(id,button){
  }catch(e){releaseKey(id,true);notice(tr('noaudio'));console.warn(e)}
 }
 function initPlayableKeys(){
+ initWheels();
  function target(e){
   const unit=e.target.closest('.unit');
   if(!unit?.querySelector('.miniKeys'))return;
@@ -128,7 +129,7 @@ function initPlayableKeys(){
  rack.addEventListener('focusin',target);
  document.addEventListener('keydown',e=>{
   if(e.defaultPrevented||e.metaKey||e.ctrlKey||e.altKey||e.isComposing||termDialog.open||
-     e.target.closest('input,textarea,select,[contenteditable]')||document.querySelector('dialog[open]:not(:has(#rollPanel))'))return;
+     e.target.closest('input:not([data-wheel]),textarea,select,[contenteditable]')||document.querySelector('dialog[open]:not(:has(#rollPanel))'))return;
   const step=pianoLetters.indexOf(e.key.toUpperCase());
   if(step<0||e.key.length!==1)return;
   const panels=[...rack.querySelectorAll('.miniKeys')].filter(el=>el.getClientRects().length);

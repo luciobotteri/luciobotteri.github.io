@@ -94,7 +94,9 @@ function buildSoundModule({ctx,item,n,gain,clock}){
  const input=gain(item.p.level/100);n.out=input;n.params.level=[input.gain];
  let voice,revision=0,dead=false,serial=0;
  const pending=new Map(),tails=new Set();
- const setup=()=>voice?.send({program:item.music.program,cents:item.p.tune});
+ let expression=0;
+ const setup=()=>voice?.send({program:item.music.program,cents:item.p.tune+expression});
+ n.bend=(cents,time)=>{expression=cents;voice?.send({time,cents:item.p.tune+cents})};
  function play(event){
   const id=++serial,note=Math.round(event.note??60);
   const entry={id,note,event};

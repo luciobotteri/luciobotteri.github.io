@@ -163,6 +163,7 @@ function readPatch(raw){
  if(!Number.isSafeInteger(raw?.cash)||raw.cash<0||!Number.isSafeInteger(raw.next)||raw.next<=0)throw Error('state');
  raw=singleOutput(upgradeKitLinks(upgradeDrums(raw)));
  const result={bpm:readInt(raw.bpm??120,1,300),cash:raw.cash,next:raw.next,...decode(raw,0)};
+ if(raw.controls)result.controls=controllers.read(raw.controls);
  readMedia(raw,result);
  if(raw.automation!==undefined){
   const moments=readMoments(raw.automation,result.items);
@@ -186,10 +187,11 @@ function notice(message,duration=2800){
  if(duration)toastTimer=setTimeout(()=>toast.hidden=true,duration);
 }
 function save(){
+ controllers.prune(state);
  pruneMoments(state);deskHistory.record();
 }
 const sound=new Sound(state,notice);
-initPlayableKeys();
+initPlayableKeys();controllers.init();
 const size=m=>!m.type?[105,65]:isEnv(m)&&attached(patch(),m)?mountedSize():dimensions(m);
 const pos=m=>[m.x,m.y];
 function move(m,x,y){
@@ -620,6 +622,7 @@ rack.addEventListener('click',e=>{
  if(joint){e.stopImmediatePropagation();openKitJoint(patch().links.find(l=>l.id===+joint.dataset.kitJoint))}
 },true);
 function renderDesk(){
+ controllers.sync();
  momentsPanel.render();
  settleDesk();
  $('#empty').hidden=active().length>0;
@@ -929,12 +932,14 @@ $('#settings').onclick=()=>{
  const themeMenu=['light','dark'].map(k=>'<option value="'+k+'" '+(document.documentElement.dataset.theme===k?'selected':'')+'>'+tr(k)+'</option>').join('');
  dialog(tr('settings'),'<div class="preferences"><label>'+icon('Globe')+tr('language')+'<select id="lang">'+languagesMenu+'</select></label>'+
  '<label>'+icon('Sun')+tr('appearance')+'<select id="theme">'+themeMenu+'</select></label></div><hr>'+
+ '<button class="secondary" id="controllerSetup">'+tr('controllerSetup')+'</button><hr>'+
  '<label class="checkRow">'+tr('monitorLevel')+' <input id="settingsVolume" type="range" min="0" max="100"></label>'+
  '<label class="checkRow"><input id="showPower" type="checkbox"> '+tr('showPower')+'</label>'+
  '<button class="secondary" id="settingsPower">'+tr(sound.powered?'turnOffDesk':'turnOnDesk')+'</button>'+
  '<label class="checkRow"><input id="startPowered" type="checkbox"> '+tr('startPowered')+'</label>'+
  '<label class="checkRow"><input id="keepAwake" type="checkbox" aria-describedby="awakeStatus"> '+tr('keepAwake')+'</label><small id="awakeStatus" role="status"></small><label class="checkRow"><input id="pushLive" type="checkbox"> '+tr('pushLive')+'</label><p>'+tr('dragHelp')+'</p>'+
  '<label class="checkRow"><input id="warnCabinet" type="checkbox"> '+tr('showWarning')+'</label>'+studioMetrics.option()+installHelp()+'<div class="actions"><button class="primary" data-close>'+tr('close')+'</button></div>');
+ $('#controllerSetup').onclick=hardware.setup;
  studioMetrics.bind();
  $('#lang').onchange=e=>{
   query='';setLocale(e.target.value);studioMetrics.preferences();refresh();sessionStore.paintHeader();sessionStore.savePreferences();

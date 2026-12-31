@@ -94,6 +94,13 @@ function instrumentRegistry(ctx,host,state){
         n.gate=gain();n.out.connect(n.gate);n.out=n.gate;
       }
     }
+    // Add pitch expression without replacing tuning, unison or FM offsets.
+    if(n.params.freq?.length&&types[item.type].ports.notes){
+      const offset=ctx.createConstantSource();offset.offset.value=0;
+      for(const src of sources)if(src.detune&&n.params.freq.includes(src.frequency))offset.connect(src.detune);
+      sources.push(offset);
+      n.bend=(cents,time)=>offset.offset.setTargetAtTime(cents,time,.004);
+    }
     n.start=()=>{
       const beat=clock.now(),time=Math.max(ctx.currentTime,clock.timeAt(beat));
       for(const src of sources){

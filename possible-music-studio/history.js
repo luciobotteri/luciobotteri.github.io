@@ -5,7 +5,7 @@
 const deskHistory=(()=>{
  const back=[],forward=[],limit=16*1024*1024;
  let base,reference,baselineItems,owner,pointer,pending=false,bytes=0;
- const model=()=>({items:state.items,fragments:state.fragments,links:state.links,cash:state.cash,next:state.next,bpm:state.bpm,automation:state.automation,repeats:state.repeats});
+ const model=()=>({items:state.items,controls:state.controls,fragments:state.fragments,links:state.links,cash:state.cash,next:state.next,bpm:state.bpm,automation:state.automation,repeats:state.repeats});
  function diff(a,b,path,out){
   if(Object.is(a,b))return;
   // Link identity cannot be inferred by diffing two arrays of equal notes.

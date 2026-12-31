@@ -54,10 +54,10 @@ function rollAction(m,key){
   if(h.rec){
    if(m.paused)performAction(m,'running',true);
    if(!d.loop&&rollPosition(m)>=d.length)rollSeek(m,d.length);
-  }else for(const close of h.down)close();
+  }else{for(const close of h.down)close();h.tracing=false;h.lastBend=undefined}
  }else if(key==='rollMonitor'){
   d.monitor=!d.monitor;
-  if(!d.monitor){for(const off of h.monitor)off();h.monitor.clear()}
+  if(!d.monitor){h.liveBend=0;h.sendBend?.(0);h.chase=true;for(const off of h.monitor)off();h.monitor.clear()}
  }else if(key==='rollLoop'){
   const pos=rollPosition(m);d.loop=!d.loop;rollSeek(m,pos);
  }
