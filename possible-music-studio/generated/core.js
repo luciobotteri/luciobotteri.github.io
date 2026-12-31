@@ -13,7 +13,7 @@ var PMCore = (function(exports) {
 		const ids = Object.keys(definitions);
 		for (const id of ids) {
 			const d = definitions[id];
-			if (!d.ic || !d.group || !d.assembly && !Object.keys(d.ports).length) throw Error("Incomplete definition " + id);
+			if (!d.ic || !d.group || !d.assembly && !d.wireless && !Object.keys(d.ports).length) throw Error("Incomplete definition " + id);
 		}
 		freeze(definitions);
 		function get(id) {
@@ -611,6 +611,7 @@ var PMCore = (function(exports) {
 	}
 	// core/pricing.ts
 	var list = freeze({
+		remote: 16,
 		speech: 24,
 		vocoder: 36,
 		follower: 16,

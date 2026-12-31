@@ -58,6 +58,7 @@ function performAction(m,k,v,robot=false){
  return true;
 }
 function paintAction(m,k){
+ if(rack.querySelector('[data-sweep]'))remotePanel.sync();
  const el=$('#m'+m.id)||$('[data-control="'+directControl(m.id,k).id+'"]');
  if(!el)return;
  if(k==='mode'){

@@ -59,11 +59,13 @@ function reviseMoments(project,old,beat,action){
 function actionFits(m,a){
  return validAction(deskAction(m,a.parameter),a.value);
 }
+function remoteControls(items){
+ return definitions(items).filter(m=>m.type==='remote').flatMap(m=>m.music.controls);
+}
 function actionLoss(next,removing=false){
- if(!state.automation)return 0;
  const parts=new Map(next.map(m=>[m.id,m]));
  let count=0;
- for(const {actions} of state.automation)for(const a of actions){
+ for(const {actions} of [...(state.automation||[]),...remoteControls(state.items)])for(const a of actions){
   const m=parts.get(a.instrumentId);
   if(m&&(removing||!actionFits(m,a)))count++;
  }
@@ -75,8 +77,14 @@ function confirmActionLoss(count){
 // Storage only suspends the part. Selling or removing a mixer strip removes
 // its targets in the same undo entry as the physical change.
 function pruneMoments(project){
- if(!project.automation)return;
+ const controls=remoteControls(project.items);
+ if(!project.automation&&!controls.length)return;
  const modules=activeMusic(project.items);
+ for(const c of controls){
+  const keep=c.actions.filter(a=>actionFits(modules.get(a.instrumentId),a));
+  if(keep.length!==c.actions.length)c.actions=keep;
+ }
+ if(!project.automation)return;
  let changed=false;
  for(const m of project.automation){
   const keep=m.actions.filter(a=>actionFits(modules.get(a.instrumentId),a));

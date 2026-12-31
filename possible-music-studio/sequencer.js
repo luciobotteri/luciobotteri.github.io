@@ -91,7 +91,7 @@ function arrangeOccurrences(m,order,removedIndex){
  // Automation addresses use compact indexes. Resolve through identity before renumbering.
  const reindex=index=>keep.findIndex(slot=>slot.id===slots[index]?.id);
  let lost=0;
- const plan=(state.automation||[]).map(moment=>({...moment,actions:moment.actions.flatMap(a=>{
+ const remap=actions=>actions.flatMap(a=>{
   if(a.instrumentId!==m.id)return [a];
   const parts=a.parameter.split('.'),select=a.parameter==='loop';
   if(!select&&!['division','value','velocity','length','isPause','locked','gate','ratchet','plays'].includes(parts[0]))return [a];
@@ -100,10 +100,17 @@ function arrangeOccurrences(m,order,removedIndex){
   if(select)return [{...a,value:index}];
   parts[1]=index;
   return [{...a,parameter:parts.join('.')}];
- })})).filter(moment=>moment.actions.length);
+ });
+ const plan=(state.automation||[]).map(moment=>({...moment,actions:remap(moment.actions)})).filter(moment=>moment.actions.length);
+ const mapped=definitions(state.items).filter(m=>m.type==='remote').map(remote=>
+  [remote,remote.music.controls.map(c=>remap(c.actions))]);
  if(removedIndex!==undefined&&!confirm(tr('confirmRemove',loopName(bank.loops[removedIndex],removedIndex))+
     (lost?'\n'+tr('proActionLoss',lost):'')))return false;
  if(plan.length)state.automation=plan;else delete state.automation;
+ for(const [remote,actions] of mapped){
+  remote.music.controls.forEach((c,i)=>c.actions=actions[i]);
+  if(remote.active)redrawMusic(remote);
+ }
  bank.selected=bank.selected===removedIndex?Math.min(removedIndex,keep.length-1):reindex(bank.selected);
  // The earliest occurrence represents each phrase, including after a move
  // across its old source. This also keeps saved references backward-only.

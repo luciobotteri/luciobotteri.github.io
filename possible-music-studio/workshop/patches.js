@@ -67,6 +67,17 @@ function listeningPatch(type,count,voice){
   return wire(m,voice==='soundModule'?add(voice):synth(),'notes');
  }
  switch(type){
+  case 'remote':{
+   const voice=synth();
+   end=wire(wire(line(),voice,'notes'),add('filter',0,0,{cutoff:800}));
+   const action=(m,parameter,value)=>({instrumentId:m.id,parameter,value});
+   const [soft,bright,dial,slider]=main.music.controls;
+   Object.assign(soft,{name:'Soft',actions:[action(voice,'shape','triangle'),action(end,'cutoff',420)]});
+   Object.assign(bright,{name:'Bright',actions:[action(voice,'shape','sawtooth'),action(end,'cutoff',3600)]});
+   Object.assign(dial,{name:'Cutoff',kind:'dial',actions:[action(end,'cutoff',800)]});
+   Object.assign(slider,{name:'Level',kind:'slider',actions:[action(voice,'level',50)]});
+   hint='Try Soft and Bright, then sweep Cutoff and adjust Level.';break;
+  }
   case 'speech':
    hint='Change Pitch while speaking. Edit the Italian text, then press Play to restart.';break;
   case 'vocoder':

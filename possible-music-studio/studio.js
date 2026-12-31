@@ -191,7 +191,7 @@ function save(){
  pruneMoments(state);deskHistory.record();
 }
 const sound=new Sound(state,notice);
-initPlayableKeys();controllers.init();
+initPlayableKeys();controllers.init();remotePanel.init();
 const size=m=>!m.type?[105,65]:isEnv(m)&&attached(patch(),m)?mountedSize():dimensions(m);
 const pos=m=>[m.x,m.y];
 function move(m,x,y){

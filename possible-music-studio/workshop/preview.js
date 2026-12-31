@@ -222,7 +222,8 @@ function checks(id,count){
  ];
  if(d.assembly)results.push(['Componenti registrati',d.parts.length>0&&d.parts.every(p=>registry.ids.includes(p.type))]);
  else{
-  results.push(['Porte sul pannello',d.ports.length>0&&d.ports.every(p=>p.x>=0&&p.x<=100&&p.y>=0&&p.y<=100)]);
+  if(types[id].wireless)results.push(['Wireless',d.ports.length===0]);
+  else results.push(['Porte sul pannello',d.ports.length>0&&d.ports.every(p=>p.x>=0&&p.x<=100&&p.y>=0&&p.y<=100)]);
   if(d.parameters.length)results.push(['Valori iniziali ammessi',d.parameters.every(valid)]);
   try{
    const m=factory.configured(1,id,1,count);

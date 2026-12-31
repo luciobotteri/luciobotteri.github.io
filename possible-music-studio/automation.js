@@ -1,6 +1,18 @@
 'use strict';
 // Cursor edits the score. Only the transport performs it.
 const momentsPanel=(()=>{
+ let capture;
+ function learn(accept,done){
+  cancel();owner=state;armed=true;capture={accept,done};
+  modal.close();highlight();
+  const bar=document.createElement('div');bar.id='controlPrompt';
+  bar.innerHTML='<b>'+tr('remote')+'</b><span>'+tr('autoPick')+'</span><button>'+tr('cancel')+'</button>';
+  document.body.append(bar);bar.querySelector('button').onclick=cancel;
+ }
+ function clearCapture(){
+  if(capture)$('#controlPrompt')?.remove();
+  capture=null;armed=false;
+ }
  let owner,open=false,beat=0,grid=1,armed=false;
  function highlight(){
   const controls=['generate','loop','chain','protect','soundStep','transposeMenu','rotate','plays','hit','muteRow','shuffle','turn','turnTo','redraw','lane','auto','muteVoice'];
@@ -10,13 +22,17 @@ const momentsPanel=(()=>{
   for(const el of rack.querySelectorAll(selectors))el.classList.add('autoEligible');
   for(const el of all('#rack .dial,#rack .fader,#rack .quickMode,#rack [data-wave],#rack [data-local],#rack [data-set],#rack .steps button')){
    const m=modOf(el),parameter=el.dataset.local||el.dataset.set||(el.closest('.steps')?'pattern':el.dataset.key)||(el.dataset.wave?'shape':'mode');
-   if(deskAction(m,parameter)?.timed&&actionWindow(state,beat,{instrumentId:m.id,parameter})!==null)
+   if(deskAction(m,parameter)?.timed&&(capture?capture.accept(m,parameter):actionWindow(state,beat,{instrumentId:m.id,parameter})!==null))
     el.classList.add('autoEligible');
   }
  }
  function canTake(m,k){
   if(!armed)return true;
   if(!deskAction(m,k)?.timed){notice(tr('autoUnavailable'));return false}
+  if(capture){
+   if(capture.accept(m,k))return true;
+   notice(tr('autoUnavailable'));return false;
+  }
   if(actionWindow(state,beat,{instrumentId:m.id,parameter:k})===null){
    notice(tr('autoOverlap'));return false;
   }
@@ -25,13 +41,16 @@ const momentsPanel=(()=>{
  function take(m,k,chosen){
   if(!armed||owner!==state||!canTake(m,k))return false;
   const action={instrumentId:m.id,parameter:k,value:chosen===undefined?actionValue(m,k):chosen};
+  if(capture){
+   const {done}=capture;clearCapture();render();done(action);return true;
+  }
   // Recording another pass at the same address edits its destination.
   const prior=momentAt(state,beat).findLast(a=>addressOf(a)===addressOf(action));
   if(prior?.duration)action.duration=prior.duration;
   armed=false;
   return commit(prior,action);
  }
- function cancel(){if(!armed)return false;armed=false;render();return true}
+ function cancel(){if(!armed)return false;clearCapture();render();return true}
  const bar=n=>(n<4&&n>0?'':String(Math.floor(n/4)))+['','¹⁄₁₆','⅛','³⁄₁₆','¼','⁵⁄₁₆','⅜','⁷⁄₁₆','½','⁹⁄₁₆','⅝','¹¹⁄₁₆','¾','¹³⁄₁₆','⅞','¹⁵⁄₁₆'][Math.round(n*4)%16];
  const timeName=t=>tr('autoBar')+' '+bar(t);
  const lanes=()=>innerWidth<600?8:innerWidth<990?16:32;
@@ -116,6 +135,19 @@ const momentsPanel=(()=>{
  }
  function caption(k,m){return deskAction(m,k)?.caption||(k==='mode'?tr('autoMode'):k==='running'?tr('runLocal'):k==='reset'?tr('resetLocal'):parameterName(k))}
  function option(v,name,on){return '<option value="'+v+'" '+(on?'selected':'')+'>'+name+'</option>'}
+  function choiceLabel(k,v){
+   if(soundOptions(k))return tr(soundOptions(k)[v]);
+   if(k==='mode')return modeLabel(v);
+   if(k==='loop')return String.fromCharCode(65+v);
+   if(k==='shiftReference')return pitchName(v);
+   if(k==='program')return gmPrograms[v];
+   if(k==='bank')return gmCartridges[v].title;
+   if(k==='lane.0'||k==='lane.1'||k==='lane.2')return v?'On':'Off';
+   if(k.startsWith('mapping.'))return v===null?tr('followDrum'):kitName(v);
+   if(k==='division'||k.startsWith('division.'))return '1/'+v;
+   if(typeof v==='boolean')return v?'On':'Off';
+   return typeof v==='number'?v:tr(v);
+  }
  function row(a,i,m,stored){
   if(!m)return '';
   const k=a.parameter,rule=deskAction(m,k);
@@ -128,19 +160,7 @@ const momentsPanel=(()=>{
   const kind=rule.choices||rule.discrete?'<span class="autoKind">'+tr('autoSet')+'</span>':
    '<select aria-label="'+tr('autoKind')+'" data-change="kind" '+(siblings.length>1||!max?'disabled':'')+'>'+
     option('set',tr('autoSet'),!a.duration)+option('ramp',tr('autoRamp'),a.duration)+'</select>';
-  function choiceText(v){
-   if(soundOptions(k))return tr(soundOptions(k)[v]);
-   if(k==='mode')return modeLabel(v);
-   if(k==='loop')return String.fromCharCode(65+v);
-   if(k==='shiftReference')return pitchName(v);
-   if(k==='program')return gmPrograms[v];
-   if(k==='bank')return gmCartridges[v].title;
-   if(k==='lane.0'||k==='lane.1'||k==='lane.2')return v?'On':'Off';
-   if(k.startsWith('mapping.'))return v===null?tr('followDrum'):kitName(v);
-   if(k==='division'||k.startsWith('division.'))return '1/'+v;
-   if(typeof v==='boolean')return v?'On':'Off';
-   return typeof v==='number'?v:escapeName(tr(v));
-  }
+  const choiceText=v=>escapeName(String(choiceLabel(k,v)));
   if(studioAccess.limited()){
    const value=rule.snapshot?escapeName(a.value.name||a.value.recipe.kind):
     rule.command&&rule.choices.length===1?'':rule.choices?choiceText(a.value):number(a.value)+rule.unit;
@@ -157,10 +177,10 @@ const momentsPanel=(()=>{
  }
  function render(){
   const panel=$('#moments');if(!panel)return;
-  if(owner!==state){owner=state;beat=0;open=false;grid=1;armed=false}
+  if(owner!==state){owner=state;beat=0;open=false;grid=1;clearCapture()}
   panel.hidden=$('#desk').hidden&&!bottomDrawers.matches;
   const limited=studioAccess.limited();
-  if(!open||panel.hidden||limited)armed=false;
+  if(!capture&&(!open||panel.hidden||limited))armed=false;
   const add=$('#momentAdd');
   add.hidden=!open||limited;add.setAttribute('aria-pressed',String(armed));
   add.innerHTML=icon(armed?'X':'Plus')+tr(armed?'cancel':'autoAdd');
@@ -252,6 +272,7 @@ const momentsPanel=(()=>{
   if(b?.dataset.repeat!==undefined)return editRepeat(+b.dataset.repeat);
   if(b?.id==='momentAdd'){
    if(studioAccess.limited())return;
+   if(capture)return cancel();
    armed=!armed;render();return;
   }
   if(b?.id==='momentsToggle'){
@@ -294,5 +315,5 @@ const momentsPanel=(()=>{
   window.addEventListener('resize',()=>{if(open)render()});
   render();
  }
- return {init,render,tick,highlight,canTake,take,cancel,collapse:()=>setOpen(false),get armed(){return armed}};
+ return {init,render,tick,highlight,caption,choiceLabel,learn,canTake,take,cancel,collapse:()=>setOpen(false),get armed(){return armed}};
 })();

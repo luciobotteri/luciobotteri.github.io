@@ -1549,3 +1549,26 @@ header .deck #monitorVolume{width:clamp(72px,7vw,116px);padding:0;cursor:pointer
 #controlPrompt{position:fixed;z-index:5000;left:50%;transform:translateX(-50%);bottom:calc(40px + env(safe-area-inset-bottom));background:var(--face);border:1px solid var(--line);border-radius:14px;padding:12px 18px;box-shadow:0 6px 26px #0005;width:max-content;max-width:95vw}
 #controlPrompt button{padding:8px}
 #rack .controlTarget{outline:2px solid var(--green,#50d9bf);outline-offset:2px;cursor:crosshair}
+
+.shopVariant{display:flex;align-items:center;gap:12px;margin:9px 0;color:var(--dim);font-size:.84rem}
+.shopVariant select,.preferences #padName{background:var(--well);color:var(--ink);border:1px solid var(--line);border-radius:8px;min-width:0;padding:7px;flex:1}
+.preferences #padColor{width:62px;height:34px;padding:2px;cursor:pointer}
+.remoteBank{display:grid;grid-template-columns:repeat(auto-fit,minmax(94px,1fr));gap:10px}
+.remoteCell{min-width:0;background:var(--well);padding:6px;border-radius:12px;color:var(--accent)}
+.remoteCell>div{height:66px;display:grid;place-items:center}
+.remoteCell button[data-pad]{background:var(--accent);color:#151922;width:62px;height:54px;border-radius:12px;font-size:18px;box-shadow:inset 0 -4px #0003;text-shadow:0 0 3px #fff}
+.remoteCell button[data-pad]:active{transform:translateY(2px);box-shadow:inset 0 2px #0004}
+.remoteCell button[data-pad-edit]{display:flex;align-items:center;justify-content:center;gap:4px;padding:0 2px;width:100%;color:var(--ink)}
+.remoteCell button span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.remoteCell .ico{width:14px;flex:none;color:var(--dim)}
+.remoteRange{display:grid;place-items:center;width:100%;position:relative}
+.remoteRange input{width:100%;accent-color:var(--accent);margin:0;cursor:ew-resize}
+.remoteDial{width:54px;height:54px;border-radius:50%;background:conic-gradient(from 220deg,var(--accent) var(--angle),var(--line) 0 280deg,transparent 0)}
+.remoteDial:before,.remoteDial:after{content:"";position:absolute;inset:5px;border-radius:50%;background:var(--face);pointer-events:none}
+.remoteDial:after{inset:9px 25px auto;height:13px;border-radius:2px;background:var(--ink);transform-origin:50% 18px;transform:rotate(calc(var(--angle) - 140deg))}
+.remoteDial input{opacity:0;position:absolute;inset:0;height:100%;writing-mode:vertical-lr;direction:rtl;cursor:ns-resize}
+.remoteDial:focus-within{outline:2px solid var(--accent)}
+.remoteFace button[data-pad-add]{justify-self:end}
+html:has(meta[name="studio-demo"]) .remoteFace :is([data-pad-add],[data-pad-edit] .ico){display:none}
+html:has(meta[name="studio-demo"]) .remoteFace [data-pad-edit]{pointer-events:none}
+

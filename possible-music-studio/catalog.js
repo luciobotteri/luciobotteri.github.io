@@ -53,7 +53,7 @@ function catalog(){
  if(!shop)$('#storeAll').onclick=()=>storeInCabinet(state.items.filter(m=>m.active),true);
  if(shop){
   const search=$('.search input');search.value=query;
-  search.oninput=()=>{query=search.value;showProducts()};
+  search.oninput=()=>{query=search.value;chosenVariant.clear();showProducts()};
   const picker=$('.shopCategory');picker.value=group;
   picker.onchange=()=>$('.groups [data-group="'+picker.value+'"]').click();
   for(const button of all('[data-group]'))button.onclick=()=>{
@@ -64,6 +64,32 @@ function catalog(){
  }
  showProducts();
 }
+// Families affect discovery only. Every variant keeps its product ID.
+const shopFamilies=[
+ ['audioSelector','noteSelector','phraseSelector','audioOutput','noteOutput','phraseOutput'],
+ ['noise','noisePro'],['tape','tapePro'],['verb','verbPro'],['vinylBasic','vinyl']
+];
+const chosenVariant=new Map();
+function familyOf(id){return shopFamilies.find(f=>f.includes(id))}
+function groupProducts(matches){
+ const seen=new Set(),result=[];
+ for(const m of matches){
+  const family=familyOf(m.type);
+  if(!family){result.push(m);continue}
+  if(seen.has(family))continue;
+  seen.add(family);
+  const preferred=chosenVariant.get(family[0]);
+  const selected=preferred&&family.includes(preferred)?{type:preferred,inputs:inputCount(preferred)}:m;
+  result.push(selected);
+ }
+ return result;
+}
+function variantPicker(id){
+ const family=familyOf(id);
+ if(!family)return '';
+ return '<label class="shopVariant">'+tr('shopVariant')+'<select data-family="'+family[0]+'">'+family.map(k=>
+  '<option value="'+k+'" '+(id===k?'selected':'')+'>'+types[k].label+'</option>').join('')+'</select></label>';
+}
 function showProducts(){
  const shop=tab==='store',term=normalize(query.trim());
  const split=shop&&group!=='all'&&!!term;
@@ -71,16 +97,18 @@ function showProducts(){
   .filter(({id,name,description,category})=>normalize(name+' '+description+' '+category+' '+words[id][1]+(id==='noise'?' white pink brown bianco rosa marrone':id==='ambience'?' pioggia mare vento fuoco treno aereo notte temporale':id==='soundModule'?' midi soundfont piano guitar strings sampler gm':id==='miniKeys'?' tastiera keyboard piano':'')).includes(term))
   .sort((a,b)=>shopRank(a.id)-shopRank(b.id))
   .map(({id})=>({type:id,inputs:inputCount(id)})):state.items.filter(m=>m.type!=='out').sort((a,b)=>a.active-b.active);
- const items=shop&&group!=='all'?matches.filter(m=>types[m.type].group===group):matches;
- $('.count').textContent=split?matches.length:items.length;
+ const results=shop?groupProducts(matches):matches;
+ const items=shop&&group!=='all'?results.filter(m=>types[m.type].group===group):results;
+ $('.count').textContent=split?results.length:items.length;
  function cards(list,suffix=''){
   return list.map(m=>{
   const t=types[m.type],id=m.id,cost=deskCost(price(m)),locked=lockedInstrument(m)&&!m.active;
   const badge='<span class="badge" style="--tone:'+variable(shop?t.tone:tone(m))+'">'+icon(t.ic)+'</span>';
   const trial=shop?'<button class="secondary tryProduct" data-try="'+m.type+'">'+icon('Volume2')+tr('tryInstrument')+'</button>':'';
-  if(shop&&locked)return '<article class="product proLocked" data-product="'+m.type+'"><div class="productTitle">'+badge+'<h2>'+t.label+'</h2>'+proBadge()+'</div><p>'+(m.type==='tapePro'?tr('proTapeDescription'):t.desc)+'</p>'+'<div class="buyRow">'+trial+'<button data-view-pro="'+m.type+'">'+tr('proView')+'</button></div></article>';
+  const title=familyOf(m.type)?.[0]==='audioSelector'?tr('selectorFamily'):t.label;
+  if(shop&&locked)return '<article class="product proLocked" data-product="'+m.type+'"><div class="productTitle">'+badge+'<h2>'+title+'</h2>'+proBadge()+'</div>'+variantPicker(m.type)+'<p>'+(m.type==='tapePro'?tr('proTapeDescription'):t.desc)+'</p>'+'<div class="buyRow">'+trial+'<button data-view-pro="'+m.type+'">'+tr('proView')+'</button></div></article>';
   const grip=locked?'<span class="grip"></span>':'<span class="grip" title="'+tr('dragHere')+'">'+icon('GripVertical')+'</span>';
-  if(shop)return '<article class="product" data-product="'+m.type+'"><div class="productTitle">'+grip+badge+'<h2>'+t.label+'</h2>'+starButton(t,m.type)+'</div><p>'+t.desc+'</p>'+
+  if(shop)return '<article class="product" data-product="'+m.type+'"><div class="productTitle">'+grip+badge+'<h2>'+title+'</h2>'+starButton(t,m.type)+'</div>'+variantPicker(m.type)+'<p>'+t.desc+'</p>'+
    '<div class="buyRow">'+(isPercussion(m)?inputPicker(m.type+'Count'+suffix,m.inputs,8,'channel',1):t.maxPorts?inputPicker(m.type+'Count'+suffix,m.inputs,t.maxPorts,portSide(m)):'<span class="kind">'+(studioAccess.enabled()||m.type==='pianoRoll'?studioAccess.isProItem(m)?proBadge():tr('proIncluded'):tr(t.group))+'</span>')+
    trial+'<button class="primary" data-buy="'+m.type+'" '+(cost>state.cash?'disabled':'')+'>'+addLabel(cost)+'</button></div></article>';
   const placeButton=locked?'<button class="secondary" data-view-pro="tapePro">'+tr('proView')+'</button>':
@@ -92,8 +120,15 @@ function showProducts(){
  const empty='<p>'+tr(shop?'none':'nothing')+'</p>';
  $('.products').innerHTML=split?
   (cards(items)||'<p class="categoryEmpty">'+tr('noneInCategory',tr(group))+'</p>')+
-  '<h2 class="globalMatches">'+tr('allInstruments')+'</h2>'+(cards(matches,'Global')||empty)
+  '<h2 class="globalMatches">'+tr('allInstruments')+'</h2>'+(cards(results,'Global')||empty)
   :cards(items)||empty;
+ if(shop)for(const pick of all('[data-family]'))pick.onchange=()=>{
+  chosenVariant.set(pick.dataset.family,pick.value);
+  const top=pick.closest('article').getBoundingClientRect().top;
+  showProducts();
+  const next=all('[data-family="'+pick.dataset.family+'"]').sort((a,b)=>Math.abs(a.getBoundingClientRect().top-top)-Math.abs(b.getBoundingClientRect().top-top))[0];
+  next?.focus({preventScroll:true});
+ };
  // Apply new ranks on the next list render so the card stays under the pointer.
  if(shop)for(const star of all('[data-star]'))star.onclick=()=>{
   const id=star.dataset.star;
@@ -106,7 +141,7 @@ function showProducts(){
   shopInputs.set(id,+pick.value);
   const cost=price({type:id,inputs:+pick.value});
   for(const copy of all('.products [data-buy="'+id+'"]')){
-   copy.closest('article').querySelector('select').value=pick.value;
+   copy.closest('article').querySelector('.inputPicker select').value=pick.value;
    copy.textContent=addLabel(cost);copy.disabled=state.cash<deskCost(cost);
   }
  };
