@@ -11,7 +11,7 @@ function deskAction(m,key){
   if(!canMute(m))return;
   return {choices:['','mute',...(canBypass(m)?['bypass']:[])],timed:true,gesture:m.type==='rack'||signal(m,'send')!=='audio'};
  }
- if(m.type==='rack')return;
+ if(m.type==='rack'){const c=m.macros?.find(c=>c.id===key);return c&&macroRule(c)}
  if(!Object.hasOwn(m.p,key)){
   const rule=musicalGesture(m,key);
   return rule&&{...rule,timed:true,gesture:true,musical:true};
@@ -28,12 +28,14 @@ function validAction(rule,value){
   Number.isFinite(value)&&(!rule.integer||Number.isInteger(value))&&value>=rule.min&&value<=rule.max);
 }
 function actionValue(m,k){
+ if(m.type==="rack"&&k.startsWith("macro"))return m.macros?.find(c=>c.id===k)?.value;
  if(!Object.hasOwn(m.p,k)){const rule=musicalGesture(m,k);if(rule)return rule.read()}
  if(k==='running')return !m.paused;
  if(k==='reset')return true;
  return k==='mode'?m.mode||'':m.p[k];
 }
 function writeAction(m,k,v){
+ if(m.type==="rack"&&k.startsWith("macro")){const c=m.macros?.find(c=>c.id===k);if(c)c.value=v;return}
  if(k==='running'){if(v)delete m.paused;else m.paused=true;return}
  if(k==='reset')return;
  if(k!=='mode')m.p[k]=v;
@@ -50,14 +52,21 @@ function performAction(m,k,v,robot=false){
  const rule=deskAction(m,k);
  if(!validAction(rule,v))return false;
  if(!robot&&k!=='generate')studioMetrics.instrument('edit',m.type);
- if(rule.musical)return performMusic(m,k,v,rule,robot);
+ if(m.type==="rack"&&k.startsWith("macro"))return setMacro(m,m.macros.find(c=>c.id===k),v,robot);
+ if(rule.musical){
+  const done=performMusic(m,k,v,rule,robot);
+  if(rack.querySelector('[data-mrow]'))for(const r of visibleItems())if(r.macros)paintMacros(r);
+  return done;
+ }
  if(k==='running'||k==='reset'){setTransport(m,k,v);return true}
  writeAction(m,k,v);
+ if(m.type==='chordMaker'&&k==='mode')revoiceChord(m);
  if(['scope','spectrum'].includes(m.type))paint();else sound.update(m.id,k,v,robot);
  paintAction(m,k);
  return true;
 }
 function paintAction(m,k){
+ if(rack.querySelector('[data-mrow]'))for(const r of visibleItems())if(r.macros?.some(c=>c.targets.some(t=>t.id===m.id&&t.k===k)))paintMacros(r);
  if(rack.querySelector('[data-sweep]'))remotePanel.sync();
  const el=$('#m'+m.id)||$('[data-control="'+directControl(m.id,k).id+'"]');
  if(!el)return;
@@ -108,6 +117,11 @@ function musicalGesture(m,key){
   ...domain,caption,read:()=>target[name],apply:v=>{target[name]=v;after?.(v)}
  });
  const num=(min,max)=>({min,max,integer:true,discrete:true,unit:''});
+ if(m.type==='chordMaker'){
+  if(key==='chordPad')return field(d,key,{choices:Array.from({length:20},(_,i)=>i)},tr('chordPad'));
+  if(key==='inversion')return field(d,key,num(0,3),tr('inversion'));
+  if(key==='strum')return field(d,key,{min:-120,max:120,unit:' ms',integer:true},tr('strum'));
+ }
  const bool={choices:[true,false]};
  const command=(caption,apply,choices=[true])=>({caption,apply,command:true,choices,read:()=>choices[0]});
  if(m.type==='speech'&&['speak','stopSpeech'].includes(key))return command(tr(key),()=>{
@@ -188,7 +202,7 @@ function musicalGesture(m,key){
   if(Object.hasOwn(options,k))return field(d,k,{choices:options[k]},tr({order:'arpOrder',count:'arpCount',arpScale:'scale',stride:'arpSteps',division:'liveDivision'}[k]));
  }
  if(m.type==='miniKeys'&&k==='holdKeys')return field(d,k,bool,tr('arpHold'),v=>{if(!v)releaseKeyboard(m,true)});
- if(m.type==='miniKeys'&&k==='octave')return field(d,k,num(-1,8),tr('keyOctave'));
+ if(m.type==='miniKeys'&&k==='octave')return field(d,k,num(-1,9-(d.span||1)),tr('keyOctave'));
  if(m.type==='soundModule'){
   if(k==='program')return field(d,k,{choices:gmPrograms.map((_,i)=>i)},'Program');
   if(k==='bank')return field(d,k,{choices:Object.keys(gmCartridges)},'Soundbank');
@@ -201,6 +215,11 @@ function musicalControl(m,key,value){
 function performMusic(m,key,v,rule,robot){
  if(key==='generate'){rule.apply(robot);return true}
  rule.apply(v);
+ if(m.type==='chordMaker'){
+  if(key!=='strum')revoiceChord(m);
+  const slider=$('#m'+m.id+' [data-strum]');
+  if(key==='strum'&&slider){slider.value=v;slider.nextElementSibling.textContent=strumLabel(v);return true}
+ }
  if(m.type==='speech')return true;
  if(m.type==='mix'){
   sound.update(m.id,'strips');
@@ -245,6 +264,7 @@ function performMusic(m,key,v,rule,robot){
 function actionCatalog(m){
  const keys=new Set([...Object.keys(m.p),'mode','running','reset',...Object.keys(m.music||{}),
   ...Object.keys(m.music?.locks||{}),'generate','shuffle','redraw','freedom','root','min','max','density']);
+ for(const c of m.macros||[])keys.add(c.id);
  if(m.type==='speech')keys.add('speak').add('stopSpeech');
  if(m.type==='mix')for(const k of inputs(m))keys.add('mute.'+k).add('solo.'+k);
  if(m.music?.loops)keys.add('loop').add('division.0');

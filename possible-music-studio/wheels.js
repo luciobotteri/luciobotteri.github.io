@@ -30,7 +30,7 @@ function initWheels(){
  rack.addEventListener('pointermove',e=>{
   const t=touches.get(e.pointerId);if(!t||t.b.dataset.wheel)return;
   const {m,b,x,y,size:[w,h]}=t,unit=b.closest('.unit');
-  m.music.width=clamp(Math.round(w+(e.clientX-x)/scene.z),456,1100);
+  m.music.width=clamp(Math.round(w+(e.clientX-x)/scene.z),keyMinWidth(m),1540);
   m.music.height=clamp(Math.round(h+(e.clientY-y)/scene.z),256,500);
   unit.style.width=m.music.width+'px';unit.style.height=m.music.height+'px';cables();
  });

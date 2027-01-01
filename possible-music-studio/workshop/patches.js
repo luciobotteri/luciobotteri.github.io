@@ -143,6 +143,11 @@ function listeningPatch(type,count,voice){
    wire(add('miniKeys'),main,'notes');
    end=wire(main,add('soundModule'),'notes');hint='Open Edit roll and drag a note. Arm Rec to layer the keyboard over the chords.';break;
   }
+  case 'chordMaker':{
+   const source=melody(add('seq'),[48,53,50,55]);bankLoop(source).division=2;
+   wire(source,main,'notes');
+   end=wire(main,add('soundModule'),'notes');hint='Change pads, then move Strum left or right. Edit a custom pad to build your own chord.';break;
+  }
   case 'voiceAllocator':{
    wire(add('miniKeys'),main,'notes');
    allocationPorts.forEach(port=>output(wire(main,add('osc',0,0,{shape:'triangle',level:22}),'notes',port)));

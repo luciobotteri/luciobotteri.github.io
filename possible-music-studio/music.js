@@ -128,6 +128,7 @@ function timeline(ctx,project,offline,offset){
   if(!offline||api.liveControls)for(let edge=Math.floor(now()*16)/16;edge<until;edge+=.0625)
    for(const entry of entries)entry.schedule(edge);
   for(const entry of entries)entry.schedule(until);
+  api.flushChords?.();
  }
  function start(){
   if(!offline&&ctx.state==="suspended")return;
@@ -166,6 +167,7 @@ function paintAllocations(graph){
 function clockDisplay(){
  paintRolls();
  paintAllocations(sound.graph||keyboardGraph);
+ paintChords(sound.graph||keyboardGraph);
  const beat=Math.floor(sound.scorePosition()),out=$('#position');
  const label=String(Math.floor(beat/4)+1).padStart(3,'0')+'.'+(beat%4+1);
  if(out.textContent!==label)out.textContent=label;

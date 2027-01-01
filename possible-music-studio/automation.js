@@ -15,13 +15,13 @@ const momentsPanel=(()=>{
  }
  let owner,open=false,beat=0,grid=1,armed=false;
  function highlight(){
-  const controls=['generate','loop','chain','protect','soundStep','transposeMenu','rotate','plays','hit','muteRow','shuffle','turn','turnTo','redraw','lane','auto','muteVoice'];
-  const selectors=controls.map(k=>'[data-music="'+k+'"]').join(',')+',[data-vocal],[data-say],[data-route],[data-strip],[data-oct],[data-pitch],[data-player],[data-device],[data-hits],[data-free],[data-program],.laneBar,[data-duration]';
+  const controls=['chordPad','generate','loop','chain','protect','soundStep','transposeMenu','rotate','plays','hit','muteRow','shuffle','turn','turnTo','redraw','lane','auto','muteVoice'];
+  const selectors=controls.map(k=>'[data-music="'+k+'"]').join(',')+',[data-strum],[data-vocal],[data-say],[data-route],[data-strip],[data-oct],[data-pitch],[data-player],[data-device],[data-hits],[data-free],[data-program],.laneBar,[data-duration]';
   for(const el of all('#rack .autoEligible'))el.classList.remove('autoEligible');
   if(!armed)return;
   for(const el of rack.querySelectorAll(selectors))el.classList.add('autoEligible');
-  for(const el of all('#rack .dial,#rack .fader,#rack .quickMode,#rack [data-wave],#rack [data-local],#rack [data-set],#rack .steps button')){
-   const m=modOf(el),parameter=el.dataset.local||el.dataset.set||(el.closest('.steps')?'pattern':el.dataset.key)||(el.dataset.wave?'shape':'mode');
+  for(const el of all('#rack [data-mac],#rack .dial,#rack .fader,#rack .quickMode,#rack [data-wave],#rack [data-local],#rack [data-set],#rack .steps button')){
+   const m=modOf(el),parameter=el.dataset.mac||el.dataset.local||el.dataset.set||(el.closest('.steps')?'pattern':el.dataset.key)||(el.dataset.wave?'shape':'mode');
    if(deskAction(m,parameter)?.timed&&(capture?capture.accept(m,parameter):actionWindow(state,beat,{instrumentId:m.id,parameter})!==null))
     el.classList.add('autoEligible');
   }
@@ -146,14 +146,14 @@ const momentsPanel=(()=>{
    if(k.startsWith('mapping.'))return v===null?tr('followDrum'):kitName(v);
    if(k==='division'||k.startsWith('division.'))return '1/'+v;
    if(typeof v==='boolean')return v?'On':'Off';
-   return typeof v==='number'?v:tr(v);
+   return typeof v==='number'?v:words[v]?tr(v):String(v);
   }
  function row(a,i,m,stored){
   if(!m)return '';
   const k=a.parameter,rule=deskAction(m,k);
   if(!rule?.timed)return '';
-  const name=moduleName(m),label=name+' · '+caption(k,m);
-  const title='<span class="autoTarget" style="--tone:'+color(m)+'">'+icon(types[m.type].ic)+'<b title="'+label+'">'+name+'</b><small>'+caption(k,m)+'</small>'+(stored?icon('Archive'):'')+'</span>';
+  const name=moduleName(m),safeCaption=escapeName(String(caption(k,m))),label=name+' · '+safeCaption;
+  const title='<span class="autoTarget" style="--tone:'+color(m)+'">'+icon(types[m.type].ic)+'<b title="'+label+'">'+name+'</b><small>'+safeCaption+'</small>'+(stored?icon('Archive'):'')+'</span>';
   const remove='<button class="autoDelete" title="'+tr('autoDelete')+'" aria-label="'+tr('autoDelete')+' · '+label+'" data-drop-action>'+icon('Trash2')+'</button>';
   const siblings=momentAt(state,beat).filter(b=>addressOf(a)===addressOf(b));
   const max=actionWindow(state,beat,a);

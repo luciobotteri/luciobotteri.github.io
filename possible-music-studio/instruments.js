@@ -30,6 +30,7 @@ function instrumentRegistry(ctx,host,state){
         const oscillator=ctx.createOscillator(), amp=gain(type===p.shape?1:0);
         oscillator.type=type;
         oscillator.frequency.value=p[pitch];
+        if(item.type==='osc'){oscillator.detune.value=p.shiftFine??0;(n.params.shiftFine??=[]).push(oscillator.detune)}
         n.params[pitch].push(oscillator.frequency);
         oscillator.connect(amp).connect(n.out);
         n.voices.push({type,amp});

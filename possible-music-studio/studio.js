@@ -106,6 +106,7 @@ function readPatch(raw){
     if(m.items.length<2)throw Error('rack');
     Object.assign(item,decode(m,depth+1));
     item.controls=restoreControls(item,m.controls);
+    if(m.macros)item.macros=readMacros(item,m.macros);
     if(typeof m.configName==='string')item.configName=m.configName.slice(0,80);
     item.defaultConfig=m.defaultConfig?checkedSettings(item,m.defaultConfig):getSettings(item);
    }
@@ -545,7 +546,7 @@ function contents(m){
  case 'tape':return '<div class="ahControls tapeWear"><span>'+tr('tapeClean')+'</span>'+knob(m,'wear',false,undefined,true)+'<span>'+tr('tapeWorn')+'</span></div>';
  case 'vinyl':case 'granular':case 'verbPro':case 'tapePro':return '<div class="ahControls '+(Object.keys(p).length===6?'grainPanel':'tapePanel')+'">'+Object.keys(types[m.type].p).map(k=>knob(m,k,false,undefined,true)).join('')+'</div>';
  case 'rack':return rackFace(m);
- case 'osc':return waveButtons(p)+voiceDials(m,3);
+ case 'osc':return waveButtons(p)+voiceDials(m,4);
  case 'pulseOsc':case 'operator':return voiceDials(m,4);
  case 'ladder':return voiceDials(m,3);
  case 'lfo':return waveButtons(p)+'<div class="params">'+knob(m,m.type==='osc'?'freq':'rate')+knob(m,'level')+'</div>';
@@ -642,6 +643,8 @@ function renderDesk(){
   return '<article class="unit'+(isPercussion(m)&&kitJoint(m)?' joined-'+m.type:'')+'" data-mode="'+(m.mode||'')+'" id="m'+m.id+'" data-id="'+m.id+'" aria-label="'+moduleName(m)+'" style="--tone:'+variable(tone(m))+';left:'+x+'px;top:'+y+'px;width:'+w+'px;height:'+h+'px">' +face+ports(m)+'</article>';
  }).join('');
  if(!inside())rack.insertAdjacentHTML('beforeend',(state.fragments||[]).filter(f=>!f.owner).map(fragmentTile).join(''));
+ for(const m of visibleItems())if(m.macros)paintMacros(m);
+ rack.classList.toggle('capturing',!!macroDraft);
  paintMedia();momentsPanel.highlight();selectionUI();
  focusTools();
  for(const m of visibleItems())if(m.type in filters)filterCurve(m);

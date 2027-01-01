@@ -110,16 +110,20 @@ function enterRack(m){
  refresh();fit();
 }
 function leaveRack(){
+ if(macroDraft?.draft===inside()&&macroDraft){
+  const d=macroDraft;macroDraft=null;for(const t of macroParams(d.r))sound.update(t.m.id,t.k,t.m.p[t.k]);
+ }
  const previous=editors.pop();
  if(!previous)return;
  scene=previous.scene;refresh();apply();
 }
 function rackFace(m){
- const controls=(m.controls||[]).map(c=>faceControl(m,c)).join('');
+ const controls=(m.controls||[]).map(c=>faceControl(m,c)).join('')+macroFace(m);
  const summary=m.items.map(moduleName).join(' → ');
  return (controls?'<div class="panelFace">'+controls+'</div>':'<div class="chain" title="'+summary+'">'+m.items.slice(0,5).map(x=>'<span style="--tone:'+variable(tone(x))+'" class="badge" title="'+moduleName(x)+'">'+icon(types[x.type].ic)+'</span>').join('')+
  (m.items.length>5?'<b>+'+(m.items.length-5)+'</b>':'')+'</div>')+
  '<div class="rackActions"><button class="primary" data-enter="'+m.id+'">'+icon('Boxes')+tr('enter')+'</button>'+
+ '<button data-addmacro="'+m.id+'">+ '+tr('macroControl')+'</button>'+
  (!inside()?'<button class="secondary" data-unfold="'+m.id+'">'+tr('unfold')+'</button>':'')+'</div>';
 }
 function selectionUI(){
@@ -134,6 +138,7 @@ function selectionUI(){
  for(const u of all('#rack .unit'))u.classList.toggle('picked',selection.has(+u.dataset.id));
  bar.hidden=!current&&!selecting&&!selection.size;
  if(bar.hidden)return;
+ if(current&&macroDraft?.draft===current)return captureBar(bar,macroDraft);
  if(current){
   bar.innerHTML='<button data-leave class="secondary">'+icon('Undo2')+tr('back')+'</button><b>'+moduleName(current)+'</b>'+
    (editors.length===1?'<button data-unfold="'+current.id+'">'+tr('unfold')+'</button>':'');

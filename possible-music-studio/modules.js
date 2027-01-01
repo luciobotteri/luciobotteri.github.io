@@ -117,7 +117,7 @@ for(const [type,signal] of selectorSignals){
  });
 }
 module('mix','utility','SlidersVertical',{a:78,b:56},{maxPorts:12,bypass:true,w:222,h:282});
-module('osc','source','AudioWaveform',{freq:220,shape:'sine',level:70,glide:0},{h:240,gestureControls:['glide']});
+module('osc','source','AudioWaveform',{freq:220,shape:'sine',level:70,glide:0,shiftFine:0},{h:240,gestureControls:['glide']});
 module('pulseOsc','source','AudioWaveform',{freq:220,level:45,duty:50,glide:0},{w:408,h:182,gestureControls:['glide'],ports:{freq:[0,18],duty:[0,40],level:[0,85],send:[100,55]}});
 module('operator','source','Radio',{freq:220,fmRatio:1,deviation:450,level:50},{w:432,h:182,ports:{freq:[0,18],fmIn:[0,39],level:[0,85],send:[100,55]}});
 module('dualRing','fx','CircleDot',{wet:100},{bypass:true,ports:{in:[0,35],carrier:[0,76],send:[100,50]}});
@@ -148,7 +148,7 @@ function soundOptions(key){
 }
 // Only parameters added after the original instruments shipped have implicit defaults.
 function upgradedParameter(type,key){
- if(type==='osc'&&key==='glide')return true;
+ if(type==='osc'&&['glide','shiftFine'].includes(key))return true;
  return ({unison:['level','shape'],bass:['bassSaw','bassSquare','bassSub'],organ:['organ1','organ2','organ3','organ4','organ6','organ8'],
   fm:['level','fmRatio'],pad:['intervalA','intervalB','intervalC']})[type]?.includes(key);
 }
@@ -195,7 +195,7 @@ function portMap(m){
  if(m.type==='rack'){
   const ports={},keys=Object.keys(portMap(firstOf(m))).filter(k=>!outputPort(k)&&!modKey(k));
   const controls=m.controls||[];
-  const height=rackHeight(controls.length,keys.length);
+  const height=rackHeight(controls.length+(m.macros?.length||0),keys.length);
   const taken=[];
   controls.forEach((c,i)=>{
    if(!hasModJack(m,c))return;
@@ -232,7 +232,7 @@ function dimensions(m){
  if(musicTypes.has(m.type))return musicTypes.get(m.type).size(m);
  if(m.type==='rack'){
   const audio=Object.keys(portMap(firstOf(m))).filter(k=>!outputPort(k)&&!modKey(k)).length;
-  const count=m.controls?.length||0;
+  const count=(m.controls?.length||0)+(m.macros?.length||0);
   return [count?350:310,rackHeight(count,audio)];
  }
  if(m.type==='mix'&&m.inputs>2)return [310,87+m.inputs*38];

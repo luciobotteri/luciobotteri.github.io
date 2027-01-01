@@ -1572,3 +1572,41 @@ header .deck #monitorVolume{width:clamp(72px,7vw,116px);padding:0;cursor:pointer
 html:has(meta[name="studio-demo"]) .remoteFace :is([data-pad-add],[data-pad-edit] .ico){display:none}
 html:has(meta[name="studio-demo"]) .remoteFace [data-pad-edit]{pointer-events:none}
 
+.miniKeys .octave select[data-keyspan]{width:75px;height:36px;font-size:13px;padding:0 6px}.miniKeys .octave{gap:6px;white-space:nowrap}
+.macroRow{gap:4px;--accent:var(--tone)}
+.macroRow .bindingLabel{flex:1}
+.macroRow button{min-width:28px;max-width:118px;height:34px;padding:3px 6px;background:var(--well);overflow:hidden}
+.macroRow select{width:120px}
+.macroRow button[aria-pressed=true]{color:var(--tone);outline:1px solid currentColor}
+.macroRow .remoteDial{flex:none}
+.macroRow [data-reapply]{color:var(--orange)}
+.macroLimits,.macroListen{display:grid;grid-template-columns:1fr 22% 22%;gap:6px;align-items:center;margin:10px 0}
+.macroListen{grid-template-columns:44px 1fr 44px}
+.macroLimits input:not([type=checkbox]){width:100%;min-width:0}
+#macroEditor .macroLimits label{display:flex;align-items:center;gap:6px;font-size:13px}
+#macroEditor input[type=checkbox]{width:17px;flex:none}
+#rack.capturing .unit :is(button:not([data-edit],[data-enter]),select,.jack){pointer-events:none;opacity:.5}
+#selectionBar:has([data-take-end]){flex-wrap:wrap}
+#macroEditor .ctrlRow :is(input,select){max-width:36%}
+#macroEditor #macOption{width:100%;margin-top:12px}
+#macroEditor #macroName{width:100%;margin-bottom:10px}
+
+.chordFace{grid-template-columns:minmax(0,1fr);gap:8px}
+[data-chord-screen]{display:grid;grid-template-columns:58px minmax(0,1fr);align-items:center;text-align:center;padding:12px;background:#161922;color:#b9c3d6;border-radius:10px;font:12px monospace}
+[data-chord-screen] b{display:block;color:#fff;font-size:21px}
+[data-chord-screen] svg{width:100%;display:block;margin-bottom:6px}
+[data-chord-screen] svg+div{height:15px;overflow:auto;white-space:nowrap}
+.chordPads,.chordEditor>div{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+.chordFace button{background:var(--well)}
+.chordFace button:hover:not(:disabled){box-shadow:inset 0 0 0 1px var(--tone)}
+.chordFace .chordPads button{display:block;height:37px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.chordTitle{display:flex;gap:6px;align-items:center}
+.chordTitle strong{margin-right:auto;font-size:14px}
+.chordEditor{display:grid;height:166px;gap:6px}
+.chordEditor>div{grid-template-columns:repeat(7,1fr)}
+.chordEditor input{height:31px}
+.chordControls{display:grid;grid-template-columns:110px 1fr;gap:18px}
+.chordControls label{display:grid;gap:5px;font-size:13px}
+.chordControls label:last-child{grid-template-columns:minmax(0,1fr) 68px;align-items:center}
+.chordControls input{grid-row:2;width:100%;margin:0;accent-color:var(--tone)}
+.chordControls output{grid-row:2;text-align:right;font:12px monospace}

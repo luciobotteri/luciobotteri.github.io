@@ -659,6 +659,7 @@ var PMCore = (function(exports) {
 		audioSelector: 12,
 		soundModule: 48,
 		pianoRoll: 48,
+		chordMaker: 20,
 		voiceAllocator: 16,
 		noteShift: 16,
 		noteArp: 28,
