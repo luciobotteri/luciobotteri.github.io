@@ -5,7 +5,7 @@ function workshopScene(id,name,genre,bpm,volume,icon,description,compose){
  examples.push({id,name,genre,bpm,icon,description,build(desk){
   const {add,wire,melody,output}=desk,tracks=[];
   function track(label,source,level,fx=[]){
-   const y=tracks.length*444;
+   const y=tracks.length*660;
    const sourceAt=(type,p={})=>add(type,0,y,p);
    let seq,voice,extra;
    if(source.beats){
@@ -25,7 +25,7 @@ function workshopScene(id,name,genre,bpm,volume,icon,description,compose){
     seq=melody(sourceAt('seq'),steps.map(n=>n[0]));
     const clip=bankLoop(seq);clip.division=source.div||8;
     clip.notes.forEach((n,i)=>{n.length=steps[i][1]??1;n.velocity=steps[i][2]??86});
-    voice=wire(seq,add(source.type||'soundModule',520,y,source.params),'notes');
+    voice=wire(seq,add(source.type||'soundModule',580,y,source.params),'notes');
     if(source.program!=null)voice.music.program=source.program;
    }else voice=sourceAt(source.type,source.params);
    if(seq)seq.alias=label;
@@ -40,7 +40,7 @@ function workshopScene(id,name,genre,bpm,volume,icon,description,compose){
    wire(source,target,port,'send',depth);return source;
   }
   const steps=compose(track,drift);
-  const x=Math.max(...tracks.map(t=>t.end.x+size(t.end)[0]))+104,y=(tracks.length-1)*222;
+  const x=Math.max(...tracks.map(t=>t.end.x+size(t.end)[0]))+104,y=(tracks.length-1)*330;
   const mix=add('mix',x,y,{},tracks.length);
   tracks.forEach(({end,level},i)=>{mix.p[channels[i]]=level;wire(end,mix,channels[i])});
   for(const key of inputs(mix))mix.p[key]=Math.min(100,Math.round(mix.p[key]*volume/32));
@@ -183,3 +183,49 @@ examples.push(
    return [[mix,'Solo each channel in turn to hear the two cuts.'],[lead,'Reverse the longer cut, then change Root to shift the whole line.'],[kit,'Mute row two. Listen for the missing glass tick.']];
   }}
 );
+
+workshopScene('concierge','Concierge FM','Vaporwave',72,48,'Radio',
+ 'A late-night request line. Muted guitar answers the electric keys just behind the snare.',t=>{
+ const keys=t('Velvet',{program:4,line:[[69,3],72,-72,76,[74,2],[71,4],69,-69,64,67,[65,3],69,[72,2],71,-71,[67,2],64,62,[-62,2],64,68]},82,[sceneChorus(.24,34),sceneTape(53),sceneLow(2900)]);
+ t('Extension 9',{program:28,line:[[-60,5],60,64,-64,[-60,5],59,62,-62,[-60,5],57,60,-60,[-60,4],59,-59,62,64]},57,[['stereo',{pan:30}],sceneEcho(625,24)]);
+ t('Night clerk',{program:33,line:[[41,5],48,-48,52,[40,4],47,52,-52,40,[38,5],45,48,-48,[40,3],47,-47,52,47,44]},74,[sceneLow(1050)]);
+ const beat=t('Velour',{beats:['X......x..x....g','....x.......X...','..x...g...x..gg.','..............?.']},47,[sceneLow(4300),sceneVerb(1.6,15)]);
+ return [[keys.effects[1],'Bypass Tape and compare the tails of the keys.'],[beat.seq,'Mute the last kick to hear how it leads into beat one.'],[keys.effects[2],'Open the filter slowly to lift the keys above the guitar.']];
+});
+
+workshopScene('platinum','Platinum Card','Vaporwave',86,44,'Disc',
+ 'A polished department-store groove with a clipped slap bass and a brass sting that misses the downbeat.',t=>{
+ const bass=t('Magnetic strip',{program:36,line:[34,-34,46,41,-41,44,41,34,31,43,-43,38,43,-43,41,38,36,-36,48,43,-43,46,43,36,41,48,-48,53,48,-48,45,41]},70,[sceneTape(36)]);
+ const horns=t('Gold leaf',{program:61,line:[-65,65,[-65,3],69,[72,2],[-72,3],70,67,[-67,3],-63,63,[-63,3],67,[70,2],[-70,2],69,65,[-65,4]]},48,[sceneLow(2200),sceneVerb(2.4,28)]);
+ t('Showroom',{program:5,div:4,line:[[62,3],60,[58,3],62,[63,3],62,[60,2],57,60]},74,[sceneChorus(.39,43),sceneEcho(349,24)]);
+ t('Chrome',{beats:['X...x...X...x...','....X.......X...','g.x.g.x.g.x.g.xx','......g.......x.']},45,[sceneLow(5400)]);
+ return [[bass.seq,'Mute the high octave on step 3. Compare the first two beats.'],[horns.effects[0],'Open the filter to bring out the brass attack.'],[horns.seq,'Turn on the first step to land the horns on the kick.']];
+});
+
+workshopScene('holdmusic','Please Stay on the Line','Vaporwave',62,47,'Music',
+ 'A mellow saxophone slips in and out of a narrow telephone band over a very slow soul vamp.',t=>{
+ const sax=t('Operator',{program:65,line:[[-60,3],64,[67,3],69,[71,5],67,64,-64,[-60,2],62,65,[69,4],[67,3],64,[-64,4]]},61,[['band',{cutoff:1350,res:1}],sceneTape(64),sceneEcho(484,32)]);
+ t('Waiting room',{program:4,div:4,line:[[60,3],64,[59,3],62,[57,3],60,[59,2],62,59]},77,[sceneChorus(.15,52),sceneVerb(3.8,29)]);
+ t('Switchboard',{program:32,div:4,line:[[33,3],40,[36,3],43,[38,3],45,[40,2],47,44]},73);
+ t('Half speed',{beats:['X.........x.....','........X.......','..g...x...g...x.','.......?.......g']},36,[sceneTape(56),sceneLow(2600)]);
+ return [[sax.effects[0],'Bypass the band-pass to take the sax off the phone.'],[sax.effects[2],'Raise Wet until the pauses fill with replies.'],[sax.effects[1],'Lower Wear to steady the long note.']];
+});
+
+workshopScene('halocline','Halocline','Underwater ambient',75,38,'Waves',
+ 'Light bends where fresh water meets salt. A suspended flute line crosses two slow layers in C minor.',t=>{
+ const flute=t('Surface light',{program:73,line:[[-67,4],[74,3],75,[70,6],[-70,2],[65,3],67,[72,4],[-72,3],70,[67,4]]},64,[sceneEcho(600,33),sceneVerb(5,52)]);
+ t('Below',{type:'pad',params:{level:26},div:2,line:[[48,4],[44,4],[51,4],[46,4]]},61,[sceneLow(830),sceneChorus(.12,32)]);
+ t('Above',{program:89,div:2,line:[[55,4],[58,4],[62,4],[60,4]]},49,[sceneVerb(5,60)]);
+ const pearls=t('Suspension',{program:8,line:[72,-72,79,[-79,4],82,[-82,3],75,[-75,3]]},45,[['autopan',{rate:.14,depth:65}],sceneEcho(400,39),sceneVerb(4,45)]);
+ return [[pearls.seq,'Extend the last rest by one step to lock the bells to two bars.'],[flute.effects[0],'Switch the delay from 600 to 400 ms for straight eighths.'],[pearls.effects[0],'Listen in headphones and narrow Depth until the bells stay still.']];
+});
+
+workshopScene('bathyal','Bathyal Relay','Underwater ambient',68,24,'Activity',
+ 'A distant sonar answers a bowed bass. The spaces between the pings slowly change as the current passes.',t=>{
+ const sonar=t('Hydrophone',{type:'fm',params:{index:.48},line:[81,[-81,6],76,[-76,2],83,[-83,7]]},32,[sceneLow(1950),sceneEcho(662,42),sceneVerb(5,62)]);
+ const cello=t('Cable',{program:42,div:4,line:[[38,6],45,[-45,1],[41,5],48,[50,2],[36,6],[43,2],[43,4],[40,3],-40]},76,[sceneChorus(.13,26),sceneVerb(4.6,42)]);
+ t('Thermal vent',{type:'noise',params:{noiseColour:2,level:19}},42,[['band',{cutoff:550,res:1}],['tremolo',{rate:.09,depth:68}]]);
+ t('Below the shelf',{program:50,div:2,line:[[57,3],60,[64,4],[55,3],57,[59,4]]},60,[sceneLow(1650),sceneVerb(5,50)]);
+ return [[sonar.effects[1],'Bypass Echo to distinguish the three transmitted pulses from the reflections.'],[cello.effects[0],'Turn Depth down for a single steady bow.'],[sonar.seq,'Shorten the final rest by two steps. The pings now repeat every two bars.']];
+});
+
