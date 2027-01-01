@@ -1,1 +1,1 @@
-const studioBuild=Object.freeze({"version":"0.1.0","build":58,"commit":"7e94d002e26bb568a225bc5d816839e1fbaf4bfa","schema":1});
+const studioBuild=Object.freeze({"version":"0.1.0","build":59,"commit":"c7a56da5d8416753b9509802520874ae0ba2bfd0","schema":1});

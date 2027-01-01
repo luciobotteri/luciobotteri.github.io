@@ -255,9 +255,9 @@ main.accessWide{grid-template-columns:1fr}
 #onlyMissing{width:auto;height:auto}
 @media(max-width:680px){.translation{grid-template-columns:1fr;gap:5px}}
 
-#mode #scenes{grid-column:1/-1;grid-row:2}
+#mode #scenes,#mode #museum{grid-row:2}
 #lessons button[hidden]{display:none}
-#lessons button[data-scene][aria-current=true]{background:var(--well);color:var(--blue)}
+#lessons button[data-collection][aria-current=true]{background:var(--well);color:var(--blue)}
 
 #bench .heading{flex-wrap:wrap}
 #openStudio{color:var(--blue)}

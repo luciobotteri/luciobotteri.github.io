@@ -229,3 +229,108 @@ workshopScene('bathyal','Bathyal Relay','Underwater ambient',68,24,'Activity',
  return [[sonar.effects[1],'Bypass Echo to distinguish the three transmitted pulses from the reflections.'],[cello.effects[0],'Turn Depth down for a single steady bow.'],[sonar.seq,'Shorten the final rest by two steps. The pings now repeat every two bars.']];
 });
 
+
+// The museum uses ordinary editable desk instruments. No model-specific DSP.
+function exhibit(id,name,genre,bpm,description,build){
+ examples.push({id,name,genre,bpm,description,build,museum:true,icon:'AudioWaveform'});
+}
+function museumLine({add,melody},notes,division=8){
+ const seq=melody(add('seq'),notes);
+ bankLoop(seq).division=division;return seq;
+}
+function oscillatorBank(d,seq,voices){
+ const mix=d.add('mix',1020,150,{},voices.length);
+ const sources=voices.map(([shape,freq,level],i)=>{
+  const src=shape==='noise'?d.add('noise',620,i*270,{level}):
+   d.wire(seq,d.add('osc',620,i*270,{shape,freq,level}),'notes');
+  d.wire(src,mix,channels[i]);return src;
+ });
+ return {mix,sources};
+}
+function sweep(d,seq,target,x,y,decay,depth,port='cutoff'){
+ const env=d.wire(seq,d.add('ahdsr',x,y,{decay}),'notes');
+ d.wire(env,target,port,'send',depth);
+ return env;
+}
+exhibit('modeld','Three Oscillators','Minimoog Model D',92,
+ 'Three oscillators share a single phrase. Two envelopes shape brightness and level. The Studio filter and gain approximate the signal path without modelling the transistor ladder or mixer drive.',d=>{
+ const seq=museumLine(d,[36,36,43,-43,46,48,39,43,34,-34,41,46,43,39,38,-38]);
+ const {mix,sources}=oscillatorBank(d,seq,[['sawtooth',220,51],['square',221,35],['triangle',110,55],['noise',0,4]]);
+ const low=d.wire(mix,d.add('filter',1550,180,{cutoff:370,res:4}));
+ const amp=d.wire(low,d.add('gain',2070,180,{boost:-24}));
+ const contour=sweep(d,seq,low,1440,570,230,31);
+ const loud=sweep(d,seq,amp,1990,570,390,80,'boost');loud.p.sustain=45;
+ d.output(amp,2500,180);
+ return [[mix,'Solo A. Bring back B for beating, C for the lower octave and D for air.'],[sources[1],'Set 221 Hz to 220 Hz to remove the slow beating.'],[contour,'Lengthen Decay to keep the filter open.'],[loud,'Shorten the second envelope to turn each bass note into a pluck.']];
+});
+exhibit('dual','Narrow Passage','Korg MS-20',111,
+ 'Two oscillators pass through resonant high-pass and low-pass stages in series. Explore the moving band between them. The original filter circuits and external signal processor are outside this patch.',d=>{
+ const seq=museumLine(d,[45,57,52,48,-48,55,52,43,41,53,48,-48,47,50,43,40]);
+ const {mix}=oscillatorBank(d,seq,[['square',220,38],['sawtooth',440,26]]);
+ const hp=d.wire(mix,d.add('high',1490,180,{cutoff:300,res:5}));
+ const lp=d.wire(hp,d.add('filter',1990,180,{cutoff:680,res:5}));
+ const env=sweep(d,seq,lp,1810,550,340,36);
+ d.output(lp,2430,180);
+ return [[hp,'Raise Cutoff until the low notes turn hollow.'],[lp,'Lower the upper edge until only a narrow nasal sound remains.'],[env,'Increase Attack to make the filter open after the note begins.']];
+});
+exhibit('patch','Copper Telephone','ARP 2600',81,
+ 'A semi-modular patch study. Mix a dry tone, a metallic ring-modulated branch and noise. Studio uses an internal carrier and a digital room in place of a spring tank.',d=>{
+ const seq=museumLine(d,[57,-57,64,69,60,-60,67,62]);
+ const {add,wire,output}=d;
+ const dry=wire(seq,add('osc',620,0,{shape:'triangle',level:48}),'notes');
+ const wet=wire(seq,add('osc',620,285,{shape:'sine',level:47}),'notes');
+ const ring=wire(wet,add('ring',1010,285,{freq:173,wet:100}));
+ const mix=add('mix',1410,220,{},3);
+ [dry,ring,add('noise',620,570,{level:3})].forEach((m,i)=>wire(m,mix,channels[i]));
+ const lp=wire(mix,add('filter',1880,220,{cutoff:510,res:3}));
+ sweep(d,seq,lp,1770,570,480,47);
+ const room=wire(lp,add('verb',2310,220,{size:3.6,wet:35}));output(room,2760,220);
+ return [[mix,'Solo B to isolate the metallic sidebands.'],[ring,'Move Frequency slowly while the sequence repeats.'],[room,'Bypass the room to hear the abrupt ends of the pulses.']];
+});
+exhibit('acid','Silver Steps','Roland TB-303 · study',126,
+ 'A single oscillator, a resonant sweep and sixteen steps. Velocity marks the accents. Dedicated slide and the coupled accent circuit are missing.',d=>{
+ const seq=museumLine(d,[36,48,-48,36,43,36,46,-46,36,39,48,36,-36,43,38,34],16);
+ bankLoop(seq).notes.forEach((n,i)=>{n.velocity=[0,4,10,13].includes(i)?125:64;n.gate=i%3?58:93});
+ const osc=d.wire(seq,d.add('osc',640,70,{shape:'sawtooth',level:31}),'notes');
+ const low=d.wire(osc,d.add('filter',1120,70,{cutoff:280,res:8}));
+ const env=sweep(d,seq,low,1040,420,155,28);
+ d.output(low,1570,70);
+ return [[low,'Slowly lift Cutoff over four passes.'],[env,'Shorten Decay for a sharper bite.'],[osc,'Compare the saw and square waves.'],[seq,'Open Velocity and move an accent to a silent step after enabling it.']];
+});
+exhibit('bluevoices','Four in Blue','Roland Juno-60 · study',84,
+ 'Watch four voices take a chord, then listen to the chorus. This reduction shares a filter and omits the original six-voice layout, pulse width control and sub oscillators.',d=>{
+ const roll=d.add('pianoRoll'),q=scoreQuarter;
+ roll.music.notes=[[50,57,60,65],[46,53,57,62],[48,55,58,64],[45,52,55,60]].flatMap((chord,i)=>chord.map(note=>({note,start:i*2*q,duration:Math.round(1.82*q),velocity:84})));
+ const allocator=d.wire(roll,d.add('voiceAllocator',600,270),'notes');
+ const mix=d.add('mix',1440,270,{},4);
+ allocationPorts.forEach((port,i)=>{
+  const osc=d.wire(allocator,d.add('osc',1010,270*i,{shape:'sawtooth',level:22}),'notes',port);
+  d.wire(osc,mix,channels[i]);
+ });
+ const filter=d.wire(mix,d.add('filter',1890,270,{cutoff:1430,res:2}));
+ const chorus=d.wire(filter,d.add('chorus',2310,270,{rate:.37,depth:58}));d.output(chorus,2740,270);
+ return [[allocator,'Follow the four pitches as each chord changes.'],[chorus,'Bypass Chorus for two chords, then bring it back.'],[filter,'Lower the cutoff for a darker pad.']];
+});
+exhibit('operators','Porcelain Keys','Yamaha DX7 · study',94,
+ 'A two-operator FM listening exercise. A bright tine and a soft body share one voice. The full six operators, independent contours and 32 algorithms are absent.',d=>{
+ const seq=museumLine(d,[53,60,64,69,-69,67,60,52,50,57,60,65,64,-64,57,55]);
+ const fm=d.wire(seq,d.add('fm',660,75,{fmRatio:3,index:1.75,level:36}),'notes');
+ const room=d.wire(fm,d.add('verb',1190,75,{size:2.7,wet:26}));d.output(room,1600,75);
+ return [[fm,'Start with Index near zero. Raise it slowly to hear new partials.'],[fm,'Change Ratio from 3 to 2, then try a fractional ratio.'],[room,'Bypass the room to hear the dry attack.']];
+});
+exhibit('ribbon','One Ribbon','Mellotron M400 · study',68,
+ 'One original bowed tone lives on a three-second fragment. Each key changes its speed. A real tape keyboard has an independent strip for every key.',d=>{
+ const seq=museumLine(d,[48,55,58,53,51,50,46,43],4);
+ bankLoop(seq).notes.forEach(n=>n.length=2);
+ const player=d.wire(seq,d.add('samplePlayer',660,40),'notes');player.music.mode=1;
+ const data=new Float32Array(3*mediaRate);
+ for(let i=0;i<data.length;i++){
+  const t=i/mediaRate,p=2*Math.PI*130.8128*t+.28*Math.sin(29*t)+.18*Math.sin(4*t);
+  data[i]=Math.min(1,t*6,(3-t)*4)*(.28*Math.sin(p)+.12*Math.sin(2*p)+.08*Math.sin(3*p)+.04*Math.sin(5*p));
+ }
+ d.project.fragments=[{id:1,name:'Ribbon',owner:player.id,slot:0,pcm:pcmWrite(data)}];
+ const tape=d.wire(player,d.add('tape',1110,40,{wear:53}));
+ const room=d.wire(tape,d.add('verb',1530,40,{size:4,wet:38}));d.output(room,1980,40);
+ return [[player,'Switch Reverse on to hear the other end of the fragment.'],[tape,'Compare the dry fragment with the unstable pitch of the tape.'],[seq,'Raise a note by an octave and listen for the fragment to run out sooner.']];
+});
+
