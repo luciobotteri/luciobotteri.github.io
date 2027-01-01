@@ -253,15 +253,16 @@ function sweep(d,seq,target,x,y,decay,depth,port='cutoff'){
  return env;
 }
 exhibit('modeld','Three Oscillators','Minimoog Model D',92,
- 'Three oscillators share a single phrase. Two envelopes shape brightness and level. The Studio filter and gain approximate the signal path without modelling the transistor ladder or mixer drive.',d=>{
+ 'Three oscillators share a single phrase. Two envelopes shape brightness and level. Glide links the pitches. Ladder approximates the four-pole response with soft drive.',d=>{
  const seq=museumLine(d,[36,36,43,-43,46,48,39,43,34,-34,41,46,43,39,38,-38]);
  const {mix,sources}=oscillatorBank(d,seq,[['sawtooth',220,51],['square',221,35],['triangle',110,55],['noise',0,4]]);
- const low=d.wire(mix,d.add('filter',1550,180,{cutoff:370,res:4}));
+ for(const osc of sources.slice(0,3))osc.p.glide=84;
+ const low=d.wire(mix,d.add('ladder',1550,180,{cutoff:370,feedback:58,drive:34}));
  const amp=d.wire(low,d.add('gain',2070,180,{boost:-24}));
  const contour=sweep(d,seq,low,1440,570,230,31);
  const loud=sweep(d,seq,amp,1990,570,390,80,'boost');loud.p.sustain=45;
  d.output(amp,2500,180);
- return [[mix,'Solo A. Bring back B for beating, C for the lower octave and D for air.'],[sources[1],'Set 221 Hz to 220 Hz to remove the slow beating.'],[contour,'Lengthen Decay to keep the filter open.'],[loud,'Shorten the second envelope to turn each bass note into a pluck.']];
+ return [[mix,'Solo A. Bring back B for beating, C for the lower octave and D for air.'],[sources[1],'Set 221 Hz to 220 Hz to remove the slow beating.'],[low,'Compare Drive at 10 and 60 while holding Cutoff fixed.'],[contour,'Lengthen Decay to keep the filter open.'],[loud,'Shorten the second envelope to turn each bass note into a pluck.']];
 });
 exhibit('dual','Narrow Passage','Korg MS-20',111,
  'Two oscillators pass through resonant high-pass and low-pass stages in series. Explore the moving band between them. The original filter circuits and external signal processor are outside this patch.',d=>{
@@ -274,49 +275,58 @@ exhibit('dual','Narrow Passage','Korg MS-20',111,
  return [[hp,'Raise Cutoff until the low notes turn hollow.'],[lp,'Lower the upper edge until only a narrow nasal sound remains.'],[env,'Increase Attack to make the filter open after the note begins.']];
 });
 exhibit('patch','Copper Telephone','ARP 2600',81,
- 'A semi-modular patch study. Mix a dry tone, a metallic ring-modulated branch and noise. Studio uses an internal carrier and a digital room in place of a spring tank.',d=>{
+ 'A semi-modular patch study. Mix a dry tone, a metallic ring-modulated branch and noise. A separate sine oscillator feeds the multiplier. A synthetic spring tail follows the filter.',d=>{
  const seq=museumLine(d,[57,-57,64,69,60,-60,67,62]);
  const {add,wire,output}=d;
  const dry=wire(seq,add('osc',620,0,{shape:'triangle',level:48}),'notes');
  const wet=wire(seq,add('osc',620,285,{shape:'sine',level:47}),'notes');
- const ring=wire(wet,add('ring',1010,285,{freq:173,wet:100}));
+ const ring=wire(wet,add('dualRing',1010,285));
+ const carrier=add('osc',1000,600,{freq:173,level:95});wire(carrier,ring,'carrier');
  const mix=add('mix',1410,220,{},3);
  [dry,ring,add('noise',620,570,{level:3})].forEach((m,i)=>wire(m,mix,channels[i]));
  const lp=wire(mix,add('filter',1880,220,{cutoff:510,res:3}));
  sweep(d,seq,lp,1770,570,480,47);
- const room=wire(lp,add('verb',2310,220,{size:3.6,wet:35}));output(room,2760,220);
- return [[mix,'Solo B to isolate the metallic sidebands.'],[ring,'Move Frequency slowly while the sequence repeats.'],[room,'Bypass the room to hear the abrupt ends of the pulses.']];
+ const room=wire(lp,add('spring',2310,220,{springTone:5100,wet:35}));output(room,2760,220);
+ return [[mix,'Solo B to isolate the metallic sidebands.'],[carrier,'Move Frequency slowly while the sequence repeats.'],[room,'Bypass Spring to hear the abrupt ends of the pulses.']];
 });
 exhibit('acid','Silver Steps','Roland TB-303 · study',126,
- 'A single oscillator, a resonant sweep and sixteen steps. Velocity marks the accents. Dedicated slide and the coupled accent circuit are missing.',d=>{
+ 'A gliding saw, a driven four-pole sweep and sixteen steps. Velocity marks the accents. Dedicated slide and the coupled accent circuit are missing.',d=>{
  const seq=museumLine(d,[36,48,-48,36,43,36,46,-46,36,39,48,36,-36,43,38,34],16);
  bankLoop(seq).notes.forEach((n,i)=>{n.velocity=[0,4,10,13].includes(i)?125:64;n.gate=i%3?58:93});
- const osc=d.wire(seq,d.add('osc',640,70,{shape:'sawtooth',level:31}),'notes');
- const low=d.wire(osc,d.add('filter',1120,70,{cutoff:280,res:8}));
+ const osc=d.wire(seq,d.add('osc',640,70,{shape:'sawtooth',level:31,glide:59}),'notes');
+ const low=d.wire(osc,d.add('ladder',1120,70,{cutoff:280,feedback:77,drive:42}));
  const env=sweep(d,seq,low,1040,420,155,28);
  d.output(low,1570,70);
- return [[low,'Slowly lift Cutoff over four passes.'],[env,'Shorten Decay for a sharper bite.'],[osc,'Compare the saw and square waves.'],[seq,'Open Velocity and move an accent to a silent step after enabling it.']];
+ return [[low,'Slowly lift Cutoff over four passes.'],[env,'Shorten Decay for a sharper bite.'],[osc,'Raise Glide to 180 ms, then compare saw and square waves.'],[seq,'Open Velocity and move an accent to a silent step after enabling it.']];
 });
 exhibit('bluevoices','Four in Blue','Roland Juno-60 · study',84,
- 'Watch four voices take a chord, then listen to the chorus. This reduction shares a filter and omits the original six-voice layout, pulse width control and sub oscillators.',d=>{
+ 'Watch four voices take a chord, then listen to the chorus. A common LFO moves all four pulse widths. This reduction shares a filter and omits the two other voices and sub oscillators.',d=>{
  const roll=d.add('pianoRoll'),q=scoreQuarter;
  roll.music.notes=[[50,57,60,65],[46,53,57,62],[48,55,58,64],[45,52,55,60]].flatMap((chord,i)=>chord.map(note=>({note,start:i*2*q,duration:Math.round(1.82*q),velocity:84})));
  const allocator=d.wire(roll,d.add('voiceAllocator',600,270),'notes');
- const mix=d.add('mix',1440,270,{},4);
+ const mix=d.add('mix',1560,270,{},4);
+ const lfo=d.add('lfo',600,710,{rate:.23,level:65});
  allocationPorts.forEach((port,i)=>{
-  const osc=d.wire(allocator,d.add('osc',1010,270*i,{shape:'sawtooth',level:22}),'notes',port);
+  const osc=d.wire(allocator,d.add('pulseOsc',1010,270*i,{duty:47,level:22}),'notes',port);
+  d.wire(lfo,osc,'duty','send',58);
   d.wire(osc,mix,channels[i]);
  });
  const filter=d.wire(mix,d.add('filter',1890,270,{cutoff:1430,res:2}));
  const chorus=d.wire(filter,d.add('chorus',2310,270,{rate:.37,depth:58}));d.output(chorus,2740,270);
- return [[allocator,'Follow the four pitches as each chord changes.'],[chorus,'Bypass Chorus for two chords, then bring it back.'],[filter,'Lower the cutoff for a darker pad.']];
+ return [[allocator,'Follow the four pitches as each chord changes.'],[lfo,'Turn Level down to stop the movement of all four pulse widths.'],[chorus,'Bypass Chorus for two chords, then bring it back.'],[filter,'Lower the cutoff for a darker pad.']];
 });
 exhibit('operators','Porcelain Keys','Yamaha DX7 · study',94,
- 'A two-operator FM listening exercise. A bright tine and a soft body share one voice. The full six operators, independent contours and 32 algorithms are absent.',d=>{
+ 'Six sine operators in three pairs. A soft body, a tine and a high shimmer share a note. This is one editable routing with fixed Hz deviations, without DX feedback or dedicated operator contours.',d=>{
  const seq=museumLine(d,[53,60,64,69,-69,67,60,52,50,57,60,65,64,-64,57,55]);
- const fm=d.wire(seq,d.add('fm',660,75,{fmRatio:3,index:1.75,level:36}),'notes');
- const room=d.wire(fm,d.add('verb',1190,75,{size:2.7,wet:26}));d.output(room,1600,75);
- return [[fm,'Start with Index near zero. Raise it slowly to hear new partials.'],[fm,'Change Ratio from 3 to 2, then try a fractional ratio.'],[room,'Bypass the room to hear the dry attack.']];
+ const mix=d.add('mix',1700,220,{},3);
+ const pairs=[[1,1,125,44],[3,2,480,26],[7,4,820,12]].map(([ratio,base,deviation,level],i)=>{
+  const mod=d.wire(seq,d.add('operator',630,i*280,{fmRatio:ratio,level:65}),'notes');
+  const car=d.wire(seq,d.add('operator',1160,i*280,{fmRatio:base,deviation,level}),'notes');
+  mod.alias='Mod '+(i+1);car.alias='Carrier '+(i+1);
+  d.wire(mod,car,'fmIn');d.wire(car,mix,channels[i]);return {mod,car};
+ });
+ const room=d.wire(mix,d.add('verb',2080,220,{size:2.7,wet:26}));d.output(room,2500,220);
+ return [[mix,'Solo B to isolate the tine.'],[pairs[1].car,'Start with Deviation at zero. Raise it to hear new partials.'],[pairs[1].mod,'Change Ratio from 3 to 2, then try a fractional ratio.']];
 });
 exhibit('ribbon','One Ribbon','Mellotron M400 · study',68,
  'One original bowed tone lives on a three-second fragment. Each key changes its speed. A real tape keyboard has an independent strip for every key.',d=>{
@@ -332,5 +342,47 @@ exhibit('ribbon','One Ribbon','Mellotron M400 · study',68,
  const tape=d.wire(player,d.add('tape',1110,40,{wear:53}));
  const room=d.wire(tape,d.add('verb',1530,40,{size:4,wet:38}));d.output(room,1980,40);
  return [[player,'Switch Reverse on to hear the other end of the fragment.'],[tape,'Compare the dry fragment with the unstable pitch of the tape.'],[seq,'Raise a note by an octave and listen for the fragment to run out sooner.']];
+});
+
+
+function labScene(id,name,bpm,description,build){
+ examples.push({id,name,bpm,description,build,icon:'Waves',genre:'Signal lab'});
+}
+labScene('tideline','Tidal Neon',88,'A gliding bass line changes colour between the notes. One slow wave bends the pulse width while the pitch catches up.',d=>{
+ const s=museumLine(d,[36,48,43,51,34,41,46,53,32,44,-44,48,39,43,41,38]);
+ const pulse=d.wire(s,d.add('pulseOsc',705,0,{glide:260,duty:46,level:31}),'notes');
+ const tide=d.add('lfo',220,690,{rate:.18,level:80});d.wire(tide,pulse,'duty','send',70);
+ const echo=d.wire(pulse,d.add('echo',1240,0,{delay:511,wet:23}));
+ d.wire(pulse,d.add('scope',1240,340));d.output(echo,1640,0);
+ return [[pulse,'Compare 0 and 260 ms of Glide.'],[tide,'Turn Level down to stop the width sweep.'],[pulse,'Try Width at 15% with the sweep stopped.']];
+});
+labScene('intersection','Two Keys, One Lock',96,'A five-step melody multiplies a seven-step rhythm. The ring only sounds where both lines overlap.',d=>{
+ const a=d.wire(museumLine(d,[57,64,-64,60,67]),d.add('osc',640,0,{level:62}),'notes');
+ const second=museumLine(d,[43,-43,46,48,50,-50,55]);second.y=670;
+ const b=d.wire(second,d.add('osc',640,670,{level:83,shape:'triangle'}),'notes');
+ const product=d.wire(a,d.add('dualRing',1100,345));d.wire(b,product,'carrier');
+ const space=d.wire(product,d.add('spring',1510,345,{wet:24}));d.output(space,1930,345);
+ return [[product,'Turn Wet down to hear the five steps alone.'],[b,'Mute this oscillator at 100% wet. Both tones disappear.'],[second,'Change a single rest and listen for the full 35-step cycle.']];
+});
+labScene('gutter','Rain on a Fire Escape',73,'A burst of pink noise opens a driven filter. The metallic decay belongs to the spring, not the noise.',d=>{
+ const clock=d.add('rhythmPulse');clock.music.hits=5;
+ const env=d.wire(clock,d.add('ahdsr',510,0,{decay:74}),'fire');
+ const noise=d.add('noise',1040,480,{noiseColour:1,level:0});
+ d.wire(env,noise,'level','send',65);
+ const filter=d.wire(noise,d.add('ladder',1510,480,{feedback:72,drive:51,cutoff:430}));
+ d.wire(env,filter,'cutoff','send',49);
+ const tank=d.wire(filter,d.add('spring',1940,480,{springTone:6400,wet:56}));
+ d.output(tank,2350,480);
+ return [[tank,'Bypass Spring to uncover the tiny noise bursts.'],[filter,'Raise Resonance and sweep Cutoff to tune the ringing.'],[env,'Stretch Decay until separate drops become a shower.']];
+});
+labScene('kiln','Glass Kiln',77,'Three FM operators in series. A slow second pattern reshapes the bright edge of the melody.',d=>{
+ const seq=museumLine(d,[53,60,67,69,64,60,55,57]);
+ const slow=museumLine(d,[41,45,48,43,46],2);slow.y=680;
+ const top=d.wire(slow,d.add('operator',650,680,{fmRatio:5,level:52}),'notes');
+ const mid=d.wire(seq,d.add('operator',1180,370,{fmRatio:2,deviation:280,level:63}),'notes');
+ const end=d.wire(seq,d.add('operator',1710,0,{deviation:440,level:34}),'notes');
+ d.wire(top,mid,'fmIn');d.wire(mid,end,'fmIn');
+ const room=d.wire(end,d.add('verb',2260,0,{size:3.3,wet:34}));d.output(room,2680,0);
+ return [[end,'Take Deviation to zero to isolate the final sine. Restore it to 440 Hz.'],[mid,'Raise Deviation to let the slower line colour the first.'],[top,'Mute this operator to hear the two-operator version.']];
 });
 

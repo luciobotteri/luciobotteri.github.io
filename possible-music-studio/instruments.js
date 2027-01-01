@@ -8,7 +8,7 @@ function instrumentRegistry(ctx,host,state){
     const processed=gain(item.mode?0:1),dry=gain(item.mode==='bypass'?1:0),output=gain();
     n.out.connect(processed).connect(output);dry.connect(output);n.out=output;
     function tap(input){
-      const port=gain();port.connect(input);if(input!==n.ins.carrier)port.connect(dry);return port;
+      const port=gain();port.connect(input);if(input!==n.ins.carrier&&input!==n.ins.fmIn)port.connect(dry);return port;
     }
     for(const k of Object.keys(n.ins))n.ins[k]=tap(n.ins[k]);
     n.bindings.mode=[{param:processed.gain,convert:mode=>mode?0:1},

@@ -70,6 +70,29 @@ function makeProcessor(ctx,item,n,gain,sources,ramp,bpm=120){
   const o=ctx.createOscillator();o.type=shape;o.frequency.value=freq;sources.push(o);return o;
  };
  const pct=v=>v/100;
+ if(type==='pulseOsc'||type==='operator'){
+  const o=oscillator(type==='operator'?'sine':'triangle',p.freq);
+  bind('freq',o.frequency);n.out=gain();bind('level',n.out.gain,pct);
+  if(type==='operator'){
+   // Detune scales the whole frequency sum. Compensate FM so the panel
+   // deviation remains in output Hz even when the ratio changes.
+   const trim=gain(1/p.fmRatio);
+   o.detune.value=1200*Math.log2(p.fmRatio);
+   n.bindings.fmRatio=[{param:o.detune,convert:v=>1200*Math.log2(v)},{param:trim.gain,convert:v=>1/v}];
+   const fm=n.ins.fmIn=gain();bind('deviation',fm.gain);fm.connect(trim).connect(o.frequency);
+   o.connect(n.out);
+  }else{
+   const bias=ctx.createConstantSource();sources.push(bias);
+   bind('duty',bias.offset,v=>v/50-1);
+   const limit=ctx.createWaveShaper();limit.curve=new Float32Array([-.9,0,.9]);
+   const comparator=ctx.createWaveShaper();comparator.oversample='2x';
+   comparator.curve=Float32Array.from({length:2049},(_,i)=>Math.tanh((i-1024)/12));
+   const dc=ctx.createBiquadFilter();dc.type='highpass';dc.frequency.value=12;
+   bias.connect(gain(1/.9)).connect(limit).connect(comparator);
+   o.connect(comparator);comparator.connect(dc).connect(n.out);
+  }
+  return;
+ }
  if(type==='smooth'){
   const rand=randomSource(3791+item.id),points=Array.from({length:2048},()=>rand());
   // Resample each 128-frame transition to the chosen glide time.
@@ -207,6 +230,28 @@ function makeProcessor(ctx,item,n,gain,sources,ramp,bpm=120){
  }
  const input=n.ins.in=gain(),output=n.out=gain();
  if(type==='tape'||type==='tapePro')return makeTape(ctx,item,n,gain,sources,input,output);
+ if(type==='ladder'){
+  // Factor the linear ladder denominator (1+s)^4 + K into conjugate
+  // pole pairs. Detune moves both pairs relative to the modulated cutoff.
+  const pre=gain(),clip=ctx.createWaveShaper();
+  clip.oversample='2x';clip.curve=Float32Array.from({length:4097},(_,i)=>Math.tanh((i-2048)/512));
+  bind('drive',pre.gain,v=>.25*2**(v/28));
+  input.connect(pre).connect(clip);
+  const compensation=gain();clip.connect(compensation);
+  const a=v=>.96*v/100;
+  n.bindings.feedback=[{param:compensation.gain,convert:v=>1+4*a(v)**4}];
+  let prev=compensation;
+  for(const sign of [1,-1]){
+   const f=ctx.createBiquadFilter(),radius=v=>Math.hypot(1+sign*a(v),a(v));
+   bind('cutoff',f.frequency);
+   n.bindings.feedback.push({param:f.detune,convert:v=>1200*Math.log2(radius(v))},
+    {param:f.Q,convert:v=>20*Math.log10(radius(v)/(2*(1+sign*a(v))))});
+   prev.connect(f);prev=f;
+  }
+  for(const b of n.bindings.feedback)b.param.value=b.convert(p.feedback);
+  const safety=ctx.createWaveShaper();safety.curve=Float32Array.from({length:2049},(_,i)=>Math.tanh((i-1024)/512));
+  prev.connect(gain(.42)).connect(safety).connect(output);return;
+ }
  if(type in filters){
   const f=ctx.createBiquadFilter();f.type=filters[type];
   if('cutoff' in p){
@@ -238,6 +283,31 @@ function makeProcessor(ctx,item,n,gain,sources,ramp,bpm=120){
  }
  if(['vinylBasic','vinyl','granular','verbPro'].includes(type)){
   makeTexture(ctx,item,n,gain,sources,input,wet);return;
+ }
+ if(type==='dualRing'){
+  const product=gain(0);n.ins.carrier=gain();n.ins.carrier.connect(product.gain);
+  input.connect(product).connect(wet);return;
+ }
+ if(type==='spring'){
+  const tank=ctx.createConvolver(),sr=ctx.sampleRate,ir=ctx.createBuffer(2,Math.ceil(sr*2.7),sr);
+  // Dispersive returns along two springs with unequal round trips.
+  for(let ch=0;ch<2;ch++){
+   const data=ir.getChannelData(ch),rand=randomSource(79+ch);
+   for(const trip of [.043,.061]){
+    for(let n=0;n*trip<2.6;n++){
+     const start=Math.floor(sr*((n+.5)*trip*(1+ch*.012))),span=.048+.003*n;
+     let phase=0;
+     for(let j=0;j<sr*span&&j+start<data.length;j++){
+      const t=j/(sr*span);
+      phase+=2*Math.PI*(220+4900*Math.exp(-5*t))/sr;
+      data[start+j]+=(Math.sin(phase)+.35*rand())*Math.sin(Math.PI*t)*Math.exp(-n*trip*2.7);
+     }
+    }
+   }
+  }
+  tank.buffer=ir;
+  const tone=ctx.createBiquadFilter();bind('springTone',tone.frequency);
+  input.connect(tank).connect(tone).connect(wet);return;
  }
  if(type==='verb'){
   const reverb=ctx.createConvolver();reverb.buffer=impulse(ctx,p.size);

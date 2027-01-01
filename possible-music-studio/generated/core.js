@@ -27,6 +27,32 @@ var PMCore = (function(exports) {
 	}
 	// core/parameters.ts
 	var ranges = {
+		glide: [
+			0,
+			1500,
+			" ms"
+		],
+		duty: [
+			5,
+			95,
+			"%"
+		],
+		deviation: [
+			0,
+			3e3,
+			" Hz"
+		],
+		feedback: [
+			0,
+			100,
+			"%"
+		],
+		springTone: [
+			400,
+			9e3,
+			" Hz",
+			true
+		],
 		whiteMix: [
 			0,
 			100,
@@ -611,6 +637,11 @@ var PMCore = (function(exports) {
 	}
 	// core/pricing.ts
 	var list = freeze({
+		pulseOsc: 28,
+		operator: 26,
+		dualRing: 22,
+		ladder: 32,
+		spring: 28,
 		remote: 16,
 		speech: 24,
 		vocoder: 36,

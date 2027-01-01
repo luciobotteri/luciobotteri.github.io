@@ -49,7 +49,7 @@ function musicRouter(ctx,nodes,clock){
   else {param.cancelScheduledValues(time);param.setValueAtTime(value,time)}
  }
  function setVoice(n,route,initial){
-  n.keys=[];n.scheduled=[];n.route=route;
+  n.keys=[];n.scheduled=[];n.route=route;n.glideStarted=false;
   const time=ctx.currentTime,env=n.gate.gain;
   hold(env);
   if(initial)env.setValueAtTime(route?0:1,time);
@@ -78,6 +78,12 @@ function musicRouter(ctx,nodes,clock){
   cache.set(n,result);
   return result;
  }
+ function tuneVoice(n,param,hz,time,live=false){
+  // Glide is the approximate time to settle to within 1% of the target.
+  const glide=n.glideStarted&&n.item.p.glide;
+  if(glide||live)param.setTargetAtTime(hz,time,glide?glide/4605:.001);
+  else param.setValueAtTime(hz,time);
+ }
  function retune(n){
   const now=ctx.currentTime,events=pendingAt(n.route.key).filter(e=>!e.releases);
   for(const param of n.params.freq){
@@ -91,7 +97,7 @@ function musicRouter(ctx,nodes,clock){
     if(n.autoPitch){n.autoPitch(param,played.note,Math.max(ev.time,now),ev.end);continue}
     const freq=pitch(n,played.note);
     if(ev.time<=now)param.setTargetAtTime(freq,now,.009);
-    else param.setValueAtTime(freq,ev.time);
+    else tuneVoice(n,param,freq,ev.time);
    }
   }
   n.after.freq?.(n.item.p.freq);
@@ -160,8 +166,9 @@ function musicRouter(ctx,nodes,clock){
   const {end,note,velocity}=event;
   const time=Math.max(ctx.currentTime,event.time),duration=end-time;
   for(const param of n.params.freq){
-   if(n.autoPitch)n.autoPitch(param,note,time,end);else param.setValueAtTime(pitch(n,note),time);
+   if(n.autoPitch)n.autoPitch(param,note,time,end);else tuneVoice(n,param,pitch(n,note),time);
   }
+  n.glideStarted=true;
   const env=n.gate.gain;
   const held=event.time<time?env.value:0;
   env.cancelScheduledValues(time);
@@ -468,8 +475,9 @@ function musicRouter(ctx,nodes,clock){
    const key={note:played.note,velocity:played.velocity};keys.push(key);
    const soundKey=({note:v,velocity})=>{
     for(const param of n.params.freq){
-     if(n.autoPitch)n.autoPitch(param,v,ctx.currentTime);else param.setTargetAtTime(pitch(n,v),ctx.currentTime,.001);
+     if(n.autoPitch)n.autoPitch(param,v,ctx.currentTime);else tuneVoice(n,param,pitch(n,v),ctx.currentTime,true);
     }
+    n.glideStarted=true;
     n.gate.gain.setTargetAtTime(velocity/127,ctx.currentTime,.003);
    };
    soundKey(key);

@@ -545,7 +545,10 @@ function contents(m){
  case 'tape':return '<div class="ahControls tapeWear"><span>'+tr('tapeClean')+'</span>'+knob(m,'wear',false,undefined,true)+'<span>'+tr('tapeWorn')+'</span></div>';
  case 'vinyl':case 'granular':case 'verbPro':case 'tapePro':return '<div class="ahControls '+(Object.keys(p).length===6?'grainPanel':'tapePanel')+'">'+Object.keys(types[m.type].p).map(k=>knob(m,k,false,undefined,true)).join('')+'</div>';
  case 'rack':return rackFace(m);
- case 'lfo':case 'osc':return waveButtons(p)+'<div class="params">'+knob(m,m.type==='osc'?'freq':'rate')+knob(m,'level')+'</div>';
+ case 'osc':return waveButtons(p)+voiceDials(m,3);
+ case 'pulseOsc':case 'operator':return voiceDials(m,4);
+ case 'ladder':return voiceDials(m,3);
+ case 'lfo':return waveButtons(p)+'<div class="params">'+knob(m,m.type==='osc'?'freq':'rate')+knob(m,'level')+'</div>';
  case 'mix':return '<div class="pair'+(m.inputs>2?' multi':'')+'">'+inputs(m).map(k=>knob(m,k,true)).join('')+'</div>';
  case 'high':case 'band':case 'notch':case 'allpass':case 'peak':case 'loweq':case 'higheq':case 'filter':return '<svg class="curve" viewBox="0 0 260 54" preserveAspectRatio="none" aria-label="'+tr("curve")+'"><path fill="none" stroke="var(--tone)" stroke-width="2.5"/></svg><div class="params">'+Object.keys(p).map(k=>knob(m,k)).join('')+'</div>';
  case 'scope':case 'spectrum':{

@@ -67,7 +67,8 @@ function catalog(){
 // Families affect discovery only. Every variant keeps its product ID.
 const shopFamilies=[
  ['audioSelector','noteSelector','phraseSelector','audioOutput','noteOutput','phraseOutput'],
- ['noise','noisePro'],['tape','tapePro'],['verb','verbPro'],['vinylBasic','vinyl']
+ ['osc','pulseOsc'],['filter','ladder'],['ring','dualRing'],['fm','operator'],
+ ['noise','noisePro'],['tape','tapePro'],['verb','verbPro','spring'],['vinylBasic','vinyl']
 ];
 const chosenVariant=new Map();
 function familyOf(id){return shopFamilies.find(f=>f.includes(id))}

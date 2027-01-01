@@ -117,7 +117,12 @@ for(const [type,signal] of selectorSignals){
  });
 }
 module('mix','utility','SlidersVertical',{a:78,b:56},{maxPorts:12,bypass:true,w:222,h:282});
-module('osc','source','AudioWaveform',{freq:220,shape:'sine',level:70},{h:204});
+module('osc','source','AudioWaveform',{freq:220,shape:'sine',level:70,glide:0},{h:240,gestureControls:['glide']});
+module('pulseOsc','source','AudioWaveform',{freq:220,level:45,duty:50,glide:0},{w:408,h:182,gestureControls:['glide'],ports:{freq:[0,18],duty:[0,40],level:[0,85],send:[100,55]}});
+module('operator','source','Radio',{freq:220,fmRatio:1,deviation:450,level:50},{w:432,h:182,ports:{freq:[0,18],fmIn:[0,39],level:[0,85],send:[100,55]}});
+module('dualRing','fx','CircleDot',{wet:100},{bypass:true,ports:{in:[0,35],carrier:[0,76],send:[100,50]}});
+module('ladder','filters','ListFilter',{cutoff:900,feedback:35,drive:28},{w:345,h:185,bypass:true});
+module('spring','fx','Waves',{springTone:4100,wet:38},{bypass:true,h:180});
 module('filter','filters','ListFilter',{cutoff:800,res:2},{bypass:true,h:210});
 module('scope','utility','Activity',{time:2,scale:1},{w:355,h:266,sockets:{in:{accepts:['audio','envelope']}},ports:{in:[0,52]}});
 // Old output stages with musical gain, automation or modulation stay editable.
@@ -130,7 +135,7 @@ module('fm','source','Radio',{freq:220,index:3,fmRatio:2,level:55},{w:432,h:182,
 module('organ','source','KeyboardMusic',{freq:262,organ1:46,organ2:21,organ3:17,organ4:8,organ6:5,organ8:3,level:60},{w:430,h:302});
 module('bass','source','Guitar',{freq:110,bassSaw:32,bassSquare:40,bassSub:28,level:65},{w:490,h:184});
 module('pad','source','Music',{freq:147,intervalA:5,intervalB:7,intervalC:12,level:64},{w:490,h:184});
-for(const t of ['osc','unison','fm','organ','bass','pad'])types[t].ports.notes=[0,57];
+for(const t of ['osc','pulseOsc','operator','unison','fm','organ','bass','pad'])types[t].ports.notes=[0,57];
 // Old files and rack presets retain their exact noise generators.
 for(const t of ['white','pink','brown']){
  module(t,'source','ChartNoAxesColumn',{level:35});
@@ -143,6 +148,7 @@ function soundOptions(key){
 }
 // Only parameters added after the original instruments shipped have implicit defaults.
 function upgradedParameter(type,key){
+ if(type==='osc'&&key==='glide')return true;
  return ({unison:['level','shape'],bass:['bassSaw','bassSquare','bassSub'],organ:['organ1','organ2','organ3','organ4','organ6','organ8'],
   fm:['level','fmRatio'],pad:['intervalA','intervalB','intervalC']})[type]?.includes(key);
 }
@@ -181,7 +187,7 @@ function relabel(){
   labels[k]=tr('in')+' '+k.toUpperCase();
   spec[k]=[tr('channel')+' '+k.toUpperCase(),0,100,'%'];
  }
- labels.carrier=tr('carrier');labels.send=tr('send');labels.in=tr('in');
+ labels.fmIn=tr('fmIn');labels.carrier=tr('carrier');labels.send=tr('send');labels.in=tr('in');
 
 }
 relabel();

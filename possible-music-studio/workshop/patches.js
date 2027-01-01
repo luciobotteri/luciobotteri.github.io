@@ -21,7 +21,7 @@ function listeningPatch(type,count,voice){
   clap:'Place two adjacent hits and increase Tempo until they nearly merge.',
   tom:'Try three hits in a row followed by a long gap.',
   bell:'Space the hits further apart to hear the full ring.',
-  osc:'Switch from a steady tone to a sequence. Compare the four wave shapes on the scope.',
+  osc:'Switch from a steady tone to a sequence. Raise Glide to hear the pitch travel. Compare the four wave shapes on the scope.',
   unison:'Start with a fixed tone. Compare the triangle and saw waves, then increase Spread to hear the beating.',
   fm:'Try FM ratio at 1×, 2× and 2.4×. Raise Index slowly to bring out overtones.',
   bass:'Bring Saw down, then balance the square and sine one octave below.',
@@ -31,6 +31,8 @@ function listeningPatch(type,count,voice){
   noisePro:'Solo one colour by turning the other two down. Narrow the band with Low cut and High cut. Raise Swell to hear the pulse.',
   ambience:'Choose Train. Turn Bed down to isolate the wheels, then increase Pace. Try Ocean to hear the same gesture shape a wave.',
   vinylBasic:'Turn Wear up slowly. Listen for the repeated scratch between notes.',
+  spring:'Use Tone to darken the metallic tail. Turn Wet down to hear the dry strikes.',
+  ladder:'Raise Resonance, then sweep Cutoff and compare low and high Drive.',
   filter:'Lower Cutoff to remove the high harmonics. Add resonance to emphasize the edge.',
   high:'Raise Cutoff until only the bright edge of the saw remains.',
   band:'Sweep Cutoff to isolate one narrow band, then increase resonance.',
@@ -67,6 +69,20 @@ function listeningPatch(type,count,voice){
   return wire(m,voice==='soundModule'?add(voice):synth(),'notes');
  }
  switch(type){
+  case 'dualRing':
+   wire(wire(line(),synth(),'notes'),main);wire(add('osc',0,0,{freq:93,level:95}),main,'carrier');
+   hint='Bring Wet from 0 to 100% to hear the carrier split the melody.';break;
+  case 'pulseOsc':case 'operator':{
+   const seq=line();wire(seq,main,'notes');sourceLink=project.links.at(-1);
+   if(type==='pulseOsc'){
+    wire(add('lfo',0,0,{rate:.37,level:75}),main,'duty','send',55);
+    hint='Watch Width shift the pulse, then raise Glide to bend between notes.';
+   }else{
+    wire(add('operator',0,0,{freq:165,level:62}),main,'fmIn');
+    hint='Set Deviation to zero, then bring in the other operator.';
+   }
+   break;
+  }
   case 'remote':{
    const voice=synth();
    end=wire(wire(line(),voice,'notes'),add('filter',0,0,{cutoff:800}));
@@ -230,7 +246,7 @@ function listeningPatch(type,count,voice){
     wire(line(),main,'notes');sourceLink=project.links.at(-1);
    }
    else if(portMap(main).in){
-    const gaps=['vinyl','vinylBasic','verb','verbPro','echo','slap','granular'].includes(type);
+    const gaps=['vinyl','vinylBasic','verb','verbPro','spring','echo','slap','granular'].includes(type);
     const sustained=['flanger','chorus','phaser','vibrato','tremolo','autopan'].includes(type);
     const src=add('osc',0,0,{shape:'sawtooth',level:48});
     if(!sustained)wire(gaps?melody(add('seq'),[60,-60,-60,67,-67,-67,-67,-67]):line(),src,'notes');
