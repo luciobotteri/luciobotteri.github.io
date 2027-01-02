@@ -7,9 +7,9 @@ function kitJoint(m,part=patch()){
 function mountable(part,l){
  if(!l)return false;
  const a=part.items.find(m=>m.id===l.from),b=part.items.find(m=>m.id===l.to);
- if(a?.type!=='drums')return false;
- if(l.port==='fire')return isEnv(b);
- return b?.type==='drumKit'&&kitContact(l)&&l.source==='trig'+l.port.slice(3)&&a.lanes===b.lanes;
+ if(!isDrumSource(a))return false;
+ if(l.port==='fire')return a.type==='drums'&&isEnv(b);
+ return isKit(b)&&kitContact(l)&&l.source==='trig'+l.port.slice(3)&&a.lanes===b.lanes;
 }
 function occupiedMount(part,l){
  return part.links.some(other=>other!==l&&other.dock&&other.from===l.from&&other.source===l.source&&kitContact(other)===kitContact(l));
@@ -19,18 +19,23 @@ function attached(part,m){
 }
 function movingSet(items){
  const ids=new Set(items.map(x=>x.id));
+ for(const m of items)if(m.type==='pianoRoll')for(const v of rollStack(m))ids.add(v.id);
  for(const l of patch().links)if(l.dock&&ids.has(l.to))ids.add(l.from);
  for(const l of patch().links)if(l.dock&&ids.has(l.from))ids.add(l.to);
  return visibleItems().filter(x=>ids.has(x.id));
 }
 function alignMounts(part){
+ for(const m of part.items)if(m.type==='pianoRoll'&&!m.rollDockTop&&m.linkBottom){
+  let y=m.y;
+  for(const v of rollStack(m,part)){v.x=m.x;v.y=y;y+=dimensions(v)[1]}
+ }
  if(!part.links.some(l=>l.dock))return;
  const map=new Map(part.items.map(m=>[m.id,m]));
  for(const l of part.links)if(l.dock){
   const host=map.get(l.from),child=map.get(l.to);
   const [w,h]=dimensions(host);
 
-  if(child.type==='drumKit'){
+  if(isKit(child)){
    child.x=host.x+w;child.y=host.y;
   }else{
    const index=Number(l.source.slice(4));
@@ -88,7 +93,7 @@ function applyMount(id,action){
 }
 function releasePart(m,host){
   const [w,h]=dimensions(host);
-  if(m.type==='drumKit')m.x=host.x+w+100;
+  if(isKit(m))m.x=host.x+w+100;
   else {m.x+=mountedSize()[0]/2-75;m.y=host.y+h+159}
   const [cw,ch]=dimensions(m);
   for(const other of active().filter(o=>o!==m).sort((a,b)=>a.y-b.y)){
@@ -97,7 +102,7 @@ function releasePart(m,host){
   }
 }
 function mountWires(m,keys){
- if(m.type==='drumKit'&&kitJoint(m))return ['send'];
+ if(isKit(m)&&kitJoint(m))return keys.filter(k=>k.startsWith('send'));
  if(isEnv(m)&&attached(patch(),m))return ['send'];
  return keys.filter(k=>!patch().links.some(l=>l.dock&&!kitContact(l)&&
   (l.to===m.id&&l.port===k||l.from===m.id&&l.source===k&&k.startsWith('trig'))));
@@ -120,11 +125,12 @@ function addStandardParts(project,seq,kit){
  alignMounts(project);
 }
 function dockCandidate(d){
+ if(d.m.type==='pianoRoll')return rollDockCandidate(d);
  if(inside()||d.targets.length!==1||d.toggle||!isPercussion(d.m)||kitJoint(d.m))return;
  let nearest,dist=Infinity;
  for(const other of active()){
-  if(!isPercussion(other)||other.type===d.m.type||kitJoint(other))continue;
-  const [seq,kit]=d.m.type==='drums'?[d.m,other]:[other,d.m];
+  if(!isPercussion(other)||isKit(other)===isKit(d.m)||kitJoint(other))continue;
+  const [seq,kit]=isDrumSource(d.m)?[d.m,other]:[other,d.m];
   const dx=kit.x-seq.x-dimensions(seq)[0],dy=kit.y-seq.y;
   if(dx< -36||dx>80||Math.abs(dy)>36||Math.hypot(dx,dy)>=dist)continue;
   const wires=state.links.filter(l=>l.from===seq.id||l.to===kit.id);
@@ -136,6 +142,13 @@ function dockCandidate(d){
 function previewJoint(d){
  d.join=dockCandidate(d);
  if(!d.join)return;
+ if(d.join.upper){
+  const {upper,lower}=d.join;
+  for(const v of [upper,lower])$('#m'+v.id).classList.add('joining');
+  const x=upper.x+rollLinkX,y=upper.y+dimensions(upper)[1];
+  svg.insertAdjacentHTML('beforeend','<path class="wire jointPreview" stroke="var(--violet)" stroke-dasharray="6 5" d="M'+x+' '+y+' L'+(lower.x+rollLinkX)+' '+lower.y+'"/>');
+  return;
+ }
  const {seq,kit,wires}=d.join;
  // Keep the pending links visible even when the pointer crosses the seam.
  const gap=kit.x-seq.x-dimensions(seq)[0];

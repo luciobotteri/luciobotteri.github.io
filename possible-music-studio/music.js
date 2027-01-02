@@ -29,7 +29,7 @@ function localTransport(m,clock){
   if(!running||beat<start-1e-6)return;
   return Math.round(position(beat)/resolution);
  }
- return {change,tick,position,waiting:()=>running&&clock.now()<start};
+ return {change,tick,position,snapshot:()=>({running,base,start}),align(other){({running,base,start}=other.snapshot())},waiting:()=>running&&clock.now()<start};
 }
 // Clock state lives outside saved sessions, except for tempo.
 const musicTypes=new Map();
@@ -68,6 +68,17 @@ function inputSlot(m,port){
 function validateEdges(items,links){
  const modules=new Map(items.map(m=>[m.id,m]));
  const cables=new Set(),incoming=new Set(),degree=new Map(items.map(m=>[m.id,0])),next=new Map();
+ // Returns feed only the main bus. Model that join explicitly so a
+ // send → effect → return path is valid but main → effect → return is not.
+ const bus=id=>id+':main';
+ function edge(from,to){
+  degree.set(to,degree.get(to)+1);
+  if(!next.has(from))next.set(from,[]);
+  next.get(from).push(to);
+ }
+ for(const m of items)if(m.type==='mixPro'){
+  degree.set(bus(m.id),0);edge(m.id,bus(m.id));
+ }
  for(const l of links){
   if(!compatible(modules.get(l.from),l.source||'send',modules.get(l.to),l.port))throw Error('wrongSignal');
   const identity=JSON.stringify([l.from,l.source||'send',l.to,l.port]);
@@ -77,16 +88,16 @@ function validateEdges(items,links){
    const key=l.to+':'+inputSlot(modules.get(l.to),l.port);
    if(incoming.has(key))throw Error('input');incoming.add(key);
   }
-  degree.set(l.to,degree.get(l.to)+1);
-  if(!next.has(l.from))next.set(l.from,[]);
-  next.get(l.from).push(l.to);
+  const main=modules.get(l.from).type==='mixPro'&&(l.source||'send')==='send';
+  const ret=modules.get(l.to).type==='mixPro'&&['returnA','returnB'].includes(l.port);
+  edge(main?bus(l.from):l.from,ret?bus(l.to):l.to);
  }
  const queue=items.filter(m=>!degree.get(m.id)).map(m=>m.id);
  for(const id of queue)for(const to of next.get(id)||[]){
   degree.set(to,degree.get(to)-1);
   if(!degree.get(to))queue.push(to);
  }
- if(queue.length!==items.length)throw Error('cycle');
+ if(queue.length!==degree.size)throw Error('cycle');
 }
 function timeline(ctx,project,offline,offset){
  const tracks=new Map(),views=new Map();
@@ -172,7 +183,7 @@ function clockDisplay(){
   const m=modOf(el);
   if(m&&barSynced(m))el.classList.toggle('awaitBar',!!sound.graph?.music.transports.get(m.id)?.waiting());
  }
- paintRolls();
+ paintRolls();paintMixerLevels();
  paintAllocations(sound.graph||keyboardGraph);
  paintChords(sound.graph||keyboardGraph);
  const beat=Math.floor(sound.scorePosition()),out=$('#position');
@@ -213,14 +224,18 @@ function initClock(){
 }
 
 function transportKeys(m){
+ const local=m.type==='pianoRoll'&&(m.rollDockTop||rollBelow(m))?'<span class="rollFollower">'+rollButtons(m,true,true)+'</span>':'';
+ if(m.rollDockTop)return local;
  if(!hasTransport(m))return '';
  const key=(action,label,path,pressed='')=>'<button class="localKey" data-local="'+action+'" title="'+tr(label)+'" aria-label="'+tr(label)+'" '+pressed+'><svg class="ico" viewBox="0 0 24 24"><path d="'+path+'"/></svg></button>';
- return '<span class="localKeys">'+key('running',barSynced(m)?'barPlay':'runLocal','M6 4v16l13-8Z','aria-pressed="'+!m.paused+'"')+key('reset','resetLocal','M5 5v14M19 5 8 12l11 7z')+'</span>';
+ return '<span class="localKeys">'+key('running',barSynced(m)?'barPlay':'runLocal','M6 4v16l13-8Z','aria-pressed="'+!m.paused+'"')+key('reset','resetLocal','M5 5v14M19 5 8 12l11 7z')+'</span>'+local;
 }
-function setTransport(m,key,value){
- if(m.type==='pianoRoll'){
-  if(key==='reset')rollSeek(m,0);
-  if(key==='running'&&value&&!m.music.loop&&rollPosition(m)>=m.music.length&&!rollRuntime(m).rec)rollSeek(m,0);
+function setTransport(m,key,value,single=false){
+ if(!single&&m.type==='pianoRoll'){
+  const pos=key==='reset'||(key==='running'&&value&&!m.music.loop&&rollPosition(m)>=m.music.length)?0:rollPosition(m);
+  for(const v of rollGroup(m))setTransport(v,key,value,true);
+  rollSeek(m,pos);
+  return;
  }
  writeAction(m,key,value);
  sound.graph?.music.control(m,key==='reset');

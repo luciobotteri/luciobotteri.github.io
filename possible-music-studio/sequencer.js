@@ -410,7 +410,7 @@ function changeMusic(m,rebuild=false){
  }
  if(rebuild||!sound.graph)sound.sync();
  redrawMusic(m);save();
- if(m.type==='drums')for(const kit of visibleItems().filter(x=>x.type==='drumKit'))redrawMusic(kit);
+ if(m.type==='drums')for(const kit of visibleItems().filter(x=>isKit(x)))redrawMusic(kit);
 }
 // D32: the generator sends a complete value. Only a local step lock
 // can protect an edit in the overlap. Never share mutable notes with the source.

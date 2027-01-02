@@ -178,6 +178,7 @@ function hasModJack(m,c){
  return modKey(parameter)&&leaf&&Object.hasOwn(portMap(leaf),parameter);
 }
 function portLabel(m,k){
+ if(m.type==='mixPro')return ({send:'Main',send1:'FX 1 Send',send2:'FX 2 Send',returnA:'FX 1 Return',returnB:'FX 2 Return'})[k]||escapeName(m.strips?.[k]?.name||k.toUpperCase());
  const kind=signal(m,k);
  if(k==='transposeIn')return 'TRANSPOSE';
  if(k==='nextIn')return 'NEXT';

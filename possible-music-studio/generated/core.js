@@ -591,7 +591,7 @@ var PMCore = (function(exports) {
 	}
 	function parameter(type, key, value) {
 		const choices = options(type, key);
-		const range = ranges[key] ?? (type === "mix" ? [
+		const range = ranges[key] ?? (type === "mix" || type === "mixPro" ? [
 			0,
 			100,
 			"%"
@@ -669,6 +669,7 @@ var PMCore = (function(exports) {
 		noteArp: 28,
 		miniKeys: 12,
 		mix: 16,
+		mixPro: 36,
 		osc: 24,
 		filter: 20,
 		scope: 30,
@@ -734,7 +735,9 @@ var PMCore = (function(exports) {
 		drums: 16,
 		envelope: 4,
 		ahdsr: 18,
-		drumKit: 16
+		drumKit: 16,
+		drumMapper: 16,
+		drumKitPro: 32
 	});
 	function createPricing(parts, prices = list) {
 		const resaleRate = .5;
@@ -742,7 +745,7 @@ var PMCore = (function(exports) {
 			const components = id === "rack" ? config.items : parts(id);
 			if (components) return components.reduce((total, m) => total + price(m), 0);
 			if (!Object.hasOwn(prices, id)) throw Error("Missing price " + id);
-			if (id === "drums" || id === "drumKit") {
+			if (id === "drums" || id === "drumKit" || id === "drumKitPro" || id === "drumMapper") {
 				const n = config.lanes ?? config.inputs ?? 4;
 				if (!Number.isInteger(n) || n < 1 || n > 8) throw RangeError("Channels");
 				return prices[id] * n / 4;
@@ -760,7 +763,7 @@ var PMCore = (function(exports) {
 				12
 			][config.shell ?? 0];
 			const selector = /^(audio|phrase|note)(Selector|Output)$/.test(id);
-			if (id !== "mix" && !selector) return prices[id];
+			if (id !== "mix" && id !== "mixPro" && !selector) return prices[id];
 			const n = config.outputs ?? config.inputs ?? 2;
 			if (!Number.isInteger(n) || n < 2 || n > (selector ? 8 : 12)) throw RangeError("Port count");
 			return prices[id] + (selector ? 2 : 4) * (n - 2);

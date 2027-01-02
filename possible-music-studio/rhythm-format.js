@@ -10,8 +10,9 @@ function encodeClip(clip){
   if(row.solo)data.solo=true;
   if(row.compat)data.compat={...row.compat};
   row.hits.forEach((h,i)=>{
-   if(h.velocity===100&&h.chance===100&&!h.locked)return;
+   if(h.velocity===100&&h.chance===100&&!h.locked&&h.timing==null&&h.ratchet==null)return;
    const edit={};
+   for(const k of ["timing","ratchet"])if(h[k]!=null)edit[k]=h[k];
    if(h.velocity!==100)edit.velocity=h.velocity;
    if(h.chance!==100)edit.probability=h.chance;
    if(h.locked)edit.locked=true;
@@ -31,8 +32,10 @@ function expandRhythm(clip){
   for(const [number,edit] of Object.entries(edits)){
    const index=readInt(+number,1,count);
    if(number!==String(index)||!edit||typeof edit!=='object'||Array.isArray(edit)||
-      Object.keys(edit).some(k=>!['velocity','probability','locked'].includes(k)))throw Error('step');
+      Object.keys(edit).some(k=>!['velocity','probability','locked','timing','ratchet'].includes(k)))throw Error('step');
    const h=hits[index-1];
+   if('timing' in edit)h.timing=readInt(edit.timing,-49,49);
+   if('ratchet' in edit)h.ratchet=readInt(edit.ratchet,1,8);
    if('velocity' in edit)h.velocity=readInt(edit.velocity,1,127);
    if('probability' in edit)h.chance=readInt(edit.probability,0,100);
    if('locked' in edit){

@@ -116,6 +116,8 @@ for(const [type,signal] of selectorSignals){
   }
  });
 }
+const isMixer=m=>m.type==='mix'||m.type==='mixPro';
+module('mixPro','utility','SlidersVertical',{a:65,b:65},{maxPorts:12,w:660,h:240});
 module('mix','utility','SlidersVertical',{a:78,b:56},{maxPorts:12,bypass:true,w:222,h:282});
 module('osc','source','AudioWaveform',{freq:220,shape:'sine',level:70,glide:0,shiftFine:0},{h:240,gestureControls:['glide']});
 module('pulseOsc','source','AudioWaveform',{freq:220,level:45,duty:50,glide:0},{w:408,h:182,gestureControls:['glide'],ports:{freq:[0,18],duty:[0,40],level:[0,85],send:[100,55]}});
@@ -216,6 +218,15 @@ function portMap(m){
   return ports;
  }
  if(musicTypes.get(m.type)?.ports)return musicTypes.get(m.type).ports(m);
+ if(m.type==='mixPro'){
+  const h=dimensions(m)[1],ports={send:[100,100*(h-26)/h]};
+  for(const [i,k] of inputs(m).entries())ports[k]=[0,(96+54*i)*100/h];
+  for(const [i,k] of ['A','B'].entries()){
+   const y=100*(h-115+i*38)/h;
+   ports['return'+k]=[0,y];ports['send'+(i+1)]=[100,y];
+  }
+  return ports;
+ }
  if(m.type!=='mix')return types[m.type].ports;
  const keys=inputs(m);
  const ports={send:[100,50]};
@@ -235,6 +246,7 @@ function dimensions(m){
   const count=(m.controls?.length||0)+(m.macros?.length||0);
   return [count?350:310,rackHeight(count,audio)];
  }
+ if(m.type==='mixPro')return [676,202+54*inputs(m).length];
  if(m.type==='mix'&&m.inputs>2)return [310,87+m.inputs*38];
  const t=types[m.type];
  return [t.w,t.h];
@@ -247,6 +259,14 @@ function newMixParams(n){
 function mixStrips(m,raw=m.strips){
  const result={};
  for(const k of inputs(m))result[k]={mute:raw?.[k]?.mute===true,solo:raw?.[k]?.solo===true};
+ if(m.type==='mixPro'){
+  for(const k of inputs(m)){
+   const r=raw?.[k]||{};
+   Object.assign(result[k],{name:typeof r.name==='string'?r.name.slice(0,14):'',pan:readInt(r.pan??0,-100,100),
+    fxA:readInt(r.fxA??0,0,100),fxB:readInt(r.fxB??0,0,100)});
+  }
+  result.fx={A:readInt(raw?.fx?.A??100,0,100),B:readInt(raw?.fx?.B??100,0,100)};
+ }
  return result;
 }
 function audibleStrip(m,k){

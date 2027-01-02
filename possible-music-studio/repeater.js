@@ -74,12 +74,19 @@ function noteRepeater(n,ctx,clock,deliver,release,serial){
  }
  function output(e,time,until,gain){
   const out={item:n.item,key:n.item.id+':send',note:e.note,serial:serial(),time,end:until,
-   velocity:Math.max(1,Math.round(e.velocity*gain)),releases:clock.offline?undefined:new Map()};
+   velocity:Math.max(1,Math.round(e.velocity*gain)),releases:Number.isFinite(until)?undefined:new Map()};
   row.push(out);deliver(out);return out;
  }
  function update(){
   clearTimeout(timer);
   const now=clock.now(),d=n.item.music;
+  // The browser's nested timers can be slower than a complete hit.
+  // Schedule short gates directly on the audio clock, in attack order.
+  const seconds=clock.timeAt(1)-clock.timeAt(0);
+  const gap=seconds*4/d.span/d.hits;
+  const timed=gap*(1+.0075*Math.abs(d.rush||0))*d.gate/100<=.025;
+  const horizon=now+.012/seconds;
+  for(let i=row.length-1;i>=0;i--)if(!row[i].releases&&row[i].end<=ctx.currentTime)row.splice(i,1);
   let wake=Infinity;
   for(const v of held){
    const e=v.e;
@@ -92,17 +99,32 @@ function noteRepeater(n,ctx,clock,deliver,release,serial){
     wake=Math.min(wake,v.out?clock.beatAt(e.end):v.origin);continue;
    }
    let hit=nextRepeat(d,v.origin,v.from);
+   // Always advance the cursor past missed attacks, even when the next
+   // grid point is still in the future. Otherwise every wake can skip it.
+   if(hit.at+hit.gap<=now){
+    v.from=now;hit=nextRepeat(d,v.origin,v.from);
+   }
+   if(timed){
+    end(v);
+    while(hit.at<=horizon&&clock.timeAt(hit.at)<e.end){
+     const time=Math.max(ctx.currentTime,clock.timeAt(hit.at));
+     const until=Math.min(e.end,clock.timeAt(hit.at+hit.gap*d.gate/100));
+     if(time<until)pending.push([e,time,until,hit.gain]);
+     v.from=hit.at+1e-6;hit=nextRepeat(d,v.origin,v.from);
+    }
+    wake=Math.min(wake,clock.timeAt(hit.at)<e.end?hit.at-.012/seconds:clock.beatAt(e.end));
+    continue;
+   }
    if(hit.at<=now+1e-8){
-    // After tab suspension skip elapsed hits rather than firing a backlog.
-    if(hit.at+hit.gap<=now)hit=nextRepeat(d,v.origin,now);
-    if(hit.at<=now+1e-8){
      end(v);v.off=hit.at+hit.gap*d.gate/100;
      if(v.off>now)v.out=output(e,ctx.currentTime,Infinity,hit.gain);
      v.from=hit.at+1e-6;hit=nextRepeat(d,v.origin,v.from);
-    }
    }
    wake=Math.min(wake,hit.at,v.out?v.off:Infinity,clock.beatAt(e.end));
   }
+  if(pending.length)n.flushNotes();
+  // Retire short events even after the last source key has been released.
+  if(!held.size&&row.length)wake=clock.beatAt(Math.max(...row.map(e=>e.end)));
   if(Number.isFinite(wake))timer=setTimeout(update,Math.max(1,Math.min(20,(clock.timeAt(wake)-ctx.currentTime)*1000)));
  }
  n.repeatNote=e=>{

@@ -18,7 +18,7 @@ function supportsSettings(m){
 function getSettings(m){
  const name=m.type==='rack'?m.configName:m.alias;
  const data={model:settingsKey(m),name:name||''};
- if(m.type==='mix')data.strips=mixStrips(m);
+ if(isMixer(m))data.strips=mixStrips(m);
  if(isEnv(m))return {...data,params:{...envelopeParams(m)},content:{curve:m.music.curve}};
  if(m.items)data.parts=m.items.map(getSettings);
  else {data.params={...m.p};if(m.music)data.content=structuredClone(m.music)}
@@ -36,7 +36,7 @@ function checkedSettings(m,raw){
   if(raw.parts?.length!==m.items.length)throw Error('parts');
   result.parts=m.items.map((c,i)=>checkedSettings(c,raw.parts[i]));
  }else{
-  if(m.type==='mix')result.strips=mixStrips(m,raw.strips||{});
+  if(isMixer(m))result.strips=mixStrips(m,raw.strips||{});
   result.params={};
   for(const k of Object.keys(m.p)){
    const v=upgradedParameter(m.type,k)&&!Object.hasOwn(raw.params,k)?types[m.type].p[k]:raw.params[k],choices=isChoice(k)?selectorChoices(m):parameterOptions(m.type,k);
@@ -53,7 +53,7 @@ function installSettings(m,data,live){
  if(data.name)m[nameKey]=data.name;else delete m[nameKey];
  if(m.items){m.items.forEach((c,i)=>installSettings(c,data.parts[i],live));return}
  if(m.type==='envelope'){m.music={...data.content,parameters:{...data.params}};return}
- if(m.type==='mix'){m.strips=mixStrips(m,data.strips||{});if(live)sound.update(m.id,'strips')}
+ if(isMixer(m)){m.strips=mixStrips(m,data.strips||{});if(live)sound.update(m.id,'strips')}
  const prev={...m.p};Object.assign(m.p,data.params);
  if(m.type==='miniKeys')releaseKeyboard(m);
  if(m.type==='sampler')return; // A selection always describes its own take.
@@ -168,8 +168,8 @@ function copyNoteField(a,b,field){
 function settingFields(m,data){
  const fields=[['name',tr('presetTitle')]];
  if(m.items)return fields.concat(m.items.map((c,i)=>['part.'+i,displayName(c)]));
- if(m.type==='mix')fields.push(['strips','Mute / Solo']);
- for(const k in data.params)fields.push(['param.'+k,m.type==='mix'?k.toUpperCase():parameterName(k)]);
+ if(isMixer(m))fields.push(['strips',m.type==='mixPro'?'Channels and returns':'Mute / Solo']);
+ for(const k in data.params)fields.push(['param.'+k,isMixer(m)?k.toUpperCase():parameterName(k)]);
  if(isEnv(m))fields.push(['content.curve',tr('curve')]);
  else if(m.type==='seq'||m.type==='drums'){
   fields.push(['loop.division',tr('stepDivision')]);

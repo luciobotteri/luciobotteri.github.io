@@ -100,6 +100,8 @@ function socketRole(p){
   'Voice '+p.key.slice(4)+'. Connect an oscillator or another Note input. The LED follows the key, including when this socket is empty.':
   'Each incoming pitch takes one of four outputs. The oldest voice gives way when all four are busy.';
  if(p.key==='transposeIn')return 'The last incoming note sets a shift relative to the reference for future attacks.';
+ if(p.type==='drumMapper')return p.output?'A matching note sends one trigger with its velocity.':'Each row listens for one pitch. Drag the mapper next to a kit to dock it.';
+ if(['drumKit','drumKitPro'].includes(p.type)&&p.output)return p.key==='send'?'All voices mixed together.':'Individual post-fader voice. The main mix stays connected.';
  if(p.key==='nextIn')return 'Advance one socket per trigger, wrapping after the last socket.';
  if(p.key==='fire')return 'Ogni impulso riavvia la curva dal livello raggiunto.';
  if(p.key==='phrases')return 'Riceve i passi proposti dal Generator.';
@@ -108,6 +110,7 @@ function socketRole(p){
   if(p.type==='soundModule')return 'Un Trigger senza altezza richiama C4 sul programma selezionato.';
   return 'Un Trigger senza altezza usa la frequenza impostata sulla voce.';
  }
+ if(p.type==='mixPro')return ({send:'Full stereo mix including both returns.',send1:'Post-fader FX 1 send.',send2:'Post-fader FX 2 send.',returnA:'Stereo FX 1 return to the main mix.',returnB:'Stereo FX 2 return to the main mix.'})[p.key]||'Channel '+p.key.toUpperCase();
  if(p.type==='mix'&&!p.output)return 'Regola la somma dei segnali collegati al canale '+p.key.toUpperCase()+'.';
  if(p.type==='out'&&p.key==='in')return 'Porta il suono al bus di ascolto.';
  if(p.type==='scope')return 'Mostra la forma d’onda audio o la curva di un inviluppo.';

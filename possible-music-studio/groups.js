@@ -27,6 +27,7 @@ function analysis(){
  const invalid=reason=>({reason});
  if(list.some(m=>m.type==='out'))return invalid('fixedOutput');
  if(list.length<2)return invalid('selectHint');
+ if(list.some(m=>m.type==='pianoRoll'&&[m.linkTop,m.linkBottom].some(id=>id&&!selection.has(id))))return invalid('midCable');
  const inner=[],incoming=[],outgoing=[];
  for(const link of state.links){
   const a=selection.has(link.from),b=selection.has(link.to);

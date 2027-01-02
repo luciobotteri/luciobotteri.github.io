@@ -47,7 +47,7 @@ function settleDesk(priority=[],paintNow=false){
  alignMounts(patch());
  const units=new Map(),placed=[];
  for(const m of visibleItems()){
-  const owner=attached(patch(),m)?.from??m.id;
+  const owner=m.rollDockTop?rollStack(m)[0].id:attached(patch(),m)?.from??m.id;
   if(!units.has(owner))units.set(owner,[]);
   const [x,y]=pos(m),[w,h]=size(m);
   units.get(owner).push({m,x,y,w,h});

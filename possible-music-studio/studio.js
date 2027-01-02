@@ -114,7 +114,7 @@ function readPatch(raw){
     const side=portSide(m),count=m[side]??2;
     if(!Number.isInteger(count)||count<2||count>types[m.type].maxPorts)throw Error('port count');
     item[side]=count;
-    if(m.type==='mix')item.p=newMixParams(item.inputs);
+    if(isMixer(m))item.p=newMixParams(item.inputs);
     if(m.strips)item.strips=mixStrips(item,m.strips);
    }
    for(const k of Object.keys(item.p)){
@@ -131,6 +131,23 @@ function readPatch(raw){
    return item;
   });
   const map=new Map(items.filter(m=>m.active).map(m=>[m.id,m]));
+  for(const rawRoll of part.items)if(rawRoll.type==='pianoRoll'&&rawRoll.active){
+   const a=map.get(rawRoll.id);
+   for(const k of ['linkTop','linkBottom'])if(rawRoll[k]!=null){
+    const b=map.get(rawRoll[k]);
+    if(b?.type!=='pianoRoll'||b===a)throw Error('Roll link');
+    a[k]=b.id;
+    if(k==='linkTop'&&rawRoll.rollDockTop===true)a.rollDockTop=true;
+   }
+  }
+  for(const a of map.values())if(a.type==='pianoRoll')for(const id of [a.linkTop,a.linkBottom])if(id){
+   const b=map.get(id);
+   if(a.linkTop===a.linkBottom||![b.linkTop,b.linkBottom].includes(a.id))throw Error('Roll chain');
+  }
+  for(const a of map.values())if(a.rollDockTop){
+   if(map.get(a.linkTop)?.linkBottom!==a.id)throw Error('Roll joint');
+   rollStack(a,{items});
+  }
   const links=part.links.map(l=>{
    const port=migratePort(map.get(l.to),l.port);
    if(!map.has(l.from)||!map.has(l.to)||typeof (l.source??'send')!=='string'||
@@ -188,6 +205,8 @@ function notice(message,duration=2800){
  if(duration)toastTimer=setTimeout(()=>toast.hidden=true,duration);
 }
 function save(){
+ for(const v of state.items)if(v.type==='pianoRoll')for(const k of ['linkTop','linkBottom'])
+  if(v[k]&&(!v.active||!state.items.some(p=>p.active&&p.id===v[k])))unlinkRoll(v,k);
  controllers.prune(state);
  pruneMoments(state);deskHistory.record();
 }
@@ -386,6 +405,8 @@ function setTab(next,full=false,{preserveView=false}={}){
  if(!$('#desk').hidden&&!preserveView){renderDesk();fit()}
 }
 function removeLinks(id){
+ const roll=byId(id);
+ if(roll?.type==='pianoRoll')for(const k of ['linkTop','linkBottom'])if(roll[k])unlinkRoll(roll,k);
  for(const l of [...state.links])if(l.from===id&&l.dock)releasePart(byId(l.to),byId(id));
  state.links=state.links.filter(l=>l.from!==id&&l.to!==id)}
 // Preview is purely visual. Resolve the ports again on release.
@@ -398,7 +419,7 @@ function insertionPlan(m,link){
  const candidates=ports.filter(k=>!bank.includes(k)||k===bank[m.p[choiceKey(m)]-1]);
  const inputs=candidates.filter(k=>k!=='transposeIn'&&!outputPort(k)&&!modKey(k)&&compatible(from,source,m,k)&&
   !state.links.some(l=>l.to===m.id&&l.port===k));
- if(m.type==='mix'&&inputs.length>1)inputs.length=1;
+ if(isMixer(m)&&inputs.length>1)inputs.length=1;
  const outputs=candidates.filter(k=>outputPort(k)&&compatible(m,k,to,link.port));
  if(inputs.length!==1||outputs.length!==1)return;
  // Don't feed the new signal into other, already audible destinations.
@@ -485,7 +506,9 @@ function refresh(){
  if(tab!=='desk')catalog();
 }
 function number(v){return v.toLocaleString(lang,{maximumFractionDigits:2,useGrouping:false})}
-function value(m,k){return number(m.p[k])+spec[k][3]}
+function value(m,k){
+ if(m.type==='mixPro')return m.p[k]?(20*Math.log10(m.p[k]/100)).toFixed(1)+' dB':'−∞ dB';
+ return number(m.p[k])+spec[k][3]}
 function ratio(k,v){
  const [,a,b,,log]=spec[k];
  if(k==='freq')return v<=20?.2*Math.log(v/a)/Math.log(20/a):.2+.8*Math.log(v/20)/Math.log(b/20);
@@ -550,6 +573,7 @@ function contents(m){
  case 'pulseOsc':case 'operator':return voiceDials(m,4);
  case 'ladder':return voiceDials(m,3);
  case 'lfo':return waveButtons(p)+'<div class="params">'+knob(m,m.type==='osc'?'freq':'rate')+knob(m,'level')+'</div>';
+ case 'mixPro':return proMixerFace(m);
  case 'mix':return '<div class="pair'+(m.inputs>2?' multi':'')+'">'+inputs(m).map(k=>knob(m,k,true)).join('')+'</div>';
  case 'high':case 'band':case 'notch':case 'allpass':case 'peak':case 'loweq':case 'higheq':case 'filter':return '<svg class="curve" viewBox="0 0 260 54" preserveAspectRatio="none" aria-label="'+tr("curve")+'"><path fill="none" stroke="var(--tone)" stroke-width="2.5"/></svg><div class="params">'+Object.keys(p).map(k=>knob(m,k)).join('')+'</div>';
  case 'scope':case 'spectrum':{
@@ -585,16 +609,15 @@ function filterCurve(m){
 function setParam(m,k,v){performAction(m,k,v)}
 
 function portPos(m,k){
- if(m.type==='drums'&&k.startsWith('trig')&&kitJoint(m))return [100+100*312/720,portMap(m)[k][1]];
+ if(isDrumSource(m)&&k.startsWith('trig')&&kitJoint(m))return [100+100*312/dimensions(m)[0],portMap(m)[k][1]];
  if(isEnv(m)&&attached(patch(),m))return k==='send'?[50,100]:[50,0];
  return portMap(m)[k];
 }
 function ports(m){
  const joint=isPercussion(m)&&kitJoint(m);
- if(joint&&m.type==='drums')return '';
- const keys=joint?['send']:mountWires(m,Object.keys(portMap(m)));
- const extra=joint?'<button class="kitJoint" data-kit-joint="'+joint.id+'" aria-label="'+tr('detachKit')+'">Ⅲ</button>'+
-  Object.keys(portMap(byId(joint.from))).map((k,i)=>'<button class="jack trigger" data-port="'+k+'" data-owner="'+joint.from+'" data-label="'+tr('trigger')+' '+(i+1)+'" aria-label="'+tr('trigger')+' '+(i+1)+'" style="--wire:var(--green);--x:100%;--y:'+(122+i*44)+'px"></button>').join(''):'';
+ const keys=joint?Object.keys(portMap(m)).filter(k=>!k.startsWith('hit')&&!k.startsWith('trig')):mountWires(m,Object.keys(portMap(m)));
+ const extra=joint&&isKit(m)?'<button class="kitJoint" data-kit-joint="'+joint.id+'" aria-label="'+tr('detachKit')+'">Ⅲ</button>'+
+  Object.keys(portMap(byId(joint.from))).filter(k=>k.startsWith("trig")).map((k,i)=>'<button class="jack trigger" data-port="'+k+'" data-owner="'+joint.from+'" data-label="'+tr('trigger')+' '+(i+1)+'" aria-label="'+tr('trigger')+' '+(i+1)+'" style="--wire:var(--green);--x:100%;--y:'+(122+i*44)+'px"></button>').join(''):'';
 
  return extra+keys.map(k=>{
   const [x,y]=portPos(m,k),edge=patch().links.find(l=>l.to===m.id&&l.port===k);
@@ -640,7 +663,7 @@ function renderDesk(){
   const mount=isEnv(m)&&attached(patch(),m);
   const access=lockedInstrument(m)?'<button class="proInspect" data-view-pro="tapePro" title="'+tr('proReadOnlyTape')+'">'+tr('proReadOnly')+'</button>':'';
   const face=mount?dockedEnvelope(m,mount):'<div class="title"><span class="badge">'+icon(types[m.type].ic)+'</span><span class="caption" title="'+moduleName(m)+'">'+moduleName(m)+'</span>'+access+transportKeys(m)+quickMode(m)+'<button class="square" title="'+tr("manage")+" "+moduleName(m)+'" aria-label="'+tr("manage")+" "+moduleName(m)+'" data-menu>'+icon('Ellipsis')+'</button></div>'+contents(m);
-  return '<article class="unit'+(isPercussion(m)&&kitJoint(m)?' joined-'+m.type:'')+'" data-mode="'+(m.mode||'')+'" id="m'+m.id+'" data-id="'+m.id+'" aria-label="'+moduleName(m)+'" style="--tone:'+variable(tone(m))+';left:'+x+'px;top:'+y+'px;width:'+w+'px;height:'+h+'px">' +face+ports(m)+'</article>';
+  return '<article class="unit'+(isPercussion(m)&&kitJoint(m)?' joined-'+m.type:'')+'" data-mode="'+(m.mode||'')+'" id="m'+m.id+'" data-id="'+m.id+'" aria-label="'+moduleName(m)+'" style="--tone:'+variable(tone(m))+';left:'+x+'px;top:'+y+'px;width:'+w+'px;height:'+h+'px">' +face+ports(m)+(m.type==='pianoRoll'?rollSockets(m):'')+'</article>';
  }).join('');
  if(!inside())rack.insertAdjacentHTML('beforeend',(state.fragments||[]).filter(f=>!f.owner).map(fragmentTile).join(''));
  for(const m of visibleItems())if(m.macros)paintMacros(m);
@@ -728,7 +751,7 @@ function cables(tmp){
  // Paint the physical contacts last.
  const links=patch().links;
  const ordered=[...links.filter(l=>!l.dock),...links.filter(l=>l.dock)];
- svg.innerHTML=ordered.map(l=>{
+ svg.innerHTML=rollWires()+ordered.map(l=>{
   const from=byId(l.from),to=byId(l.to);
   const a=point(from,l.source||'send'),b=point(to,l.port);
   if(kitContact(l))return '';
@@ -1182,7 +1205,11 @@ function finish(e){
    Math.hypot(e.clientX-d.lastX,e.clientY-d.lastY)<6;
   previewInsertion(null);
   clearJointPreview();
-  if(d.join&&e.type==='pointerup'&&dockCandidate(d)?.seq===d.join.seq&&dockCandidate(d)?.kit===d.join.kit)return joinDrop(d);
+  if(d.join?.upper&&e.type==='pointerup'){
+   const found=rollDockCandidate(d);
+   if(found?.upper===d.join.upper&&found.lower===d.join.lower)return dropRollStack(d);
+  }
+  if(d.join&&!d.join.upper&&e.type==='pointerup'&&dockCandidate(d)?.seq===d.join.seq&&dockCandidate(d)?.kit===d.join.kit)return joinDrop(d);
   if(d.moved&&e.type==='pointercancel'){restoreDrag(d,true);cables();return}
   if(accepted)return place(d.m,canvasPoint(e),d.wireId);
   if(d.moved){settleDesk([...d.moving],true);cables()}
@@ -1261,3 +1288,39 @@ function setupPanelEdge(){
  new ResizeObserver(describe).observe(panel);
 }
 setupPanelEdge();
+
+function proMixerFace(m){
+ const s=mixStrips(m);
+ function control(k,label,mode){
+  const v=s[k][mode];
+  return '<label>'+label+'<input '+(lockedInstrument(m)?'disabled ':'')+'type="range" min="'+(mode==='pan'?-100:0)+'" max="100" data-aux="'+mode+'.'+k+'" value="'+v+'"><output>'+v+'</output></label>';
+ }
+ const rows=inputs(m).map(k=>'<div class="proStrip"><input '+(lockedInstrument(m)?'disabled ':'')+'maxlength="14" aria-label="Channel '+k.toUpperCase()+'" data-strip-name="'+k+'" placeholder="'+k.toUpperCase()+'" value="'+escapeName(s[k].name)+'">'+
+  '<div class="multi">'+knob(m,k,true)+'<div class="peakTrack"><i data-peak="'+k+'"></i></div></div>'+
+  control(k,'Pan','pan')+control(k,'FX 1','fxA')+control(k,'FX 2','fxB')+'</div>');
+ return '<div class="mixPanel">'+rows.join('')+['A','B'].map((k,i)=>'<div class="mixReturn">'+control('fx','FX '+(i+1)+' Return',k)+'<b>FX '+(i+1)+' Send'+'</b></div>').join('')+'<strong>MAIN</strong></div>';
+}
+document.addEventListener('input',e=>{
+ const k=e.target.dataset.aux;
+ if(k)musicalControl(modOf(e.target),k,+e.target.value);
+});
+document.addEventListener('change',e=>{
+ const k=e.target.dataset.stripName;
+ if(!k)return;
+ const m=modOf(e.target);
+ if(lockedInstrument(m))return;
+ m.strips=mixStrips(m);m.strips[k].name=e.target.value.trim().slice(0,14);save();
+});
+function paintMixerLevels(){
+ for(const el of document.querySelectorAll('[data-peak]')){
+  const s=(sound.graph||keyboardGraph)?.nodes.get(modOf(el)?.id)?.meters?.get(el.dataset.peak);
+  let peak=0;
+  if(s){
+   s.meter.getFloatTimeDomainData(s.data);
+   for(const v of s.data)peak=Math.max(peak,Math.abs(v));
+   peak=s.last=Math.max(peak,(s.last||0)*.92);
+  }
+  el.style.backgroundColor=peak>=1?'#ff7669':peak>.8?'#efae32':'var(--green)';
+  el.style.transform='scaleX('+clamp(1+Math.log10(peak||1e-5)/3,0,1)+')';
+ }
+}

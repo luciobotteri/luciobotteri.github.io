@@ -55,7 +55,7 @@ const deskHistory=(()=>{
   if(reference!==base){reference=base;baselineItems=activeMusic(base.items)}
   const copy=baselineItems.get(m.id);
   if(copy&&copy.type===m.type){
-   if(m.type==='mix'&&key.includes('.'))copy.strips=structuredClone(m.strips);
+   if(isMixer(m)&&key.includes('.'))copy.strips=structuredClone(m.strips);
    else if(deskAction(m,key)?.musical)copy.music=structuredClone(m.music);
    else writeAction(copy,key,value);
   }
@@ -78,7 +78,7 @@ const deskHistory=(()=>{
   const src=redo?forward:back,dest=redo?back:forward,entry=src.pop();
   if(!entry)return;
   dest.push(entry);
-  const roll=modal.open&&rollEditor&&entry.changes.every(({path})=>path[0]==='items'&&state.items[path[1]]===rollEditor.m&&path[2]==='music')?rollEditor:null;
+  const roll=modal.open&&rollEditor&&entry.changes.every(({path})=>path[0]==='items'&&path[2]==='music'&&rollGroup(rollEditor.m).includes(state.items[path[1]]))?rollEditor:null;
   if(modal.open&&!roll)modal.close();
   choose(null);clearSelection();
   const live=new Map(definitions(state.items).map(m=>[m.id,m]));

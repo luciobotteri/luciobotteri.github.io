@@ -1,6 +1,7 @@
 'use strict';
 // Each trigger input owns a voice and an independent mix.
 const directKeys=[35,38,42,46,41,39,51,49];
+module('drumKitPro','phrases','Drum',{}, {group:'beat',tone:'orange',ports:{send:[100,50]}});
 module('drumKit','phrases','Drum',{}, {group:'beat',tone:'orange',ports:{send:[100,50]}});
 const emptyKit=()=>({mapping:Array(8).fill(null),voices:{}});
 function decodeKit(value){
@@ -10,12 +11,36 @@ function decodeKit(value){
  for(const [code,v] of Object.entries(value.voices)){
   if(String(readInt(+code,0,127))!==code)throw Error('voice');
   kit.voices[code]={volume:readInt(v.volume,0,100),pan:readInt(v.pan,-100,100),mute:!!v.mute,solo:!!v.solo};
+  for(const [k,[min,max]] of Object.entries(kitRanges))if(v[k]!=null)kit.voices[code][k]=readInt(v[k],min,max);
  }
  return kit;
 }
 const defaultKitMix=()=>({volume:100,pan:0,mute:false,solo:false});
 const kitKey=(kit,channel,key)=>kit.music.mapping[channel-1]??key;
+const kitRanges={drumPitch:[-24,24,0,' st'],drumDecay:[10,200,100,'%'],drumAttack:[0,80,0,' ms'],drumTone:[0,100,100,'%'],drumNoise:[0,100,0,'%'],drumSnap:[0,100,0,'%'],layerMix:[0,100,0,'%'],layerKey:[27,87,39,'']};
+function kitParams(m){return Object.keys(kitRanges).slice(0,m.type==='drumKitPro'?undefined:2)}
+// Shape a voice once per setting change. Never alter the shared synthesis cache.
+function shapeDrum(ctx,buffer,v,pro){
+ const decay=(v.drumDecay??100)/100,layer=pro&&v.layerMix?drumBuffer(ctx,v.layerKey??39):null;
+ if(decay===1&&!layer&&!(pro&&(v.drumAttack||v.drumNoise||v.drumSnap||v.drumTone<100)))return buffer;
+ const rate=buffer.sampleRate,out=ctx.createBuffer(1,Math.max(buffer.length,Math.ceil((layer?.duration||0)*rate)),rate);
+ const src=buffer.getChannelData(0),b=layer?.getChannelData(0),dest=out.getChannelData(0);
+ const mix=layer?v.layerMix/100:0,rand=randomSource(342);
+ const alpha=pro&&v.drumTone<100?1-Math.exp(-2*Math.PI*100*180**(v.drumTone/100)/rate):1;
+ let z=0;
+ for(let i=0;i<dest.length;i++){
+  const t=i/rate,env=Math.exp(-7*i/dest.length);
+  let sample=(src[i]||0)*(1-mix)+(b?.[Math.floor(t*ctx.sampleRate)]||0)*mix;
+  if(pro)sample+=rand()*((v.drumNoise||0)*env+(v.drumSnap||0)*Math.exp(-180*t))*.008;
+  if(pro&&v.drumAttack)sample*=Math.min(1,t*1000/v.drumAttack);
+  sample*=Math.min(4,env**(1/decay-1));
+  z+=alpha*(sample-z);dest[i]=z;
+ }
+ return out;
+}
 function buildKit({n,item,ctx,gain,project}){
+ const shaped=new Map();
+ n.outputs=Object.fromEntries(Array.from({length:8},(_,i)=>['send'+(i+1),gain()]));
  const ringing=new Map();
  // Bind to the internal bus before the registry adds the mute switch.
  const bus=n.out=gain(.65);
@@ -24,7 +49,7 @@ function buildKit({n,item,ctx,gain,project}){
   const id=channel+'/'+pan;
   if(!channels.has(id)){
    const level=gain(),balance=ctx.createStereoPanner();
-   level.connect(balance).connect(bus);
+   level.connect(balance).connect(bus);balance.connect(n.outputs["send"+channel]);
    channels.set(id,{channel,pan,level,balance});
    update(channels.get(id),true);
   }
@@ -39,16 +64,23 @@ function buildKit({n,item,ctx,gain,project}){
  n.custom.mix=()=>{for(const path of channels.values())update(path)};
  n.strike=(event,key)=>{
   const path=voicePath(event.drum.channel,event.drum.pan);
-  const voice=ctx.createBufferSource(),amp=gain(event.velocity/127);
+  const amp=gain(event.velocity/127);
   const slot=event.drum.channel-1,clip=mediaSlot(item,slot,project);
-  if(clip){
-   ringing.get(slot)?.stop(event.time);ringing.set(slot,voice);
-   voice.buffer=clipBuffer(ctx,clip);
-  }else voice.buffer=drumBuffer(ctx,key);
-  voice.connect(amp).connect(path.level);
-  voice.onended=()=>{voice.disconnect();amp.disconnect()};
-  voice.start(event.time);
-  return ()=>{voice.stop();voice.disconnect()};
+  if(clip)ringing.get(slot)?.stop(event.time);
+  const buffer=clip?clipBuffer(ctx,clip):drumBuffer(ctx,key);
+  const v=item.music.voices[slot+1]||defaultKitMix(),signature=JSON.stringify(v);
+  let cached=shaped.get(slot);
+  if(!cached||cached.source!==buffer||cached.signature!==signature){
+   cached={source:buffer,signature,buffer:shapeDrum(ctx,buffer,v,item.type==='drumKitPro')};
+   shaped.set(slot,cached);
+  }
+  const source=ctx.createBufferSource();
+  source.buffer=cached.buffer;source.detune.value=(v.drumPitch||0)*100;
+  if(clip)ringing.set(slot,source);
+  source.connect(amp).connect(path.level);
+  source.onended=()=>{source.disconnect();amp.disconnect()};
+  source.start(event.time);
+  return ()=>{source.stop();source.disconnect()};
  };
 }
 
@@ -83,7 +115,8 @@ async function auditionKit(m,key,channel){
   await ctx.resume();
   if(sound.graph||id!==auditionId)return;
   const source=ctx.createBufferSource(),amp=ctx.createGain(),pan=ctx.createStereoPanner();
-  source.buffer=drumBuffer(ctx,key);
+  source.buffer=shapeDrum(ctx,drumBuffer(ctx,key),mix,m.type==='drumKitPro');
+  source.detune.value=(mix.drumPitch||0)*100;
   amp.gain.value=.26*mix.volume/100;
   pan.pan.value=mix.pan/100;
   source.connect(amp).connect(pan).connect(ctx.destination);
@@ -135,16 +168,22 @@ function changeKit(m,d){
   if(d.music==='muteVoice'||d.music==='soloVoice'){
    const k=d.music==='muteVoice'?'mute':'solo';musicalControl(m,k+'.'+channel,!v[k]);
   }else if(d.music==='voiceMix'){
-   const slider=(k,min)=>`<div class="pmWide mixSlider"><div class="fieldTitle"><label for="field-${k}">${tr(k)}</label>${termHelp(k)}</div><output>${v[k]}%</output>
-    <input type="range" id="field-${k}" name="${k}" min="${min}" max="100" value="${v[k]}"></div>`;
-   liveForm(kitName(key),slider('volume',0)+slider('pan',-100),(form,target)=>{
-    target.parentElement.querySelector('output').textContent=target.value+'%';
-    m.music.voices[channel]={...v,volume:+form.get('volume'),pan:+form.get('pan')};momentsPanel.take(m,target.name+'.'+channel);commit();
+   const slider=k=>{
+    if(k==='layerKey')return selectField(k,k,v[k]??39,kitNames.map((name,i)=>[i+27,name]));
+    const [min,max,init,unit]=kitRanges[k]||[k==='volume'?0:-100,100,0,'%'];
+    const value=v[k]??init;
+    return `<div class="pmWide mixSlider"><div class="fieldTitle"><label for="field-${k}">${tr(k)}</label></div><output>${value}${unit}</output>
+    <input type="range" id="field-${k}" name="${k}" min="${min}" max="${max}" value="${value}"></div>`;
+   };
+   liveForm(kitName(key),['volume','pan',...kitParams(m)].map(slider).join(''),(form,target)=>{
+    const label=target.parentElement.querySelector('output');
+    if(label)label.textContent=target.value+(kitRanges[target.name]?.[3]??'%');
+    musicalControl(m,target.name+'.'+channel,+target.value);
    });
   }
  }
 }
-musicTypes.set('drumKit',{signal:'audio',create:emptyKit,read:decodeKit,face:kitFace,click:changeKit,ports:drumPorts,size:m=>[312,drumHeight(m)],build:buildKit});
+for(const type of ['drumKit','drumKitPro'])musicTypes.set(type,{signal:'audio',create:emptyKit,read:decodeKit,face:kitFace,click:changeKit,ports:drumPorts,size:m=>[312,drumHeight(m)],build:buildKit});
 
 // Attach a separate receiver only to v1 batteries. All IDs come from the bank.
 // Incoming JSON is never mutated. Racks retain their outer audio endpoint.
@@ -232,3 +271,28 @@ function upgradeKitLinks(raw){
  }
  visit(project);return project;
 }
+
+module('drumMapper','phrases','ListMusic',{}, {group:'beat',tone:'green',mute:true,sockets:{notes:{accepts:['notes']}},ports:{notes:[0,50]}});
+musicTypes.set('drumMapper',{
+ signal:'trigger',create:()=>({keys:[36,38,42,46,41,39,51,49]}),
+ read:d=>{
+  if(d.keys.length!==8)throw Error('Mapper keys');
+  return {keys:d.keys.map(v=>readInt(v,0,127))};
+ },
+ ports:drumPorts,size:m=>[312,drumHeight(m)],
+ face(m){
+  const joint=kitJoint(m),kit=joint&&byId(joint.to);
+  return '<div class="pmFace pmKit"><div class="pmBusLabel">NOTE → TRIG</div>'+
+   m.music.keys.slice(0,m.lanes).map((key,i)=>'<div class="pmVoice mapRow"><b>'+(i+1)+'</b>'+
+    editButton('mapNote',pitchName(key),tr('notes'),'data-index="'+i+'"')+
+    '<span>'+(kit?escapeName(mediaSlot(kit,i)?.name||kitName(kitKey(kit,i+1,directKeys[i]))):'TRIG '+(i+1))+'</span></div>').join('')+
+   '<div class="pmLine">'+(m.lanes<8?btn('addRow','Plus','addRow'):'')+'</div></div>';
+ },
+ click(m,d){
+  if(d.music==='addRow')return expandDrum(m);
+  const i=+d.index;
+  liveForm(tr('channel')+' '+(i+1),selectField('key','notes',m.music.keys[i],Array.from({length:128},(_,n)=>[n,pitchName(n)])),f=>{
+   m.music.keys[i]=+f.get('key');redrawMusic(m);save();
+  });
+ }
+});

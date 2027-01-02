@@ -103,8 +103,13 @@ function audioBindings(n,k){
 // Musical controls have their own bounded addresses. Never walk arbitrary
 // object paths supplied by an imported score.
 function musicalGesture(m,key){
- if(m.type==='mix'){
+ if(isMixer(m)){
   const [mode,k]=key.split('.');
+  if(m.type==='mixPro'&&key===mode+'.'+k&&
+    ((['fxA','fxB','pan'].includes(mode)&&inputs(m).includes(k))||(k==='fx'&&['A','B'].includes(mode)))){
+   return {min:mode==='pan'?-100:0,max:100,integer:true,unit:'%',caption:k==='fx'?(mode==='A'?'FX 1':'FX 2')+' Return':k.toUpperCase()+' · '+({fxA:'FX 1',fxB:'FX 2',pan:'Pan'})[mode],
+    read:()=>mixStrips(m)[k][mode],apply:v=>{m.strips=mixStrips(m);m.strips[k][mode]=v}};
+  }
   if(!/^(mute|solo)\.[a-l]$/.test(key)||!inputs(m).includes(k))return;
   return {choices:[true,false],caption:tr(mode==='mute'?'stripMute':'stripSolo',k.toUpperCase()),
    read:()=>!!m.strips?.[k]?.[mode],apply:v=>{m.strips=mixStrips(m);m.strips[k][mode]=v}};
@@ -157,12 +162,20 @@ function musicalGesture(m,key){
   if(!row)return;
   if(k==='muteRow'&&c===undefined)return field(row,'mute',bool,prefix+b+' · Mute');
   const hit=row.hits[c];
+  if(hit&&(k==='timing'||k==='ratchet')){
+   const timing=k==='timing';
+   return {...field(hit,k,timing?num(-49,49):num(1,8),prefix+b+' / '+(+c+1)+' · '+k),read:()=>hit[k]??(timing?0:1)};
+  }
   if(hit&&['on','velocity','locked','chance'].includes(k))
    return field(hit,k,k==='velocity'?num(1,127):k==='chance'?num(0,100):bool,prefix+b+' / '+(+c+1)+' · '+k);
   return;
  }
- if(m.type==='drumKit'&&+a<128&&b===undefined){
+ if(isKit(m)&&+a<128&&b===undefined){
   if(k==='mapping'&&+a<m.lanes)return field(d.mapping,a,{choices:[null,...Array.from({length:128},(_,i)=>i)]},'Voice '+(+a+1));
+  if(kitParams(m).includes(k)&&+a>=1&&+a<=m.lanes){
+   const v=d.voices[a]||defaultKitMix(),[lo,hi,init]=kitRanges[k];
+   return {...field(v,k,num(lo,hi),'Voice '+a+' · '+tr(k),()=>d.voices[a]=v),read:()=>v[k]??init};
+  }
   if(['volume','pan','mute','solo'].includes(k)&&+a>=1&&+a<=m.lanes){
    const v=d.voices[a]||defaultKitMix();
    return field(v,k,['mute','solo'].includes(k)?bool:num(k==='pan'?-100:0,100),'Voice '+a+' · '+k,()=>d.voices[a]=v);
@@ -234,8 +247,10 @@ function performMusic(m,key,v,rule,robot){
   if(key==='strum'&&slider){slider.value=v;slider.nextElementSibling.textContent=strumLabel(v);return true}
  }
  if(m.type==='speech')return true;
- if(m.type==='mix'){
+ if(isMixer(m)){
   sound.update(m.id,'strips');
+  const control=$('#m'+m.id+' [data-aux="'+key+'"]');
+  if(control){control.value=v;control.nextElementSibling.value=v}
   $('#m'+m.id+' [data-strip="'+key+'"]')?.setAttribute('aria-pressed',String(v));
   return true;
  }
@@ -264,7 +279,7 @@ function performMusic(m,key,v,rule,robot){
   return true;
  }
  if(m.type==='soundModule')sound.update(m.id,key,v);
- if(m.type==='drumKit'){
+ if(isKit(m)){
   if(key.startsWith('mapping.')){sound.graph?.refreshRoutes();refreshDrumNames(m)}
   else sound.update(m.id,'mix');
  }
@@ -279,7 +294,11 @@ function actionCatalog(m){
   ...Object.keys(m.music?.locks||{}),'generate','shuffle','redraw','freedom','root','min','max','density']);
  for(const c of m.macros||[])keys.add(c.id);
  if(m.type==='speech')keys.add('speak').add('stopSpeech');
- if(m.type==='mix')for(const k of inputs(m))keys.add('mute.'+k).add('solo.'+k);
+ if(isMixer(m))for(const k of inputs(m))keys.add('mute.'+k).add('solo.'+k);
+ if(m.type==='mixPro'){
+  keys.add('A.fx').add('B.fx');
+  for(const k of inputs(m))keys.add('pan.'+k).add('fxA.'+k).add('fxB.'+k);
+ }
  if(m.music?.loops)keys.add('loop').add('division.0');
  if(m.type==='seq'){
   keys.add('transpose');
@@ -290,7 +309,7 @@ function actionCatalog(m){
   keys.add('muteRow.0.'+row.channel);
   for(const key of Object.keys(row.hits[0]))keys.add(key+'.0.'+row.channel+'.0');
  }
- if(m.type==='drumKit')keys.add('mapping.0').add('volume.1').add('pan.1').add('mute.1').add('solo.1');
+ if(isKit(m))keys.add('mapping.0').add('volume.1').add('pan.1').add('mute.1').add('solo.1');
  if(m.type==='interplay')keys.add('lane.0');
  const actions=[];
  for(const key of keys){

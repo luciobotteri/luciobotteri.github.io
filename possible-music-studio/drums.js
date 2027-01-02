@@ -30,7 +30,10 @@ function decodeDrums(c){
   if(!Array.isArray(r.hits)||r.hits.length!==count)throw Error('row');
   const hits=legacy?r.hits.flatMap(splitCell):r.hits.map(h=>{
    if(typeof h.on!=='boolean'||typeof h.locked!=='boolean')throw Error('hit');
-   return drumHit(h.on,readInt(h.velocity,1,127),readInt(h.chance,0,100),h.locked);
+   const hit=drumHit(h.on,readInt(h.velocity,1,127),readInt(h.chance,0,100),h.locked);
+   if(h.timing!=null)hit.timing=readInt(h.timing,-49,49);
+   if(h.ratchet!=null)hit.ratchet=readInt(h.ratchet,1,8);
+   return hit;
   });
   const channel=legacy?i+1:readInt(r.channel,1,8);
   if(used.has(channel))throw Error('channel');
@@ -85,23 +88,38 @@ function drumBuffer(ctx,key){
  }
  cache.set(key,buf);return buf;
 }
-function playKit({item,clip,index,pos,time,step,trigger,clock,muted}){
+// Schedule only attacks in the current clock window, including early hits
+// from the next step. Keep a single probability decision for the whole roll.
+function playKit({item,clip,index,pos,time,step,trigger,clock,muted,windowStart=-.5,windowEnd=1,first=false,decisions=new Map(),origin=0}){
+ const events=[];
  const solo=clip.rows.some(r=>r.solo);
  if(!muted)for(const row of clip.rows){
   const h=row.hits[pos],old=row.compat;
   if(!h.on||row.mute||solo&&!row.solo||old?.volume===0)continue;
-  if(h.chance<=0||!clock.offline&&Math.random()*100>=h.chance)continue;
+  const count=h.ratchet||1,offset=(h.timing||0)/100;
+  const start=first?Math.max(0,offset):offset;
+  const interval=(1-Math.max(0,start))/count;
+  for(let j=0;j<count;j++){
+   const at=start+j*interval;
+   if(at<windowStart-1e-8||at>=windowEnd-1e-8)continue;
+   const id=origin+'/'+row.channel;
+   if(!decisions.has(id))decisions.set(id,h.chance>0&&(clock.offline||Math.random()*100<h.chance));
+   if(!decisions.get(id))continue;
   const velocity=h.velocity*(old?.volume??100)/100;
   // Only oscillators on a direct trigger use the gate duration. A percussion
   // envelope or drum receiver supplies its own articulation.
   const gate=old?Math.min(.22,step*2*.42):.105;
-  trigger(item,'trig'+(row.channel-1),null,time,gate,velocity,{
+  events.push([item,'trig'+(row.channel-1),null,time+at*step,count===1?gate:Math.min(gate,step*interval*.8),velocity,{
    channel:row.channel,pan:old?.pan??0,silentKit:!!old?.silentKit
-  });
+  }]);
+  }
  }
+ for(const args of events.sort((a,b)=>a[3]-b[3]))trigger(...args);
  return {index,i:pos};
 }
-function isPercussion(m){return m.type==='drums'||m.type==='drumKit'}
+const isDrumSource=m=>m?.type==='drums'||m?.type==='drumMapper';
+const isKit=m=>m?.type==='drumKit'||m?.type==='drumKitPro';
+function isPercussion(m){return isDrumSource(m)||isKit(m)}
 function patternCapacity(m){return Math.max(...m.music.loops.flatMap(c=>c.rows.map(r=>r.channel)))}
 function fitRows(clip,n){
  const byChannel=new Map(clip.rows.map(r=>[r.channel,r])),length=countClip(clip);
@@ -114,10 +132,12 @@ function setLanes(m,n){
 }
 const drumHeight=m=>214+44*m.lanes;
 function drumPorts(m){
- const ports=m.type==='drumKit'?{send:[100,100*74/drumHeight(m)]}:{};
+ const ports=isKit(m)?{send:[100,100*74/drumHeight(m)]}:m.type==='drumMapper'?{notes:[0,50]}:{};
  for(let i=0;i<m.lanes;i++){
   const y=100*(122+44*i)/drumHeight(m);
-  if(m.type==='drums')ports['trig'+i]=[100,y];else ports['hit'+i]=[0,y];
+  if(isDrumSource(m))ports['trig'+i]=[100,y];else{
+   ports['hit'+i]=[0,y];ports['send'+(i+1)]=[100*(i+1)/(m.lanes+1),100];
+  }
  }
  return ports;
 }
@@ -126,7 +146,7 @@ const availableChannels=(clip,current)=>Array.from({length:8},(_,i)=>i+1)
  .filter(channel=>!clip.rows.some(row=>row!==current&&row.channel===channel));
 function hitButton(r,j,i){
  const h=r.hits[i];
- return editButton('hit',(h.on?h.chance<100?'<span class="hitOdds" style="--chance:'+h.chance+'%">'+h.chance+'%</span>':'●':'·')+(h.locked?'<span style="color:#473408;background:#ffda64;border-radius:4px">'+lockGlyph(true)+'</span>':''),channelName(r)+' · '+(i+1)+' · '+tr(h.on?'hitOn':'hit0')+' · '+tr('chanceStep')+' '+h.chance+'%',
+ return editButton('hit',(h.on?h.chance<100?'<span class="hitOdds" style="--chance:'+h.chance+'%">'+h.chance+'%</span>':h.ratchet>1?'×'+h.ratchet:'●':'·')+(h.locked?'<span style="color:#473408;background:#ffda64;border-radius:4px">'+lockGlyph(true)+'</span>':''),channelName(r)+' · '+(i+1)+' · '+tr(h.on?'hitOn':'hit0')+' · '+tr('chanceStep')+' '+h.chance+'%',
   'data-hit="'+Number(h.on)+'" aria-pressed="'+h.on+'" data-rowkey="'+j+'" data-pos="'+(i)+'"');
 }
 function refreshDrumNames(kit){
@@ -172,6 +192,14 @@ function quickHit(el,point){
  slider.oninput=()=>update(+slider.value);
  for(const b of box.querySelectorAll('[data-odds]'))b.onclick=()=>update(+b.dataset.odds);
  box.querySelector('[data-hit-details]').onclick=()=>{box.hidePopover();editHit(m,j,i)};
+ for(const [k,name,min,max,init] of [['ratchet','hitRepeat',1,8,1],['timing','hitTiming',-49,49,0]]){
+  const label=document.createElement('label');
+  label.innerHTML=tr(name)+' <output></output><input type="range" min="'+min+'" max="'+max+'">';
+  box.querySelector('.hitQuick').append(label);
+  const control=label.querySelector('input'),out=label.querySelector('output');
+  control.value=out.value=hit[k]??init;
+  control.oninput=()=>{out.value=control.value;musicalControl(m,key.replace('chance',k),+control.value)};
+ }
  update(hit.chance);
  showQuickBox(box,point);
 }
@@ -233,9 +261,10 @@ function editDrumRow(m,j){
 function editHit(m,j,i){
  const r=bankLoop(m).rows[j],h=r.hits[i];
  liveForm(escapeName(channelName(r))+' · '+(i+1),checkField('hit','hitOn',h.on)+checkField('lock','lockHit',h.locked)+
-  numberField('vel','velocity',h.velocity,1,127)+numberField('chance','chance',h.chance,0,100),f=>{
-   const values={on:f.has('hit'),locked:f.has('lock'),velocity:+f.get('vel'),chance:+f.get('chance')};
-   const k=Object.keys(values).find(k=>values[k]!==h[k]);
+  numberField('vel','velocity',h.velocity,1,127)+numberField('chance','chance',h.chance,0,100)+
+  numberField('ratchet','hitRepeat',h.ratchet??1,1,8)+numberField('timing','hitTiming',h.timing??0,-49,49),f=>{
+   const values={on:f.has('hit'),locked:f.has('lock'),velocity:+f.get('vel'),chance:+f.get('chance'),timing:+f.get('timing'),ratchet:+f.get('ratchet')};
+   const k=Object.keys(values).find(k=>values[k]!==(h[k]??(k==="timing"?0:1)));
    if(k)musicalControl(m,k+'.'+m.music.selected+'.'+r.channel+'.'+i,values[k]);
   });
 }

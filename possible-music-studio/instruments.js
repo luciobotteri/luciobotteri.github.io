@@ -13,6 +13,10 @@ function instrumentRegistry(ctx,host,state){
     for(const k of Object.keys(n.ins))n.ins[k]=tap(n.ins[k]);
     n.bindings.mode=[{param:processed.gain,convert:mode=>mode?0:1},
       {param:dry.gain,convert:mode=>mode==='bypass'?1:0}];
+    if(isKit(item)||item.type==="mixPro")for(const direct of Object.values(n.outputs)){
+      direct.gain.value=item.mode?0:1;
+      n.bindings.mode.push({param:direct.gain,convert:mode=>mode?0:1});
+    }
     n.custom.mode=mode=>{for(const b of n.bindings.mode)ramp(b.param,b.convert(mode))};
     return tap;
   }
@@ -41,8 +45,15 @@ function instrumentRegistry(ctx,host,state){
       n.params.volume=[n.ins.in.gain];
       n.out=gain(1/.32);
       n.ins.in.connect(n.out);
-    } else if(item.type==='mix'){
+    } else if(isMixer(item)){
       n.out=gain();
+      if(item.type==='mixPro'){
+        n.outputs={send1:gain(),send2:gain()};n.meters=new Map();
+        n.returns=['A','B'].map(k=>{
+          const input=n.ins['return'+k]=gain((item.strips?.fx?.[k]??100)/100);
+          input.connect(n.out);return input;
+        });
+      }
     } else if(!['scope','out','spectrum'].includes(item.type)){
       makeProcessor(ctx,item,n,gain,sources,ramp,state.bpm||120);
     } else {
@@ -70,22 +81,38 @@ function instrumentRegistry(ctx,host,state){
     if(n.voices.length)n.bindings.shape=n.voices.map(voice=>({param:voice.amp.gain,convert:v=>voice.type===v?1:0}));
     if(n.out){
       const sum=n.out,tap=outputSwitch(item,n);
-      if(item.type==='mix'){
+      if(isMixer(item)){
         const channels=new Map();
         n.custom.strips=()=>{
           for(const [k,gate] of channels)ramp(gate.gain,audibleStrip(item,k)?1:0);
+          if(n.meters){
+            const strips=mixStrips(item);
+            for(const [k,s] of n.meters){
+              ramp(s.pan.pan,strips[k].pan/100);
+              ramp(s.a.gain,strips[k].fxA/100);ramp(s.b.gain,strips[k].fxB/100);
+            }
+            n.returns.forEach((g,i)=>ramp(g.gain,strips.fx['AB'[i]]/100));
+          }
         };
         n.resize=()=>{
           const wanted=inputs(item);
           for(const [k,gate] of channels)if(!wanted.includes(k)){
             const port=n.ins[k];
-            delete n.ins[k];delete n.params[k];channels.delete(k);
+            delete n.ins[k];delete n.params[k];channels.delete(k);n.meters?.delete(k);
             setTimeout(()=>{port.disconnect();gate.disconnect()},60);
           }
           for(const k of wanted)if(!channels.has(k)){
             const fader=gain(item.p[k]/100);
             const gate=gain(audibleStrip(item,k)?1:0);
-            channels.set(k,gate);fader.connect(gate).connect(sum);
+            channels.set(k,gate);fader.connect(gate);
+            if(n.meters){
+              const strip=mixStrips(item)[k],pan=ctx.createStereoPanner(),meter=ctx.createAnalyser();
+              const a=gain(strip.fxA/100),b=gain(strip.fxB/100);
+              pan.pan.value=strip.pan/100;meter.fftSize=1024;
+              gate.connect(pan).connect(sum);pan.connect(meter);
+              pan.connect(a).connect(n.outputs.send1);pan.connect(b).connect(n.outputs.send2);
+              n.meters.set(k,{pan,a,b,meter,data:new Float32Array(meter.fftSize)});
+            }else gate.connect(sum);
             n.ins[k]=tap(fader);n.params[k]=[fader.gain];
           }
           n.custom.strips();

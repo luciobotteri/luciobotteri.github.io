@@ -1,10 +1,39 @@
 'use strict';
 // A score uses integer ticks. The tape head and armed keys belong to a live graph.
-const rollHeads=new WeakMap(),rollQ=scoreQuarter;
+const rollHeads=new WeakMap(),rollQ=scoreQuarter,rollBar=4*rollQ;
+function rollGrip(d,t,unit){
+ const threshold=Math.min(9/unit,(d.right-d.left)*.32);
+ if(Math.abs(t-d.left)<=threshold)return 'left';
+ if(Math.abs(t-d.right)<=threshold)return 'right';
+ return t>d.left&&t<d.right?'move':'draw';
+}
+function rollCursor(mode){
+ return mode==='move'?'grab':mode==='draw'?'crosshair':'ew-resize';
+}
+// Both rulers use musical ticks. Keep the opposite edge fixed on resize.
+function rollRange(d,a,t,step){
+ const snap=v=>step*Math.round(v/step);
+ let {left,right}=a;
+ if(a.mode==='left')left=clamp(snap(t),0,right-rollBar);
+ else if(a.mode==='right')right=clamp(snap(t),left+rollBar,d.length);
+ else if(a.mode==='move'){
+  const width=right-left;
+  left=clamp(snap(left+t-a.t),0,d.length-width);right=left+width;
+ }else{
+  const anchor=clamp(snap(a.t),0,d.length);
+  if(t<a.t){
+   right=Math.max(rollBar,anchor);left=clamp(snap(t),0,right-rollBar);
+  }else{
+   left=Math.min(d.length-rollBar,anchor);right=clamp(snap(t),left+rollBar,d.length);
+  }
+ }
+ return {left,right};
+}
 function blankRoll(){return {length:8*rollQ,notes:[],left:0,right:8*rollQ,loop:true,monitor:true,quant:0}}
 function readRoll(d){
  const int=(x,min=0,max=Number.MAX_SAFE_INTEGER)=>readInt(x,min,max);
- const length=int(d.length,1),left=int(d.left,0,length-1),right=int(d.right,left+rollQ/8,length);
+ const length=Math.max(rollBar,int(d.length,1)),left=Math.min(int(d.left,0,length-1),length-rollBar);
+ const right=Math.max(left+rollBar,int(d.right,d.left+1,length));
  const ends=new Map();
  const notes=d.notes.map(n=>({note:int(n.note,0,127),start:int(n.start,0,length-1),duration:int(n.duration,1,length-n.start),velocity:int(n.velocity,1,127)})).sort((a,b)=>a.start-b.start);
  for(const n of notes){
@@ -38,10 +67,14 @@ function rollPosition(m){
  return Math.min(d.length,rollWrap(d,Math.max(0,x)));
 }
 function rollSeek(m,x){
- const h=rollRuntime(m);
- h.cursor=m.paused?Math.min(m.music.length,x):null;h.punched.clear();
- h.offset=Math.round(x-(h.transport?.position()||0)*rollQ);
- h.chase=true;
+ const beat=sound.graph?.clock.now()??0;
+ for(const v of rollGroup(m)){
+  sound.graph?.music.control(v,false,beat,true);
+  const h=rollRuntime(v);
+  h.cursor=v.paused?Math.min(v.music.length,x):null;h.punched.clear();
+  h.offset=Math.round(x-(h.transport?.position(beat)||0)*rollQ);
+  h.chase=true;
+ }
 }
 function captureRoll(m,start,length,note,velocity){
  const d=m.music,step=d.quant?4*rollQ/d.quant:1;
@@ -101,7 +134,7 @@ function buildRoll({item:m,n,ctx,clock}){
      const at=rollWrap(m.music,Math.round(start/step)*step);
      h.punched.set(Math.round(e.note)+'@'+at,start+Math.max(0,at-x));
     }
-    save();refreshRoll(m);
+    syncRollRange(m);save();refreshRoll(m);
    }
    if(!held){finish();return}
    h.down.add(finish);
@@ -120,7 +153,7 @@ function rollPulse({item:m,node,tick,seconds,time,trigger,offline}){
    if(h.lastBend&&!h.liveBend){h.sendBend(0,time);h.lastBend=0}
    return;
   }
-  growRoll(d,x+rollQ);save();refreshRoll(m);
+  growRoll(d,x+rollQ);syncRollRange(m);save();refreshRoll(m);
  }
  while(remaining>0){
   x=rollWrap(d,x);
@@ -133,9 +166,9 @@ function rollPulse({item:m,node,tick,seconds,time,trigger,offline}){
     h.lastBend=value;
    }
   }
-  const chase=h.chase||x===d.left&&d.loop;
+  // A note sounds only when the playhead crosses its attack.
   let a=0,b=d.notes.length;
-  if(!chase)while(a<b){const mid=(a+b)>>1;if(d.notes[mid].start<x)a=mid+1;else b=mid}
+  while(a<b){const mid=(a+b)>>1;if(d.notes[mid].start<x)a=mid+1;else b=mid}
   for(let i=a;i<d.notes.length;i++){
    const n=d.notes[i];if(n.start>=x+span)break;
    if(h.punched?.size){

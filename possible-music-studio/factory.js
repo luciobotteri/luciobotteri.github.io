@@ -19,7 +19,7 @@ function createInstrumentFactory(registry,behaviors){
   const limit=registry.get(type).maxPorts;
   if(limit){
    if(!Number.isInteger(count)||count<2||count>limit)throw RangeError('Instrument inputs');
-   m[registry.get(type).outputSelector?'outputs':'inputs']=count;if(type==='mix')m.p=newMixParams(count);
+   m[registry.get(type).outputSelector?'outputs':'inputs']=count;if(type==='mix'||type==='mixPro')m.p=newMixParams(count);
   }
   return m;
  }

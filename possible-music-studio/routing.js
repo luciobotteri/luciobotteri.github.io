@@ -7,21 +7,21 @@ function musicRouter(ctx,nodes,clock){
  const bursts=burstQueue(clock,ctx,trigger);
  clock.flushBursts=bursts.flush;
  const transports=new Map(),heldKeys=new Set();
- function control(item,reset=false,beat=clock.now()){
+ function control(item,reset=false,beat=clock.now(),seek=false){
   if(Object.hasOwn(patterns,item.type)){
    const when=clock.timeAt(Math.ceil(beat*2-1e-6)/2);
    nodes.get(item.id)?.runPattern?.(reset,when);
    return;
   }
   const t=transports.get(item.id);
-  if(!t?.change(reset,beat))return;
+  if(!t?.change(reset,beat)&&!seek)return;
   if(item.type==='pianoRoll'){
    const h=nodes.get(item.id)?.rollHead;
    if(h){
     if(reset)h.offset=0;
     if(!h.liveBend){h.sendBend?.(0);h.lastBend=undefined}
     h.cursor=null;h.punched?.clear();h.chase=true;
-    if(item.paused&&h.down){for(const end of h.down)end();h.rec=false}
+    if(!seek&&item.paused&&h.down){for(const end of h.down)end();h.rec=false}
    }
   }
   heads.delete(item);
@@ -34,7 +34,7 @@ function musicRouter(ctx,nodes,clock){
    queues.delete(key);
    for(const n of nodes.values()){
     if(n.route?.key===key){
-     if(n.noteOutputs)clearOutputs(n);else if(n.playNote)n.silence();
+     if(n.noteOutputs)clearOutputs(n);else if(n.playNote)n.silence?.();
      else if(n.gate)setVoice(n,n.route,false);
     }
     if(n.driver===key)n.cancelPulses?.();
@@ -336,12 +336,32 @@ function musicRouter(ctx,nodes,clock){
   }
   if(!item.paused&&clock.resuming)resumeMelody(item);
   const player=musicTypes.get(item.type).play;
+  const decisions=new Map();
   const resolution=item.type==='drums'?2:1;
   local(.125/resolution,(i,time,seconds)=>{
    if(item.type==='seq')return melodyTick(item,i,time,seconds);
    const bank=item.music;
    const {index,pos}=locateLoop(bank,i/resolution),clip=bank.loops[index];
    const tickSize=32/clip.division;
+   if(item.type==='drums'){
+    const elapsed=pos%tickSize,origin=i/resolution-elapsed;
+    const pending=[];
+    for(const id of decisions.keys())if(+id.split('/')[0]<origin)decisions.delete(id);
+    const candidates=[origin,origin+tickSize];
+    // A longer first step of the next loop can anticipate several short steps.
+    const boundary=i/resolution+phraseDuration(clip)-pos;
+    if(boundary>origin+tickSize&&boundary-i/resolution<=8)candidates.push(boundary);
+    for(const at of candidates){
+     const cursor=locateLoop(bank,at),c=bank.loops[cursor.index],size=32/c.division;
+     const delta=i/resolution-at;
+     player({item,clip:c,index:cursor.index,pos:cursor.pos/size,clock,muted:routes.muted(item),
+      origin:at,first:at===0,windowStart:delta/size,windowEnd:(delta+.5)/size,decisions,
+      time:time-delta*seconds*resolution,step:seconds*resolution*size,trigger:(...args)=>pending.push(args)});
+    }
+    for(const args of pending.sort((a,b)=>a[3]-b[3]))trigger(...args);
+    if(!elapsed)return {index,i:pos/tickSize};
+    return;
+   }
    if(pos%tickSize!==0)return;
    return player({item,clip,index,pos:pos/tickSize,time,step:seconds*resolution*tickSize,
     trigger,ctx,n:nodes.get(item.id),clock,muted:routes.muted(item)});
@@ -358,6 +378,13 @@ function musicRouter(ctx,nodes,clock){
  }
  function reconcile(items,links,initial,reset,tempo){
   routes=musicRoutes(items,links);
+  for(const n of nodes.values())if(n.item?.type==='drumMapper'){
+   n.silence=()=>{};
+   n.playNote=e=>{
+    for(let i=0;i<n.item.lanes;i++)if(n.item.music.keys[i]===Math.round(e.note))
+     trigger(n.item,'trig'+i,null,e.time,.105,e.velocity);
+   };
+  }
   const chords=[];
   for(const n of nodes.values())if(musicTypes.get(n.item?.type)?.repeat==='notes'){
    if(!n.repeatNote)noteRepeater(n,ctx,clock,deliver,release,()=>++keySerial);

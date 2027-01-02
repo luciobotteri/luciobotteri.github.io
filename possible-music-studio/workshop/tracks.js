@@ -50,6 +50,10 @@ function studioTrack(id,name,genre,bpm,bars,description,compose){
    roll.alias=channels[i].toUpperCase()+' · '+roll.alias;
    roll.music=readRoll(roll.music);mix.p[channels[i]]=fader;wire(tip,mix,channels[i]);
   });
+  for(let i=1;i<lines.length;i++){
+   lines[i-1].roll.linkBottom=lines[i].roll.id;
+   lines[i].roll.linkTop=lines[i-1].roll.id;
+  }
   const glue=wire(mix,add('compress',x+420,y,{threshold:-9,ratio:3}));
   output(glue,x+840,y);
   return [[mix,'Solo any stem. A–D are the drums. Each Piano Roll spans the entire track.'],...guide];

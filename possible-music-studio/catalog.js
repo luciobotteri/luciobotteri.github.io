@@ -16,7 +16,7 @@ function starButton(t,id){
  const title=tr('shopStar',t.label);
  return '<button class="shopStar" data-star="'+id+'" title="'+title+'" aria-label="'+title+'" aria-pressed="'+shopStars.has(id)+'"><svg viewBox="0 0 24 24" class="ico" aria-hidden="true"><path d="m12 2 3 6.4 7 1-5 5 1.2 7-6.2-3.3-6.2 3.3 1.2-7-5-5 7-1Z"/></svg></button>';
 }
-const shopInputs=new Map(),inputCount=id=>shopInputs.get(id)||(['drums','drumKit'].includes(id)?4:2);
+const shopInputs=new Map(),inputCount=id=>shopInputs.get(id)||(isPercussion({type:id})?4:2);
 // Subscription mode leaves the simulated wallet untouched, including for
 // projects opened with an existing balance. Catalogue prices remain inspectable.
 const deskCost=amount=>studioAccess.enabled()?0:amount;
@@ -66,6 +66,7 @@ function catalog(){
 }
 // Families affect discovery only. Every variant keeps its product ID.
 const shopFamilies=[
+ ['mix','mixPro'],['drumKit','drumKitPro'],
  ['repeater','repeaterPro','triggerRepeater','triggerRepeaterPro'],
  ['audioSelector','noteSelector','phraseSelector','audioOutput','noteOutput','phraseOutput'],
  ['osc','pulseOsc'],['filter','ladder'],['ring','dualRing'],['fm','operator'],
@@ -181,7 +182,7 @@ function confirmSale(m){
  save();sound.sync();refresh();notice(studioAccess.enabled()?tr('proRemoved'):tr('sold',formatCredits(state.cash)));
 }
 function configure(m){
- const old=portCount(m),side=portSide(m),mixer=m.type==='mix';
+ const old=portCount(m),side=portSide(m),mixer=isMixer(m);
  dialog(moduleName(m),inputPicker('resizeMixer',old,types[m.type].maxPorts,side)+'<p id="cost"></p><p id="loss"></p><div class="actions"><button class="secondary" data-close>'+tr('cancel')+'</button><button class="primary" id="resizeOK">'+tr('apply')+'</button></div>');
  const pick=$('#resizeMixer'),ok=$('#resizeOK');
  function update(){

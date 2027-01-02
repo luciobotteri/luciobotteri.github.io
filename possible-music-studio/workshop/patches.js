@@ -190,7 +190,12 @@ function listeningPatch(type,count,voice){
    end=wireRows(project,main,companion('drumKit'));
    if(type==='drumMachine')addStandardParts(project,main,end);
    hint='Attiva e disattiva i colpi nelle righe del sequencer.';break;
-  case 'drumKit':wireRows(project,companion('drums'),main);hint='Tocca Kick per cambiare la cassa o M per silenziarla.';break;
+  case 'drumMapper':{
+   const seq=melody(add('seq'),[36,38,42,46,36,42,38,42]);
+   wire(seq,main,'notes');end=wireRows(project,main,companion('drumKit'));
+   hint='Match a row to a note in the sequence. Each match fires its drum.';break;
+  }
+  case 'drumKitPro':case 'drumKit':wireRows(project,companion('drums'),main);hint='Tocca Kick per cambiare la cassa o M per silenziarla.';break;
   case 'ahdsr':
    wire(add('rhythmPulse'),main,'fire');end=wire(main,add('osc',0,0,{level:0}),'level','send',55);
    hint='Each pulse opens the oscillator level. Try a slow Attack, then shorten Time and Release.';break;
@@ -245,11 +250,18 @@ function listeningPatch(type,count,voice){
    });
    end=playNotes(seq);hint='The generators send new phrases each cycle. Select which one can write the next phrase.';break;
   }
-  case 'mix':
+  case 'mixPro':case 'mix':
    inputs(main).forEach((port,i)=>{
     const m=add('osc',0,0,{freq:[131,196,262,311,392,466,523,622,784,932,1047,1245][i],level:Math.max(7,Math.floor(58/count))});
     wire(m,main,port);
    });
+   if(type==='mixPro'){
+    main.strips=mixStrips(main);main.strips.a.fxA=42;main.strips.b.fxB=30;
+    for(const [i,fx] of ['verb','echo'].entries()){
+     const effect=add(fx);wire(main,effect,'in','send'+(i+1));wire(effect,main,'return'+'AB'[i]);
+    }
+    hint='FX 1 feeds reverb. FX 2 feeds echo. Try muting a channel or changing a return.';break;
+   }
    hint='Ogni ingresso contiene una nota diversa. Abbassa i canali per isolare le voci.';break;
   case 'scope':case 'spectrum':case 'out':{
    const src=wire(line(),add('osc',0,0,{shape:'sawtooth',level:35}),'notes');

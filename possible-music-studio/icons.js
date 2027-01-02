@@ -1,5 +1,9 @@
 // Lucide · ISC, see lucide-license.txt
 const symbols={
+ "RollPlay":'<path d="M6 4v16l13-8Z"/>',
+ "RollPause":'<path stroke-width="4" d="M8 4v16M16 4v16"/>',
+ "RollErase":'<path d="m3 14 11-11 7 7-11 11H8zM7 10l7 7M10 21h11"/>',
+ "RollAll":'<rect x="3" y="3" width="18" height="18" rx="3" stroke-dasharray="3 3"/><path d="m8 12 3 3 5-6"/>',
  "Store":'<path d="M3 11v9q0 2 2 2h14q2 0 2-2v-9M9 22v-6a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v6M2 8l3-5q.5-1 2-1h10q1.5 0 2 1l3 5q0 5-5 2-2.5 3-5 0-2.5 3-5 0-5 3-5-2Z"/>',
  "SkipBack":'<path d="M4 4v16M20 5.2q0-2.1-1.9-1L7.9 10.9q-1.7 1.1 0 2.2l10.2 6.7q1.9 1.1 1.9-1Z"/>',
  "Redo2":'<path d="m15 14 5-5-5-5M20 9H9.5a5.5 5.5 0 0 0 0 11H13"/>',

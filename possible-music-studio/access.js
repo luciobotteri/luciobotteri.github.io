@@ -8,7 +8,7 @@ const studioAccess=(()=>{
  const plan=preview?new URLSearchParams(location.search).get('plan'):null;
  const enabled=()=>preview||PAYWALLS_ENABLED&&!standardDemo;
  const limited=()=>enabled()&&plan!=='pro';
- const isProItem=m=>['pianoRoll','repeaterPro','triggerRepeaterPro','tapePro','verbPro','vinyl','noisePro'].includes(m?.type)||m?.type==='rack'&&m.items.some(isProItem);
+ const isProItem=m=>['mixPro','drumKitPro','pianoRoll','repeaterPro','triggerRepeaterPro','tapePro','verbPro','vinyl','noisePro'].includes(m?.type)||m?.type==='rack'&&m.items.some(isProItem);
  function offer(feature,trigger){
   if(!limited())return;
   const tape=feature==='tapePro';

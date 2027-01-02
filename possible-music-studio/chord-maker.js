@@ -103,13 +103,17 @@ function chordFace(m){
 }
 function chordScreen(root,notes){
  const base=Math.floor((root??48)/12)*12;
- let keys='',x=0;
+ let whites='',blacks='',x=0;
  for(let i=0;i<48;i++){
   const black=[1,3,6,8,10].includes(i%12),lit=notes.includes(base+i);
-  keys+='<rect x="'+(x-(black?3:0))+'" width="'+(black?6:9)+'" height="'+(black?24:40)+'" rx="1" fill="'+(lit?'var(--tone)':black?'#181c24':'#dae0eb')+'"/>';
-  if(!black)x+=10;
+  const fill=lit?'var(--tone)':black?'#181c24':'#dae0eb';
+  if(black)blacks+='<rect x="'+(x-3.5)+'" width="6" height="24" rx="1" stroke="#161922" stroke-width="1" fill="'+fill+'"/>';
+  else{
+   whites+='<rect x="'+x+'" width="9" height="40" rx="1" fill="'+fill+'"/>';
+   x+=10;
+  }
  }
- return '<div>IN<b>'+(root==null?'—':pitchName(root))+'</b></div><div><svg viewBox="0 0 280 40">'+keys+'</svg><div>'+notes.map(v=>pitchName(v)).join(' · ')+'</div></div>';
+ return '<div>IN<b>'+(root==null?'—':pitchName(root))+'</b></div><div><svg viewBox="0 0 279 40">'+whites+blacks+'</svg><div>'+notes.map(v=>pitchName(v)).join(' · ')+'</div></div>';
 }
 function paintChords(graph){
  for(const el of document.querySelectorAll('[data-chord-screen]')){

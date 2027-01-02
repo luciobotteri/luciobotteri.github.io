@@ -206,7 +206,7 @@ function extras(id){
   case 'generatorLive':
   case 'generator':return {cycles,divisions,presets:cartridges(),scales:Object.keys(intervals).map(trKey=>tr(trKey)),notes:tones};
   case 'drums':return {patterns:drumPresets.map(p=>p[0]),drums:kitNames};
-  case 'drumKit':return {directKeys,drums:kitNames};
+  case 'drumKitPro':case 'drumKit':return {directKeys,drums:kitNames};
   case 'soundModule':return {banks:Object.values(gmCartridges).map(b=>b.title),programs:gmPrograms};
   case 'envelope':return {curve:envelopeCurve};
   default:return {};
@@ -250,7 +250,7 @@ function portIndex(){
   if(registry.get(type).assembly)continue;
   const m=factory.configured(1,type,1,types[type].maxPorts||2);
   for(const p of portDetails(m)){
-   const min=type==='mix'?Math.max(2,channels.indexOf(p.key)+1):selectorSignals.has(type)?Math.max(2,parseInt(p.key.slice(-1))||2):0;
+   const min=isMixer({type})?Math.max(2,channels.indexOf(p.key)+1):selectorSignals.has(type)?Math.max(2,parseInt(p.key.slice(-1))||2):0;
    list.push({...p,type,min,id:type+'.'+p.key,name:registry.get(type).label,
     label:portLabel(m,p.key),peers:[],m});
   }
