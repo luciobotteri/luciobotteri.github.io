@@ -117,6 +117,11 @@ function musicalGesture(m,key){
   ...domain,caption,read:()=>target[name],apply:v=>{target[name]=v;after?.(v)}
  });
  const num=(min,max)=>({min,max,integer:true,discrete:true,unit:''});
+ if(musicTypes.get(m.type)?.repeat&&Object.hasOwn(d,key)){
+  const domain=key==='sync'?{choices:[true,false]}:key==='span'?{choices:repeatSpans}:
+   key==='hits'?num(1,16):{min:key==='gate'?1:-100,max:100,integer:true,unit:'%'};
+  return field(d,key,domain,tr('rep_'+key));
+ }
  if(m.type==='chordMaker'){
   if(key==='chordPad')return field(d,key,{choices:Array.from({length:20},(_,i)=>i)},tr('chordPad'));
   if(key==='inversion')return field(d,key,num(0,3),tr('inversion'));
@@ -215,6 +220,14 @@ function musicalControl(m,key,value){
 function performMusic(m,key,v,rule,robot){
  if(key==='generate'){rule.apply(robot);return true}
  rule.apply(v);
+ if(musicTypes.get(m.type)?.repeat){
+  const face=$('#m'+m.id+' .repeatFace'),slider=face?.querySelector('[data-rep-field="'+key+'"]');
+  if(slider){
+   slider.value=v;slider.nextElementSibling.textContent=repeatValue(key,v);
+   face.querySelector('.repeatScope>div').innerHTML=repeatChart(m.music);
+   return true;
+  }
+ }
  if(m.type==='chordMaker'){
   if(key!=='strum')revoiceChord(m);
   const slider=$('#m'+m.id+' [data-strum]');

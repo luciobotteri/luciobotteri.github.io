@@ -143,6 +143,12 @@ function listeningPatch(type,count,voice){
    wire(add('miniKeys'),main,'notes');
    end=wire(main,add('soundModule'),'notes');hint='Open Edit roll and drag a note. Arm Rec to layer the keyboard over the chords.';break;
   }
+  case 'repeaterPro':case 'repeater':{
+   if(type==='repeaterPro')Object.assign(main.music,{rush:60,rise:-75,hits:6});
+   const source=melody(add('seq'),[48,55,53,52]);bankLoop(source).division=2;for(const note of bankLoop(source).notes)note.length=2;
+   wire(source,main,'notes');end=wire(main,add('soundModule'),'notes');
+   hint='Hold a chord on a keyboard or use these long notes. Try three hits, then shorten Gate.';break;
+  }
   case 'chordMaker':{
    const source=melody(add('seq'),[48,53,50,55]);bankLoop(source).division=2;
    wire(source,main,'notes');
@@ -167,6 +173,12 @@ function listeningPatch(type,count,voice){
   case 'generatorLive':end=playNotes(main);hint='Disegna una salita su Contour. Aumenta Libertà e ascolta il giro successivo.';break;
   case 'miniKeys':end=playNotes(main);hint='Suona direttamente i tasti.';break;
   case 'soundModule':wire(line(),main,'notes');hint='Cambia timbro con le frecce. Al primo ascolto attendi il caricamento della banca.';break;
+  case 'triggerRepeaterPro':case 'triggerRepeater':{
+   if(type==='triggerRepeaterPro')Object.assign(main.music,{rush:70,rise:-75,hits:7});
+   const src=add('rhythmPulse');src.music.hits=2;
+   wire(src,main,'clockIn');end=wire(main,add('drumKit'),'hit1');
+   hint='Two pulses per bar feed the snare. Change Hits or bypass to hear the original pulses.';break;
+  }
   case 'rhythmPulse':end=wire(main,add('drumKit'),'hit0');hint='Sposta i colpi toccando l’anello o varia il loro numero.';break;
   case 'interplay':{
    end=add('drumKit');

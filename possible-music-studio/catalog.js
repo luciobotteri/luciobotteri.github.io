@@ -66,6 +66,7 @@ function catalog(){
 }
 // Families affect discovery only. Every variant keeps its product ID.
 const shopFamilies=[
+ ['repeater','repeaterPro','triggerRepeater','triggerRepeaterPro'],
  ['audioSelector','noteSelector','phraseSelector','audioOutput','noteOutput','phraseOutput'],
  ['osc','pulseOsc'],['filter','ladder'],['ring','dualRing'],['fm','operator'],
  ['noise','noisePro'],['tape','tapePro'],['verb','verbPro','spring'],['vinylBasic','vinyl']

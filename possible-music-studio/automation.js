@@ -15,8 +15,8 @@ const momentsPanel=(()=>{
  }
  let owner,open=false,beat=0,grid=1,armed=false;
  function highlight(){
-  const controls=['chordPad','generate','loop','chain','protect','soundStep','transposeMenu','rotate','plays','hit','muteRow','shuffle','turn','turnTo','redraw','lane','auto','muteVoice'];
-  const selectors=controls.map(k=>'[data-music="'+k+'"]').join(',')+',[data-strum],[data-vocal],[data-say],[data-route],[data-strip],[data-oct],[data-pitch],[data-player],[data-device],[data-hits],[data-free],[data-program],.laneBar,[data-duration]';
+  const controls=['sync','chordPad','generate','loop','chain','protect','soundStep','transposeMenu','rotate','plays','hit','muteRow','shuffle','turn','turnTo','redraw','lane','auto','muteVoice'];
+  const selectors=controls.map(k=>'[data-music="'+k+'"]').join(',')+',[data-rep-field],[data-strum],[data-vocal],[data-say],[data-route],[data-strip],[data-oct],[data-pitch],[data-player],[data-device],[data-hits],[data-free],[data-program],.laneBar,[data-duration]';
   for(const el of all('#rack .autoEligible'))el.classList.remove('autoEligible');
   if(!armed)return;
   for(const el of rack.querySelectorAll(selectors))el.classList.add('autoEligible');

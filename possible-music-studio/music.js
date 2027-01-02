@@ -8,18 +8,20 @@ function gridSize(m){
  const d=m.music||{};
  return 4/(d.division||d.loops?.[d.selected]?.division||16);
 }
+const barSynced=m=>m.type==='seq'||m.type==='drums';
 function localTransport(m,clock){
  let running=!m.paused,base=0,start=0;
  // Fresh purchases join the next grid line, not an arbitrary step in a song.
  if(!clock.resuming&&!clock.offline&&clock.now()>0){
-  const step=gridSize(m);start=Math.ceil(clock.now()/step)*step;
+  const step=barSynced(m)?4:gridSize(m);start=Math.ceil(clock.now()/step)*step;
  }
  function position(beat=clock.now()){return base+(running?Math.max(0,beat-start):0)}
  function change(reset=false,beat=clock.now()){
   const step=gridSize(m),active=!m.paused;
   if(!reset&&active===running)return false;
   base=reset?0:Math.ceil(position(beat)/step-1e-6)*step;
-  start=Math.ceil(beat/step-1e-6)*step;
+  const grid=barSynced(m)&&active?4:step;
+  start=Math.ceil(beat/grid-1e-6)*grid;
   running=active;
   return true;
  }
@@ -27,7 +29,7 @@ function localTransport(m,clock){
   if(!running||beat<start-1e-6)return;
   return Math.round(position(beat)/resolution);
  }
- return {change,tick,position};
+ return {change,tick,position,waiting:()=>running&&clock.now()<start};
 }
 // Clock state lives outside saved sessions, except for tempo.
 const musicTypes=new Map();
@@ -128,6 +130,7 @@ function timeline(ctx,project,offline,offset){
   if(!offline||api.liveControls)for(let edge=Math.floor(now()*16)/16;edge<until;edge+=.0625)
    for(const entry of entries)entry.schedule(edge);
   for(const entry of entries)entry.schedule(until);
+  api.flushBursts?.(until);
   api.flushChords?.();
  }
  function start(){
@@ -165,6 +168,10 @@ function paintAllocations(graph){
  }
 }
 function clockDisplay(){
+ for(const el of document.querySelectorAll('[data-local=running]')){
+  const m=modOf(el);
+  if(m&&barSynced(m))el.classList.toggle('awaitBar',!!sound.graph?.music.transports.get(m.id)?.waiting());
+ }
  paintRolls();
  paintAllocations(sound.graph||keyboardGraph);
  paintChords(sound.graph||keyboardGraph);
@@ -208,7 +215,7 @@ function initClock(){
 function transportKeys(m){
  if(!hasTransport(m))return '';
  const key=(action,label,path,pressed='')=>'<button class="localKey" data-local="'+action+'" title="'+tr(label)+'" aria-label="'+tr(label)+'" '+pressed+'><svg class="ico" viewBox="0 0 24 24"><path d="'+path+'"/></svg></button>';
- return '<span class="localKeys">'+key('running','runLocal','M6 4v16l13-8Z','aria-pressed="'+!m.paused+'"')+key('reset','resetLocal','M5 5v14M19 5 8 12l11 7z')+'</span>';
+ return '<span class="localKeys">'+key('running',barSynced(m)?'barPlay':'runLocal','M6 4v16l13-8Z','aria-pressed="'+!m.paused+'"')+key('reset','resetLocal','M5 5v14M19 5 8 12l11 7z')+'</span>';
 }
 function setTransport(m,key,value){
  if(m.type==='pianoRoll'){

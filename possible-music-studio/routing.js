@@ -4,6 +4,8 @@
 function musicRouter(ctx,nodes,clock){
  let routes,players=new Map();
  let keySerial=0;
+ const bursts=burstQueue(clock,ctx,trigger);
+ clock.flushBursts=bursts.flush;
  const transports=new Map(),heldKeys=new Set();
  function control(item,reset=false,beat=clock.now()){
   if(Object.hasOwn(patterns,item.type)){
@@ -127,7 +129,7 @@ function musicRouter(ctx,nodes,clock){
   return ()=>{out.end=Math.min(out.end,ctx.currentTime);release(out)};
  }
  function clearAllocation(n){
-  n.clearChord?.();
+  n.clearChord?.();n.clearRepeats?.();
   for(const row of n.noteOutputs.values()){
    for(const event of row)release(event);
    row.length=0;
@@ -141,7 +143,8 @@ function musicRouter(ctx,nodes,clock){
   const event=shifted(n,source);
   if(!event||event.end<=ctx.currentTime)return;
   let off;
-  if(n.receiveChord)off=n.receiveChord(event);
+  if(n.repeatNote)off=n.repeatNote(event);
+  else if(n.receiveChord)off=n.receiveChord(event);
   else if(n.noteOutputs)off=assign(n,event);
   else if(n.playNote)off=n.playNote(event);
   else if(event.releases)off=holdVoice(n,event);
@@ -356,11 +359,15 @@ function musicRouter(ctx,nodes,clock){
  function reconcile(items,links,initial,reset,tempo){
   routes=musicRoutes(items,links);
   const chords=[];
+  for(const n of nodes.values())if(musicTypes.get(n.item?.type)?.repeat==='notes'){
+   if(!n.repeatNote)noteRepeater(n,ctx,clock,deliver,release,()=>++keySerial);
+   n.updateRepeat();chords.push(n);
+  }
   for(const n of nodes.values())if(n.item?.type==='chordMaker'){
    if(!n.receiveChord)chordVoice(n,ctx,deliver,release,clock.offline);
    chords.push(n);
   }
-  if(clock.offline)clock.flushChords=()=>{for(const _ of chords)for(const n of chords)n.renderChord()};
+  if(clock.offline)clock.flushChords=()=>{for(const _ of chords)for(const n of chords)(n.flushNotes||n.renderChord)()};
   const next=new Map(leaves(items).filter(m=>musicTypes.get(m.type)?.play||musicTypes.get(m.type)?.pulse||(!clock.offline&&m.type==="generator")).map(m=>[m.id,m]));
   for(const id of players.keys())if(!next.has(id)){clock.untrack(id);transports.delete(id)}
   for(const [id,item] of next)if(!players.has(id))register(item);else control(item,reset);
@@ -394,11 +401,12 @@ function musicRouter(ctx,nodes,clock){
   }
   const changedNodes=new Set(),retimed=new Set();
   for(const [id,n] of nodes){
+   if(musicTypes.get(n.item?.type)?.repeat==='trigger'&&!n.fire)bursts.attach(n);
    if(n.fire){
     const route=routes.pulses.get(id);
     const key=route&&!routes.muted(route.src)?route.key:null;
     if(!initial&&(reset||tempo||key!==n.driver)){
-     n.cancelPulses();
+     n.cancelPulses(tempo&&!reset&&key===n.driver);
      for(const ev of queues.get(key)||[])if(ev.time>ctx.currentTime)n.fire(ev);
     }
     n.driver=key;
@@ -462,7 +470,7 @@ function musicRouter(ctx,nodes,clock){
   }
  }
  function stop(){
-  for(const n of nodes.values())n.clearChord?.();
+  for(const n of nodes.values()){n.clearChord?.();n.clearRepeats?.()}
   heldKeys.clear();
   for(const queue of queues.values())for(const ev of queue)if(ev.time>ctx.currentTime)cancel(ev);
   queues.clear();players.clear();

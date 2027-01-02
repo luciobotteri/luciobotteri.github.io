@@ -7,7 +7,7 @@ const controllers=(()=>{
  const continuous=source=>/\.(all|cc\.\d+|axis\.\d+)$/.test(source);
  const entries=()=>state.controls||[];
  const lookup=source=>entries().find(b=>b.source===source);
- const selector='[data-strum],[data-player=inversion],[data-mac],.dial,.fader,.quickMode,[data-vocal],[data-say],[data-hits],[data-pitch],[data-edit],[data-local],[data-wave],[data-set],[data-free],[data-strip],[data-route],[data-music],[data-media],[data-medium],.laneBar';
+ const selector='[data-rep-field],[data-player=span],[data-strum],[data-player=inversion],[data-mac],.dial,.fader,.quickMode,[data-vocal],[data-say],[data-hits],[data-pitch],[data-edit],[data-local],[data-wave],[data-set],[data-free],[data-strip],[data-route],[data-music],[data-media],[data-medium],.laneBar';
  const devices=new Map();
  let armed,timer,owner;
  function read(raw){
@@ -49,6 +49,8 @@ const controllers=(()=>{
   if(el.matches('.quickMode'))key='mode';
   if(a.music==='chordPad')fixed=+a.padIndex;
   if(a.strum!=null)key='strum';
+  if(a.repField)key=a.repField;
+  if(a.player==='span')key='span';
   if(a.player==='inversion')key='inversion';
   if(a.hits!==undefined)key='hits';
   if(a.pitch!==undefined)key='value.'+m.music.selected+'.'+a.pitch;

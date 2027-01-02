@@ -90,6 +90,12 @@ function socketDetails(p){
  [...rows.values()].map(group=>'<div class="peer"><b>'+html(group[0].name)+'</b><div>'+group.map(t=>'<a href="'+productLink(t)+'">'+html(t.label)+' <code>'+t.key+'</code></a>').join('')+'</div></div>').join('')+'</div>';
 }
 function socketRole(p){
+ if(['repeater','repeaterPro'].includes(p.type))return p.output?
+  'Each held pitch repeats independently. Gate sets the sounding part of each subdivision.':
+  'Hold one or more notes. Sync aligns attacks to the desk grid. With Sync off, each key starts immediately.';
+ if(['triggerRepeater','triggerRepeaterPro'].includes(p.type))return p.output?
+  'Connect to a drum voice, envelope, external clock or selector. Each incoming pulse creates a finite burst.':
+  'Send one trigger per burst. Bursts may overlap.';
  if(p.type==='voiceAllocator')return p.output?
   'Voice '+p.key.slice(4)+'. Connect an oscillator or another Note input. The LED follows the key, including when this socket is empty.':
   'Each incoming pitch takes one of four outputs. The oldest voice gives way when all four are busy.';
