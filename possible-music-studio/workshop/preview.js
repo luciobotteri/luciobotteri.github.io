@@ -58,7 +58,9 @@ function reportPlayback(value){
  playing=value;
  window.dispatchEvent(new CustomEvent('rehearsal',{detail:value}));
 }
+let trackEnd;
 function silence(){
+ clearInterval(trackEnd);
  serial++;
  endKeyboardAudio();endAudition();
  if(sound.graph)sound.stop();
@@ -79,6 +81,9 @@ async function listen(){
   const ctx=sound.ctx ||= new (window.AudioContext||window.webkitAudioContext)();
   await ctx.resume();
   if(version!==serial)return;
+  if(trial.bars)for(const m of state.items)if(m.type==='pianoRoll'){
+   delete m.paused;rollHeads.delete(m);
+  }
   const graph=sound.graph=circuit(ctx,state,false,0,false,{volume:sound.volume,muted:sound.muted});
   sound.generation++;transportView();requestAnimationFrame(animate);
   await Promise.all([...graph.nodes.values()].map(n=>n.prepared));
@@ -86,6 +91,9 @@ async function listen(){
   if(state.items.some(m=>bankStatus.get(m)==='bankError'))throw Error('SoundFont');
   for(const item of state.items)if(item.type==='speech'&&(!interactive||item!==trial.main))graph.nodes.get(item.id)?.speak?.(item.music.text);
   reportPlayback(true);
+  if(trial.bars)trackEnd=setInterval(()=>{
+   if(version===serial&&graph.clock.now()>=4*trial.bars)silence();
+  },200);
   if(trial.main?.type==='voiceAllocator'){
    const keys=state.items.find(m=>m.type==='miniKeys');
    [48,55,60,64,67].forEach((note,i)=>setTimeout(()=>{
@@ -115,7 +123,7 @@ function inspect(type,count=2,voice='osc'){
  const lesson=examples.find(x=>x.id===type);
  if(lesson){
   const desk=rehearsal(lesson.bpm);
-  trial={autoplay:lesson.autoplay,project:desk.project,steps:lesson.build(desk).map(([m,text])=>({id:m.id,text}))};
+  trial={bars:lesson.track?lesson.bars:0,autoplay:lesson.autoplay,project:desk.project,steps:lesson.build(desk).map(([m,text])=>({id:m.id,text}))};
  }else trial=listeningPatch(type,count,voice);
  if(type==='drumMachine')trial.hidden=trial.project.items.find(m=>m.type==='out');
  state=sound.state=trial.project;
